@@ -1,0 +1,11 @@
+dist
+coverage
+node_modules
+docs
+local-fixtures
+tests/fixtures/pdf
+playwright-report
+test-results
+tests/fixtures/golden
+tests/e2e/.fixtures
+public

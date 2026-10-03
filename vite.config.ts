@@ -1,0 +1,79 @@
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { fileURLToPath, URL } from 'node:url';
+
+/**
+ * Spec §9.1 zero egress. Injected only into the production build: the dev server needs inline scripts and a
+ * websocket for HMR. frame-ancestors cannot be set from <meta>, so it lives in public/_headers instead.
+ */
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'none'",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "object-src 'none'",
+].join('; ');
+
+function cspMeta(): Plugin {
+  return {
+    name: 'emidnote-csp',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' },
+    ],
+  };
+}
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    cspMeta(),
+    VitePWA({
+      strategies: 'generateSW',
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['icons/*.png'],
+      manifest: {
+        name: 'EmidNote',
+        short_name: 'EmidNote',
+        description: 'จดบันทึกการลงทุนจากเอกสาร Dime! ในเครื่องของคุณเท่านั้น',
+        lang: 'th',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#0b1210',
+        theme_color: '#059669',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Precache everything, workers and fonts included, so the app runs offline (spec §2 PWA row).
+        globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2,woff,json}'],
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        navigateFallback: '/index.html',
+      },
+    }),
+  ],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  worker: { format: 'es' },
+  build: {
+    target: 'es2022',
+    sourcemap: false,
+    // The polyfill would fetch() modules, which connect-src 'none' forbids.
+    modulePreload: { polyfill: false },
+    chunkSizeWarningLimit: 2500,
+  },
+  server: { port: 5173 },
+  preview: { port: 4173 },
+});

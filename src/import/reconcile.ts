@@ -1,0 +1,217 @@
+import type { DocRole, InvoiceCancellation, Transaction, ValidationIssue } from '@/domain/types';
+import type { ParsedTransaction } from '@/parsers/types';
+import { bangkokDate } from '@/parsers/dates';
+
+/** What reconcile needs to know about a stored document. */
+export interface LedgerDoc {
+  id: string;
+  taxInvoiceNo?: string;
+  emailDate?: string;
+  importedAt: string;
+  effectiveDate?: string;
+  issueDate?: string;
+  parsedRows: readonly ParsedTransaction[];
+  duplicateResolution?: 'KEEP_BOTH';
+}
+
+export interface DocOutcome {
+  role: DocRole;
+  supersededBy?: string;
+  voidedBy?: string;
+  suspectedDuplicateOf?: string;
+  /** Ledger-level issues (V7, V9, V10); they replace the previous ledger issues on every run. */
+  issues: ValidationIssue[];
+}
+
+export interface ReconcileResult {
+  docs: Map<string, DocOutcome>;
+  cancellations: InvoiceCancellation[];
+  /** The materialised transaction table: rows of PRIMARY documents, with excludedReason set where not counted. */
+  transactions: Transaction[];
+}
+
+const LEDGER_RULES = new Set(['V7', 'V9', 'V10']);
+export const isLedgerIssue = (i: ValidationIssue): boolean => LEDGER_RULES.has(i.rule);
+
+const chronological = (a: LedgerDoc, b: LedgerDoc): number =>
+  (a.emailDate ?? '').localeCompare(b.emailDate ?? '') ||
+  a.importedAt.localeCompare(b.importedAt) ||
+  a.id.localeCompare(b.id);
+
+/** Everything the document says about its trades, without ids or page positions. */
+function rowSignature(rows: readonly ParsedTransaction[]): string {
+  return JSON.stringify(
+    rows.map((r) => [
+      r.orderId,
+      r.settlementDate,
+      r.type,
+      r.symbol,
+      r.units,
+      r.unitPrice,
+      r.gross,
+      r.feeInclVat,
+      r.withholdingTax,
+      r.total,
+    ]),
+  );
+}
+
+/** Spec §4.6 document level: same taxInvoiceNo, different bytes → regenerated (same rows) or revision. */
+function resolveInvoiceGroups(docs: readonly LedgerDoc[], out: Map<string, DocOutcome>): void {
+  const groups = new Map<string, LedgerDoc[]>();
+  for (const d of docs) {
+    out.set(d.id, { role: 'PRIMARY', issues: [] });
+    if (d.taxInvoiceNo) groups.set(d.taxInvoiceNo, [...(groups.get(d.taxInvoiceNo) ?? []), d]);
+  }
+  for (const group of groups.values()) {
+    const ordered = [...group].sort(chronological);
+    let primary = ordered[0]!;
+    for (const d of ordered.slice(1)) {
+      if (rowSignature(d.parsedRows) === rowSignature(primary.parsedRows)) {
+        out.set(d.id, { role: 'REGENERATED', supersededBy: primary.id, issues: [] });
+      } else if (d.emailDate && primary.emailDate) {
+        // Real revision: the copy e-mailed last wins (chronological order puts it here).
+        out.set(primary.id, { role: 'SUPERSEDED', supersededBy: d.id, issues: [] });
+        primary = d;
+      } else {
+        out.set(d.id, {
+          role: 'REVISION_PENDING',
+          issues: [
+            {
+              rule: 'V7',
+              level: 'ERROR',
+              message: 'same tax invoice number with different rows: choose the valid copy',
+            },
+          ],
+        });
+      }
+    }
+  }
+}
+
+function matchCancellation(c: InvoiceCancellation, docs: readonly LedgerDoc[]): string | undefined {
+  if (c.kind === 'CANCEL_DUPLICATE' && c.cancelledInvoiceNo) {
+    return docs.some((d) => d.taxInvoiceNo === c.cancelledInvoiceNo) ? c.cancelledInvoiceNo : undefined;
+  }
+  if (c.kind !== 'REISSUED' || !c.cancelledRef) return undefined;
+  const { sentDate, effectiveDate } = c.cancelledRef;
+  const isReplacement = (d: LedgerDoc): boolean =>
+    !!c.replacementRef &&
+    d.issueDate === c.replacementRef.issueDate &&
+    (!d.emailDate || bangkokDate(d.emailDate) === c.replacementRef.sentDate);
+  // Dime quotes the Bangkok date the e-mail was sent and the effective date of its trades (spec §4.6).
+  let candidates = docs.filter(
+    (d) =>
+      d.effectiveDate === effectiveDate && d.emailDate && bangkokDate(d.emailDate) === sentDate && !isReplacement(d),
+  );
+  if (candidates.length === 0) {
+    // PDFs dropped without e-mails: fall back to "same effective date, but not the replacement's issue date".
+    const hasReplacement = docs.some((d) => d.effectiveDate === effectiveDate && isReplacement(d));
+    candidates = hasReplacement
+      ? docs.filter((d) => d.effectiveDate === effectiveDate && !d.emailDate && !isReplacement(d))
+      : [];
+  }
+  const invoices = new Set(candidates.map((d) => d.taxInvoiceNo).filter((x): x is string => !!x));
+  return invoices.size === 1 ? [...invoices][0] : undefined;
+}
+
+/** Spec §4.6 cancellations → voidedBy (V10). Unmatched notices stay UNRESOLVED and are retried next import. */
+function applyCancellations(
+  cancellations: readonly InvoiceCancellation[],
+  docs: readonly LedgerDoc[],
+  out: Map<string, DocOutcome>,
+): InvoiceCancellation[] {
+  return cancellations.map((c) => {
+    const invoiceNo = matchCancellation(c, docs);
+    if (!invoiceNo) {
+      const { resolvedDocumentId: _drop, ...rest } = c;
+      return { ...rest, status: 'UNRESOLVED' as const };
+    }
+    const targets = docs.filter((d) => d.taxInvoiceNo === invoiceNo);
+    for (const d of targets) {
+      const o = out.get(d.id)!;
+      out.set(d.id, {
+        ...o,
+        voidedBy: c.id,
+        issues: [
+          ...o.issues,
+          { rule: 'V10', level: 'WARN', message: 'cancelled by a Dime notice; rows are not counted' },
+        ],
+      });
+    }
+    const resolved = targets.find((d) => out.get(d.id)!.role === 'PRIMARY') ?? targets[0]!;
+    return { ...c, status: 'RESOLVED' as const, resolvedDocumentId: resolved.id };
+  });
+}
+
+/** Spec §4.6/V9: the same trade on two live invoices. The later invoice's colliding rows wait for Review. */
+function flagCrossInvoice(docs: readonly LedgerDoc[], out: Map<string, DocOutcome>): Set<string> {
+  const live = docs
+    .filter((d) => out.get(d.id)!.role === 'PRIMARY' && !out.get(d.id)!.voidedBy)
+    .sort((a, b) => (a.issueDate ?? '').localeCompare(b.issueDate ?? '') || chronological(a, b));
+  const owner = new Map<string, LedgerDoc>();
+  const collidingRowIds = new Set<string>();
+  for (const d of live) {
+    const clash = d.parsedRows
+      .map((r) => ({ r, other: owner.get(r.tradeKey) }))
+      .filter((x) => x.other && x.other.taxInvoiceNo !== d.taxInvoiceNo);
+    const keepBoth =
+      d.duplicateResolution === 'KEEP_BOTH' || clash.some((x) => x.other!.duplicateResolution === 'KEEP_BOTH');
+    if (clash.length > 0 && !keepBoth) {
+      const other = clash[0]!.other!;
+      const o = out.get(d.id)!;
+      out.set(d.id, {
+        ...o,
+        suspectedDuplicateOf: other.id,
+        issues: [
+          ...o.issues,
+          {
+            rule: 'V9',
+            level: 'ERROR',
+            message: `${clash.length} row(s) also appear on invoice ${other.taxInvoiceNo}: possible duplicate invoice`,
+          },
+        ],
+      });
+      for (const { r } of clash) collidingRowIds.add(r.id);
+    }
+    for (const r of d.parsedRows) if (!owner.has(r.tradeKey)) owner.set(r.tradeKey, d);
+  }
+  return collidingRowIds;
+}
+
+export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly InvoiceCancellation[]): ReconcileResult {
+  const out = new Map<string, DocOutcome>();
+  resolveInvoiceGroups(docs, out);
+  const resolvedCancellations = applyCancellations(cancellations, docs, out);
+  const colliding = flagCrossInvoice(docs, out);
+
+  const transactions: Transaction[] = [];
+  for (const d of docs) {
+    const o = out.get(d.id)!;
+    if (o.role !== 'PRIMARY') continue;
+    const seen = new Map<string, ParsedTransaction>();
+    for (const r of d.parsedRows) {
+      const prev = seen.get(r.dedupeKey);
+      if (prev) {
+        // Same order twice on one invoice: identical → drop silently; different → conflict for Review (V7).
+        if (rowSignature([prev]) !== rowSignature([r])) {
+          const cur = out.get(d.id)!;
+          const v7: ValidationIssue = {
+            rule: 'V7',
+            level: 'ERROR',
+            message: `order ${r.orderId} appears twice with different values`,
+          };
+          out.set(d.id, { ...cur, issues: [...cur.issues, v7] });
+        }
+        continue;
+      }
+      seen.set(r.dedupeKey, r);
+      const excludedReason = o.voidedBy ? 'VOIDED' : colliding.has(r.id) ? 'SUSPECTED_DUPLICATE' : undefined;
+      transactions.push({ ...r, documentId: d.id, ...(excludedReason ? { excludedReason } : {}) });
+    }
+  }
+  return { docs: out, cancellations: resolvedCancellations, transactions };
+}
+
+/** Rows that count in every calculation (spec §5.1: voided and suspected duplicates do not). */
+export const isCounted = (t: Transaction): boolean => !t.excludedReason;

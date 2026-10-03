@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { FileUp, LayoutDashboard, ListChecks, Lock, Moon, Settings, Sun, Table2, Monitor } from 'lucide-react';
+import { cn } from '@/lib/cn';
+import { Button } from '@/components/ui/button';
+import { usePrefs, type Theme } from './prefs';
+import { initPwa } from './pwa';
+
+const NAV = [
+  { to: '/', key: 'dashboard', icon: LayoutDashboard },
+  { to: '/import', key: 'import', icon: FileUp },
+  { to: '/transactions', key: 'transactions', icon: Table2 },
+  { to: '/review', key: 'review', icon: ListChecks },
+  { to: '/settings', key: 'settings', icon: Settings },
+] as const;
+
+const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
+const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
+
+export function Layout() {
+  const { t } = useTranslation();
+  const { theme, setTheme, locale, setLocale } = usePrefs();
+  const [update, setUpdate] = useState<(() => void) | null>(null);
+  useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
+  const ThemeIcon = THEME_ICON[theme];
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-card focus:p-2"
+      >
+        {t('app.skip')}
+      </a>
+      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
+          <NavLink to="/" className="flex items-center gap-2 font-semibold">
+            <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
+            {t('app.name')}
+          </NavLink>
+          <span className="hidden items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary sm:inline-flex">
+            <Lock className="size-3" aria-hidden /> {t('app.localOnly')}
+          </span>
+          <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`${t('theme.label')}: ${t(`theme.${theme}`)}`}
+              onClick={() => setTheme(NEXT_THEME[theme])}
+            >
+              <ThemeIcon className="size-4" aria-hidden />
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('lang.label')}
+              onClick={() => setLocale(locale === 'th' ? 'en' : 'th')}
+            >
+              {locale === 'th' ? 'EN' : 'ไทย'}
+            </Button>
+          </div>
+        </div>
+        <nav aria-label="main" className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2">
+          {NAV.map(({ to, key, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap transition',
+                  isActive ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground hover:bg-muted',
+                )
+              }
+            >
+              <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
+            </NavLink>
+          ))}
+        </nav>
+      </header>
+      {update && (
+        <div role="status" className="bg-info/15 px-4 py-2 text-center text-sm">
+          New version available ·{' '}
+          <button className="underline" onClick={update}>
+            reload
+          </button>
+        </div>
+      )}
+      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+        <Outlet />
+      </main>
+      <footer className="border-t px-4 py-4 text-center text-xs text-muted-foreground">{t('app.disclaimer')}</footer>
+    </div>
+  );
+}

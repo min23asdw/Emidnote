@@ -1,0 +1,101 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans-thai/400.css';
+@import '@fontsource/ibm-plex-sans-thai/500.css';
+@import '@fontsource/ibm-plex-sans-thai/600.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Spec §10.4: OKLCH tokens. primary = emerald (money that grows), accent = amber, danger = rose, info = sky. */
+:root {
+  --background: oklch(0.985 0.004 165);
+  --foreground: oklch(0.22 0.02 200);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --muted: oklch(0.955 0.008 170);
+  --muted-foreground: oklch(0.5 0.02 200);
+  --border: oklch(0.91 0.01 180);
+  --ring: oklch(0.6 0.13 165);
+  --primary: oklch(0.6 0.13 165);
+  --primary-foreground: oklch(0.99 0.01 165);
+  --accent: oklch(0.8 0.15 80);
+  --accent-foreground: oklch(0.25 0.05 70);
+  --danger: oklch(0.6 0.2 15);
+  --danger-foreground: oklch(0.99 0 0);
+  --info: oklch(0.65 0.13 235);
+  --warn: oklch(0.75 0.15 75);
+  --positive: oklch(0.58 0.14 155);
+  --negative: oklch(0.58 0.19 20);
+  --radius: 12px;
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(0.17 0.012 200);
+  --foreground: oklch(0.94 0.01 180);
+  --card: oklch(0.21 0.014 200);
+  --muted: oklch(0.25 0.014 200);
+  --muted-foreground: oklch(0.7 0.015 190);
+  --border: oklch(0.3 0.015 200);
+  --ring: oklch(0.7 0.13 165);
+  --primary: oklch(0.7 0.13 165);
+  --primary-foreground: oklch(0.16 0.03 170);
+  --accent: oklch(0.82 0.14 80);
+  --danger: oklch(0.66 0.19 15);
+  --info: oklch(0.72 0.12 235);
+  --warn: oklch(0.8 0.14 80);
+  --positive: oklch(0.72 0.15 155);
+  --negative: oklch(0.7 0.18 20);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-danger: var(--danger);
+  --color-danger-foreground: var(--danger-foreground);
+  --color-info: var(--info);
+  --color-warn: var(--warn);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --radius-card: var(--radius);
+  --font-sans: 'IBM Plex Sans Thai', ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  html,
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.6; /* Thai needs taller lines */
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

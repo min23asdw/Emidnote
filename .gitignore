@@ -1,0 +1,20 @@
+docs/raw_mbox/
+docs/unlock_for_agent_to_understand/
+docs/raw_pdf/
+tools/
+docs/review-spec-vs-real-files.md
+local-fixtures/
+.env.local
+
+# build / tooling
+node_modules/
+dist/
+dev-dist/
+coverage/
+playwright-report/
+test-results/
+*.local
+.env*
+!.env.example
+tests/e2e/.fixtures/
+*.tsbuildinfo
