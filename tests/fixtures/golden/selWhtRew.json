@@ -1,0 +1,149 @@
+{
+ "docType": "OFFSHORE_CONFIRMATION_NOTE",
+ "parserId": "dime.offshore.cn@1",
+ "parserVersion": 1,
+ "pageCount": 2,
+ "header": {
+  "taxInvoiceNo": "DIMEOS20240904000404",
+  "documentNo": "2024090404000404",
+  "effectiveDate": "2024-09-03",
+  "issueDate": "2024-09-04",
+  "accountType": "Limited Margin Account",
+  "accountNoMasked": "****0123"
+ },
+ "summary": {
+  "totalBuyTHB": "2023.60",
+  "totalSellTHB": "7130.32",
+  "totalFeeExVatTHB": "10.83",
+  "totalVatTHB": "0.76",
+  "withholdingTaxTHB": "17.05"
+ },
+ "fxNote": {
+  "rate": "34.0903",
+  "asOf": "2024-09-03",
+  "source": "BOT_AVG_BUY_TT"
+ },
+ "rows": [
+  {
+   "id": "1e1003bde762c2",
+   "dedupeKey": "DIMEOS20240904000404|043911",
+   "tradeKey": "043911|2024-09-04|REW|TM|0.0075612|1.42",
+   "orderId": "043911",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2024-09-03",
+   "settlementDate": "2024-09-04",
+   "type": "REW",
+   "symbol": "TM",
+   "exchangeMic": "XNYS",
+   "units": "0.0075612",
+   "unitPrice": "187.80",
+   "effectivePrice": "187.80087817",
+   "currency": "USD",
+   "gross": {
+    "ccy": "1.42",
+    "thb": "48.41"
+   },
+   "feeInclVat": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "1.42",
+    "thb": "48.41"
+   },
+   "impliedFx": "34.091549",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 385
+   }
+  },
+  {
+   "id": "078952fe3204cf",
+   "dedupeKey": "DIMEOS20240904000404|073771",
+   "tradeKey": "073771|2024-09-04|BUY|CDP|1.9860814|59.36",
+   "orderId": "073771",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2024-09-03",
+   "settlementDate": "2024-09-04",
+   "type": "BUY",
+   "symbol": "CDP",
+   "exchangeMic": "XNYS",
+   "units": "1.9860814",
+   "unitPrice": "29.89",
+   "effectivePrice": "29.88799956",
+   "currency": "USD",
+   "gross": {
+    "ccy": "59.36",
+    "thb": "2023.60"
+   },
+   "feeInclVat": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "59.36",
+    "thb": "2023.60"
+   },
+   "impliedFx": "34.090296",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 410
+   }
+  },
+  {
+   "id": "179cdbae11aea4",
+   "dedupeKey": "DIMEOS20240904000404|073772",
+   "tradeKey": "073772|2024-09-05|SEL|KO|3.0000000|210.00",
+   "orderId": "073772",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2024-09-03",
+   "settlementDate": "2024-09-05",
+   "type": "SEL",
+   "symbol": "KO",
+   "exchangeMic": "XNYS",
+   "units": "3.0000000",
+   "unitPrice": "70.00",
+   "effectivePrice": "70",
+   "currency": "USD",
+   "gross": {
+    "ccy": "210.00",
+    "thb": "7158.96"
+   },
+   "feeInclVat": {
+    "ccy": "0.34",
+    "thb": "11.59"
+   },
+   "withholdingTax": {
+    "ccy": "0.50",
+    "thb": "17.05"
+   },
+   "total": {
+    "ccy": "209.16",
+    "thb": "7130.32"
+   },
+   "impliedFx": "34.090286",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 435
+   }
+  }
+ ],
+ "issues": [],
+ "rowsPerPage": {
+  "1": 3
+ }
+}

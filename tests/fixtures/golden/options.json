@@ -1,0 +1,163 @@
+{
+ "docType": "OFFSHORE_CONFIRMATION_NOTE",
+ "parserId": "dime.offshore.cn@1",
+ "parserVersion": 1,
+ "pageCount": 2,
+ "header": {
+  "taxInvoiceNo": "DIMEOS20250825000505",
+  "documentNo": "2025082525000505",
+  "effectiveDate": "2025-08-22",
+  "issueDate": "2025-08-25",
+  "accountType": "Limited Margin Account",
+  "accountNoMasked": "****0123"
+ },
+ "summary": {
+  "totalBuyTHB": "1852.17",
+  "totalSellTHB": "162.47",
+  "totalFeeExVatTHB": "2.93",
+  "discountTHB": "-0.50",
+  "totalFeeAfterDiscountExVatTHB": "2.43",
+  "totalVatTHB": "0.17",
+  "withholdingTaxTHB": "0.00"
+ },
+ "fxNote": {
+  "rate": "32.4941",
+  "asOf": "2025-08-22",
+  "source": "BOT_AVG_BUY_TT"
+ },
+ "rows": [
+  {
+   "id": "1c3c88b6d88c08",
+   "dedupeKey": "DIMEOS20250825000505|001256",
+   "tradeKey": "001256|2025-08-25|BUY|NVDA250822C00180000|1.0000000|7.00",
+   "orderId": "001256",
+   "market": "OFFSHORE",
+   "instrument": "OPTION",
+   "option": {
+    "underlying": "NVDA",
+    "expiry": "2025-08-22",
+    "right": "C",
+    "strike": "180.000",
+    "occSymbol": "NVDA250822C00180000"
+   },
+   "tradeDate": "2025-08-22",
+   "settlementDate": "2025-08-25",
+   "type": "BUY",
+   "symbol": "NVDA250822C00180000",
+   "units": "1.0000000",
+   "unitPrice": "7.00",
+   "effectivePrice": "7",
+   "currency": "USD",
+   "gross": {
+    "ccy": "7.00",
+    "thb": "227.46"
+   },
+   "feeInclVat": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "7.00",
+    "thb": "227.46"
+   },
+   "impliedFx": "32.494286",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 385
+   }
+  },
+  {
+   "id": "00f0d5bdbad178",
+   "dedupeKey": "DIMEOS20250825000505|001264",
+   "tradeKey": "001264|2025-08-25|SEL|NVDA250822C00180000|1.0000000|5.00",
+   "orderId": "001264",
+   "market": "OFFSHORE",
+   "instrument": "OPTION",
+   "option": {
+    "underlying": "NVDA",
+    "expiry": "2025-08-22",
+    "right": "C",
+    "strike": "180.000",
+    "occSymbol": "NVDA250822C00180000"
+   },
+   "tradeDate": "2025-08-22",
+   "settlementDate": "2025-08-25",
+   "type": "SEL",
+   "symbol": "NVDA250822C00180000",
+   "units": "1.0000000",
+   "unitPrice": "5.00",
+   "effectivePrice": "5",
+   "currency": "USD",
+   "gross": {
+    "ccy": "5.00",
+    "thb": "162.47"
+   },
+   "feeInclVat": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "5.00",
+    "thb": "162.47"
+   },
+   "impliedFx": "32.494",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 410
+   }
+  },
+  {
+   "id": "044dee5a9dc50c",
+   "dedupeKey": "DIMEOS20250825000505|971345",
+   "tradeKey": "971345|2025-08-25|BUY|AMD|0.2989580|49.92",
+   "orderId": "971345",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-08-22",
+   "settlementDate": "2025-08-25",
+   "type": "BUY",
+   "symbol": "AMD",
+   "exchangeMic": "XNAS",
+   "units": "0.2989580",
+   "unitPrice": "166.98",
+   "effectivePrice": "166.97997712",
+   "currency": "USD",
+   "gross": {
+    "ccy": "49.92",
+    "thb": "1622.11"
+   },
+   "feeInclVat": {
+    "ccy": "0.08",
+    "thb": "2.60"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "50.00",
+    "thb": "1624.71"
+   },
+   "impliedFx": "32.494191",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 435
+   }
+  }
+ ],
+ "issues": [],
+ "rowsPerPage": {
+  "1": 3
+ }
+}

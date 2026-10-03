@@ -1,0 +1,68 @@
+{
+ "docType": "TH_CONFIRMATION_NOTE",
+ "parserId": "dime.th.cn@1",
+ "parserVersion": 1,
+ "pageCount": 2,
+ "header": {
+  "taxInvoiceNo": "DIMETH2025033100000707",
+  "documentNo": "TH2025033100000707",
+  "effectiveDate": "2025-03-31",
+  "issueDate": "2025-03-31",
+  "accountType": "Cash Balance",
+  "accountNoMasked": "****0123"
+ },
+ "summary": {
+  "totalBuyTHB": "0.00",
+  "totalSellTHB": "1966.68",
+  "totalFeeExVatTHB": "3.10",
+  "totalVatTHB": "0.22",
+  "netCustomerReceivedTHB": "1966.68"
+ },
+ "rows": [
+  {
+   "id": "13695c10be4426",
+   "dedupeKey": "DIMETH2025033100000707|031331480707",
+   "tradeKey": "031331480707|2025-04-02|SEL|TTB|1000.00|1970.00",
+   "orderId": "031331480707",
+   "market": "TH",
+   "instrument": "STOCK",
+   "tradeDate": "2025-03-31",
+   "settlementDate": "2025-04-02",
+   "type": "SEL",
+   "symbol": "TTB",
+   "units": "1000.00",
+   "unitPrice": "1.97",
+   "effectivePrice": "1.97",
+   "currency": "THB",
+   "gross": {
+    "ccy": "1970.00",
+    "thb": "1970.00"
+   },
+   "feeInclVat": {
+    "ccy": "3.32",
+    "thb": "3.32"
+   },
+   "feeBreakdownTH": {
+    "feeExVat": "3.10",
+    "vat": "0.22"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "1966.68",
+    "thb": "1966.68"
+   },
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 365
+   }
+  }
+ ],
+ "issues": [],
+ "rowsPerPage": {
+  "1": 1
+ }
+}

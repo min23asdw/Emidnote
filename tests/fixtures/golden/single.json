@@ -1,0 +1,73 @@
+{
+ "docType": "OFFSHORE_CONFIRMATION_NOTE",
+ "parserId": "dime.offshore.cn@1",
+ "parserVersion": 1,
+ "pageCount": 2,
+ "header": {
+  "taxInvoiceNo": "DIMEOS20250602000101",
+  "documentNo": "2025060202000101",
+  "effectiveDate": "2025-05-30",
+  "issueDate": "2025-06-02",
+  "accountType": "Limited Margin Account",
+  "accountNoMasked": "****0123"
+ },
+ "summary": {
+  "totalBuyTHB": "1645.62",
+  "totalSellTHB": "0.00",
+  "totalFeeExVatTHB": "2.96",
+  "discountTHB": "-0.50",
+  "totalFeeAfterDiscountExVatTHB": "2.46",
+  "totalVatTHB": "0.17",
+  "withholdingTaxTHB": "0.00"
+ },
+ "fxNote": {
+  "rate": "32.8400",
+  "asOf": "2025-05-29",
+  "source": "BOT_AVG_BUY_TT"
+ },
+ "rows": [
+  {
+   "id": "054306fc9432aa",
+   "dedupeKey": "DIMEOS20250602000101|512345",
+   "tradeKey": "512345|2025-06-02|BUY|AAPL|0.2500000|50.03",
+   "orderId": "512345",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-05-30",
+   "settlementDate": "2025-06-02",
+   "type": "BUY",
+   "symbol": "AAPL",
+   "exchangeMic": "XNAS",
+   "units": "0.2500000",
+   "unitPrice": "200.10",
+   "effectivePrice": "200.12",
+   "currency": "USD",
+   "gross": {
+    "ccy": "50.03",
+    "thb": "1642.99"
+   },
+   "feeInclVat": {
+    "ccy": "0.08",
+    "thb": "2.63"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "50.11",
+    "thb": "1645.62"
+   },
+   "impliedFx": "32.840096",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 385
+   }
+  }
+ ],
+ "issues": [],
+ "rowsPerPage": {
+  "1": 1
+ }
+}

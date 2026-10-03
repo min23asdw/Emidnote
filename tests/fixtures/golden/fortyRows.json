@@ -1,0 +1,1595 @@
+{
+ "docType": "OFFSHORE_CONFIRMATION_NOTE",
+ "parserId": "dime.offshore.cn@1",
+ "parserVersion": 1,
+ "pageCount": 3,
+ "header": {
+  "taxInvoiceNo": "DIMEOS20250303000303",
+  "documentNo": "2025030303000303",
+  "effectiveDate": "2025-02-28",
+  "issueDate": "2025-03-03",
+  "accountType": "Limited Margin Account",
+  "accountNoMasked": "****0123"
+ },
+ "summary": {
+  "totalBuyTHB": "1292080.91",
+  "totalSellTHB": "3625.78",
+  "totalFeeExVatTHB": "1935.26",
+  "discountTHB": "-0.50",
+  "totalFeeAfterDiscountExVatTHB": "1934.76",
+  "totalVatTHB": "135.43",
+  "withholdingTaxTHB": "0.00"
+ },
+ "fxNote": {
+  "rate": "33.7000",
+  "asOf": "2025-02-27",
+  "source": "BOT_AVG_BUY_TT"
+ },
+ "rows": [
+  {
+   "id": "182e3de6babb8e",
+   "dedupeKey": "DIMEOS20250303000303|700000",
+   "tradeKey": "700000|2025-03-03|BUY|MSFT|0.0500000|2.50",
+   "orderId": "700000",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "MSFT",
+   "exchangeMic": "XNYS",
+   "units": "0.0500000",
+   "unitPrice": "50.00",
+   "effectivePrice": "50",
+   "currency": "USD",
+   "gross": {
+    "ccy": "2.50",
+    "thb": "84.25"
+   },
+   "feeInclVat": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "2.50",
+    "thb": "84.25"
+   },
+   "impliedFx": "33.7",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 385
+   }
+  },
+  {
+   "id": "059b258bb0f4eb",
+   "dedupeKey": "DIMEOS20250303000303|700001",
+   "tradeKey": "700001|2025-03-03|BUY|NVDA|0.0600000|3.19",
+   "orderId": "700001",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "NVDA",
+   "exchangeMic": "XNAS",
+   "units": "0.0600000",
+   "unitPrice": "53.17",
+   "effectivePrice": "53.16666667",
+   "currency": "USD",
+   "gross": {
+    "ccy": "3.19",
+    "thb": "107.50"
+   },
+   "feeInclVat": {
+    "ccy": "0.01",
+    "thb": "0.34"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "3.20",
+    "thb": "107.84"
+   },
+   "impliedFx": "33.69906",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 410
+   }
+  },
+  {
+   "id": "1466f3b4632688",
+   "dedupeKey": "DIMEOS20250303000303|700002",
+   "tradeKey": "700002|2025-03-03|BUY|AMZN|0.0700000|3.94",
+   "orderId": "700002",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMZN",
+   "exchangeMic": "XNYS",
+   "units": "0.0700000",
+   "unitPrice": "56.34",
+   "effectivePrice": "56.28571429",
+   "currency": "USD",
+   "gross": {
+    "ccy": "3.94",
+    "thb": "132.78"
+   },
+   "feeInclVat": {
+    "ccy": "0.01",
+    "thb": "0.34"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "3.95",
+    "thb": "133.12"
+   },
+   "impliedFx": "33.700508",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 435
+   }
+  },
+  {
+   "id": "03c806e7c29191",
+   "dedupeKey": "DIMEOS20250303000303|700003",
+   "tradeKey": "700003|2025-03-03|BUY|META|0.0800000|4.76",
+   "orderId": "700003",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "META",
+   "exchangeMic": "XNAS",
+   "units": "0.0800000",
+   "unitPrice": "59.51",
+   "effectivePrice": "59.5",
+   "currency": "USD",
+   "gross": {
+    "ccy": "4.76",
+    "thb": "160.41"
+   },
+   "feeInclVat": {
+    "ccy": "0.01",
+    "thb": "0.34"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "4.77",
+    "thb": "160.75"
+   },
+   "impliedFx": "33.69958",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 460
+   }
+  },
+  {
+   "id": "1b1f09d1065660",
+   "dedupeKey": "DIMEOS20250303000303|700004",
+   "tradeKey": "700004|2025-03-03|SEL|TSLA|0.0900000|5.64",
+   "orderId": "700004",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "SEL",
+   "symbol": "TSLA",
+   "exchangeMic": "XNYS",
+   "units": "0.0900000",
+   "unitPrice": "62.68",
+   "effectivePrice": "62.66666667",
+   "currency": "USD",
+   "gross": {
+    "ccy": "5.64",
+    "thb": "190.07"
+   },
+   "feeInclVat": {
+    "ccy": "0.01",
+    "thb": "0.34"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "5.63",
+    "thb": "189.73"
+   },
+   "impliedFx": "33.700355",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 485
+   }
+  },
+  {
+   "id": "19140d5b75097a",
+   "dedupeKey": "DIMEOS20250303000303|700005",
+   "tradeKey": "700005|2025-03-03|BUY|AMD|0.1000000|6.59",
+   "orderId": "700005",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMD",
+   "exchangeMic": "XNAS",
+   "units": "0.1000000",
+   "unitPrice": "65.85",
+   "effectivePrice": "65.9",
+   "currency": "USD",
+   "gross": {
+    "ccy": "6.59",
+    "thb": "222.08"
+   },
+   "feeInclVat": {
+    "ccy": "0.01",
+    "thb": "0.34"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "6.60",
+    "thb": "222.42"
+   },
+   "impliedFx": "33.699545",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 510
+   }
+  },
+  {
+   "id": "1e354ebb9475be",
+   "dedupeKey": "DIMEOS20250303000303|700006",
+   "tradeKey": "700006|2025-03-03|BUY|BRK.B|0.1100000|7.59",
+   "orderId": "700006",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "BRK.B",
+   "exchangeMic": "XNYS",
+   "units": "0.1100000",
+   "unitPrice": "69.02",
+   "effectivePrice": "69",
+   "currency": "USD",
+   "gross": {
+    "ccy": "7.59",
+    "thb": "255.78"
+   },
+   "feeInclVat": {
+    "ccy": "0.01",
+    "thb": "0.34"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "7.60",
+    "thb": "256.12"
+   },
+   "impliedFx": "33.699605",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 535
+   }
+  },
+  {
+   "id": "09ae64510f348b",
+   "dedupeKey": "DIMEOS20250303000303|700007",
+   "tradeKey": "700007|2025-03-03|BUY|AIM|100.0000000|14.45",
+   "orderId": "700007",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AIM",
+   "exchangeMic": "XNAS",
+   "units": "100.0000000",
+   "unitPrice": "0.14",
+   "effectivePrice": "0.1445",
+   "currency": "USD",
+   "gross": {
+    "ccy": "14.45",
+    "thb": "486.97"
+   },
+   "feeInclVat": {
+    "ccy": "0.02",
+    "thb": "0.67"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "14.47",
+    "thb": "487.64"
+   },
+   "impliedFx": "33.700346",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 560
+   }
+  },
+  {
+   "id": "1bdb1030dfe155",
+   "dedupeKey": "DIMEOS20250303000303|700008",
+   "tradeKey": "700008|2025-03-03|BUY|KO|0.1300000|9.80",
+   "orderId": "700008",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "KO",
+   "exchangeMic": "XNYS",
+   "units": "0.1300000",
+   "unitPrice": "75.36",
+   "effectivePrice": "75.38461538",
+   "currency": "USD",
+   "gross": {
+    "ccy": "9.80",
+    "thb": "330.26"
+   },
+   "feeInclVat": {
+    "ccy": "0.02",
+    "thb": "0.67"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "9.82",
+    "thb": "330.93"
+   },
+   "impliedFx": "33.7",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 585
+   }
+  },
+  {
+   "id": "1b304ea5528254",
+   "dedupeKey": "DIMEOS20250303000303|700009",
+   "tradeKey": "700009|2025-03-03|BUY|PEP|0.1400000|10.99",
+   "orderId": "700009",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "PEP",
+   "exchangeMic": "XNAS",
+   "units": "0.1400000",
+   "unitPrice": "78.53",
+   "effectivePrice": "78.5",
+   "currency": "USD",
+   "gross": {
+    "ccy": "10.99",
+    "thb": "370.36"
+   },
+   "feeInclVat": {
+    "ccy": "0.02",
+    "thb": "0.67"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "11.01",
+    "thb": "371.03"
+   },
+   "impliedFx": "33.699727",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 610
+   }
+  },
+  {
+   "id": "1c07b2a89b936f",
+   "dedupeKey": "DIMEOS20250303000303|700010",
+   "tradeKey": "700010|2025-03-03|BUY|MSFT|0.1500000|12.26",
+   "orderId": "700010",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "MSFT",
+   "exchangeMic": "XNYS",
+   "units": "0.1500000",
+   "unitPrice": "81.70",
+   "effectivePrice": "81.73333333",
+   "currency": "USD",
+   "gross": {
+    "ccy": "12.26",
+    "thb": "413.16"
+   },
+   "feeInclVat": {
+    "ccy": "0.02",
+    "thb": "0.67"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "12.28",
+    "thb": "413.83"
+   },
+   "impliedFx": "33.699837",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 635
+   }
+  },
+  {
+   "id": "155b05dfb87350",
+   "dedupeKey": "DIMEOS20250303000303|700011",
+   "tradeKey": "700011|2025-03-03|BUY|NVDA|0.1600000|13.58",
+   "orderId": "700011",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "NVDA",
+   "exchangeMic": "XNAS",
+   "units": "0.1600000",
+   "unitPrice": "84.87",
+   "effectivePrice": "84.875",
+   "currency": "USD",
+   "gross": {
+    "ccy": "13.58",
+    "thb": "457.65"
+   },
+   "feeInclVat": {
+    "ccy": "0.02",
+    "thb": "0.67"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "13.60",
+    "thb": "458.32"
+   },
+   "impliedFx": "33.700295",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 660
+   }
+  },
+  {
+   "id": "09eae46216e908",
+   "dedupeKey": "DIMEOS20250303000303|700012",
+   "tradeKey": "700012|2025-03-03|BUY|AMZN|0.1700000|14.97",
+   "orderId": "700012",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMZN",
+   "exchangeMic": "XNYS",
+   "units": "0.1700000",
+   "unitPrice": "88.04",
+   "effectivePrice": "88.05882353",
+   "currency": "USD",
+   "gross": {
+    "ccy": "14.97",
+    "thb": "504.49"
+   },
+   "feeInclVat": {
+    "ccy": "0.02",
+    "thb": "0.67"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "14.99",
+    "thb": "505.16"
+   },
+   "impliedFx": "33.700067",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 685
+   }
+  },
+  {
+   "id": "049ed78226ee33",
+   "dedupeKey": "DIMEOS20250303000303|700013",
+   "tradeKey": "700013|2025-03-03|SEL|META|0.1800000|16.42",
+   "orderId": "700013",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "SEL",
+   "symbol": "META",
+   "exchangeMic": "XNAS",
+   "units": "0.1800000",
+   "unitPrice": "91.21",
+   "effectivePrice": "91.22222222",
+   "currency": "USD",
+   "gross": {
+    "ccy": "16.42",
+    "thb": "553.35"
+   },
+   "feeInclVat": {
+    "ccy": "0.03",
+    "thb": "1.01"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "16.39",
+    "thb": "552.34"
+   },
+   "impliedFx": "33.699756",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 710
+   }
+  },
+  {
+   "id": "048516c64a0ba0",
+   "dedupeKey": "DIMEOS20250303000303|700014",
+   "tradeKey": "700014|2025-03-03|BUY|TSLA|0.1900000|17.93",
+   "orderId": "700014",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "TSLA",
+   "exchangeMic": "XNYS",
+   "units": "0.1900000",
+   "unitPrice": "94.38",
+   "effectivePrice": "94.36842105",
+   "currency": "USD",
+   "gross": {
+    "ccy": "17.93",
+    "thb": "604.24"
+   },
+   "feeInclVat": {
+    "ccy": "0.03",
+    "thb": "1.01"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "17.96",
+    "thb": "605.25"
+   },
+   "impliedFx": "33.699944",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 735
+   }
+  },
+  {
+   "id": "07f2babf2aa5eb",
+   "dedupeKey": "DIMEOS20250303000303|700015",
+   "tradeKey": "700015|2025-03-03|BUY|AMD|0.2000000|19.51",
+   "orderId": "700015",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMD",
+   "exchangeMic": "XNAS",
+   "units": "0.2000000",
+   "unitPrice": "97.55",
+   "effectivePrice": "97.55",
+   "currency": "USD",
+   "gross": {
+    "ccy": "19.51",
+    "thb": "657.49"
+   },
+   "feeInclVat": {
+    "ccy": "0.03",
+    "thb": "1.01"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "19.54",
+    "thb": "658.50"
+   },
+   "impliedFx": "33.700154",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 760
+   }
+  },
+  {
+   "id": "02be6acc818092",
+   "dedupeKey": "DIMEOS20250303000303|700016",
+   "tradeKey": "700016|2025-03-03|BUY|BRK.B|0.2100000|21.15",
+   "orderId": "700016",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "BRK.B",
+   "exchangeMic": "XNYS",
+   "units": "0.2100000",
+   "unitPrice": "100.72",
+   "effectivePrice": "100.71428571",
+   "currency": "USD",
+   "gross": {
+    "ccy": "21.15",
+    "thb": "712.76"
+   },
+   "feeInclVat": {
+    "ccy": "0.03",
+    "thb": "1.01"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "21.18",
+    "thb": "713.77"
+   },
+   "impliedFx": "33.700236",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 130
+   }
+  },
+  {
+   "id": "04ea79caa0398d",
+   "dedupeKey": "DIMEOS20250303000303|700017",
+   "tradeKey": "700017|2025-03-03|BUY|JPM|0.2200000|22.86",
+   "orderId": "700017",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "JPM",
+   "exchangeMic": "XNAS",
+   "units": "0.2200000",
+   "unitPrice": "103.89",
+   "effectivePrice": "103.90909091",
+   "currency": "USD",
+   "gross": {
+    "ccy": "22.86",
+    "thb": "770.38"
+   },
+   "feeInclVat": {
+    "ccy": "0.04",
+    "thb": "1.35"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "22.90",
+    "thb": "771.73"
+   },
+   "impliedFx": "33.699913",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 155
+   }
+  },
+  {
+   "id": "0cabff8fb30b08",
+   "dedupeKey": "DIMEOS20250303000303|700018",
+   "tradeKey": "700018|2025-03-03|BUY|KO|0.2300000|24.62",
+   "orderId": "700018",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "KO",
+   "exchangeMic": "XNYS",
+   "units": "0.2300000",
+   "unitPrice": "107.06",
+   "effectivePrice": "107.04347826",
+   "currency": "USD",
+   "gross": {
+    "ccy": "24.62",
+    "thb": "829.69"
+   },
+   "feeInclVat": {
+    "ccy": "0.04",
+    "thb": "1.35"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "24.66",
+    "thb": "831.04"
+   },
+   "impliedFx": "33.699838",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 180
+   }
+  },
+  {
+   "id": "1346bda89df70e",
+   "dedupeKey": "DIMEOS20250303000303|700019",
+   "tradeKey": "700019|2025-03-03|BUY|PEP|0.2400000|26.46",
+   "orderId": "700019",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "PEP",
+   "exchangeMic": "XNAS",
+   "units": "0.2400000",
+   "unitPrice": "110.23",
+   "effectivePrice": "110.25",
+   "currency": "USD",
+   "gross": {
+    "ccy": "26.46",
+    "thb": "891.70"
+   },
+   "feeInclVat": {
+    "ccy": "0.04",
+    "thb": "1.35"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "26.50",
+    "thb": "893.05"
+   },
+   "impliedFx": "33.699924",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 205
+   }
+  },
+  {
+   "id": "096c62071ef0bf",
+   "dedupeKey": "DIMEOS20250303000303|700020",
+   "tradeKey": "700020|2025-03-03|BUY|BRK.B|100.0000000|37145.00",
+   "orderId": "700020",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "BRK.B",
+   "exchangeMic": "XNYS",
+   "units": "100.0000000",
+   "unitPrice": "371.45",
+   "effectivePrice": "371.45",
+   "currency": "USD",
+   "gross": {
+    "ccy": "37145.00",
+    "thb": "1251786.50"
+   },
+   "feeInclVat": {
+    "ccy": "59.43",
+    "thb": "2002.79"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "37204.43",
+    "thb": "1253789.29"
+   },
+   "impliedFx": "33.7",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 230
+   }
+  },
+  {
+   "id": "0408a56514b07c",
+   "dedupeKey": "DIMEOS20250303000303|700021",
+   "tradeKey": "700021|2025-03-03|BUY|NVDA|0.2600000|30.31",
+   "orderId": "700021",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "NVDA",
+   "exchangeMic": "XNAS",
+   "units": "0.2600000",
+   "unitPrice": "116.57",
+   "effectivePrice": "116.57692308",
+   "currency": "USD",
+   "gross": {
+    "ccy": "30.31",
+    "thb": "1021.45"
+   },
+   "feeInclVat": {
+    "ccy": "0.05",
+    "thb": "1.69"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "30.36",
+    "thb": "1023.14"
+   },
+   "impliedFx": "33.700099",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 255
+   }
+  },
+  {
+   "id": "001671efedf417",
+   "dedupeKey": "DIMEOS20250303000303|700022",
+   "tradeKey": "700022|2025-03-03|SEL|AMZN|0.2700000|32.33",
+   "orderId": "700022",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "SEL",
+   "symbol": "AMZN",
+   "exchangeMic": "XNYS",
+   "units": "0.2700000",
+   "unitPrice": "119.74",
+   "effectivePrice": "119.74074074",
+   "currency": "USD",
+   "gross": {
+    "ccy": "32.33",
+    "thb": "1089.52"
+   },
+   "feeInclVat": {
+    "ccy": "0.05",
+    "thb": "1.69"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "32.28",
+    "thb": "1087.83"
+   },
+   "impliedFx": "33.699969",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 280
+   }
+  },
+  {
+   "id": "1f4ac778169f7e",
+   "dedupeKey": "DIMEOS20250303000303|700023",
+   "tradeKey": "700023|2025-03-03|BUY|META|0.2800000|34.41",
+   "orderId": "700023",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "META",
+   "exchangeMic": "XNAS",
+   "units": "0.2800000",
+   "unitPrice": "122.91",
+   "effectivePrice": "122.89285714",
+   "currency": "USD",
+   "gross": {
+    "ccy": "34.41",
+    "thb": "1159.62"
+   },
+   "feeInclVat": {
+    "ccy": "0.06",
+    "thb": "2.02"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "34.47",
+    "thb": "1161.64"
+   },
+   "impliedFx": "33.700087",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 305
+   }
+  },
+  {
+   "id": "1f880f13c1d47b",
+   "dedupeKey": "DIMEOS20250303000303|700024",
+   "tradeKey": "700024|2025-03-03|BUY|TSLA|0.2900000|36.56",
+   "orderId": "700024",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "TSLA",
+   "exchangeMic": "XNYS",
+   "units": "0.2900000",
+   "unitPrice": "126.08",
+   "effectivePrice": "126.06896552",
+   "currency": "USD",
+   "gross": {
+    "ccy": "36.56",
+    "thb": "1232.07"
+   },
+   "feeInclVat": {
+    "ccy": "0.06",
+    "thb": "2.02"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "36.62",
+    "thb": "1234.09"
+   },
+   "impliedFx": "33.699945",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 330
+   }
+  },
+  {
+   "id": "1c99d5a6358f33",
+   "dedupeKey": "DIMEOS20250303000303|700025",
+   "tradeKey": "700025|2025-03-03|BUY|AMD|0.3000000|38.78",
+   "orderId": "700025",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMD",
+   "exchangeMic": "XNAS",
+   "units": "0.3000000",
+   "unitPrice": "129.25",
+   "effectivePrice": "129.26666667",
+   "currency": "USD",
+   "gross": {
+    "ccy": "38.78",
+    "thb": "1306.89"
+   },
+   "feeInclVat": {
+    "ccy": "0.06",
+    "thb": "2.02"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "38.84",
+    "thb": "1308.91"
+   },
+   "impliedFx": "33.700103",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 355
+   }
+  },
+  {
+   "id": "0f4a66ed8e9bd1",
+   "dedupeKey": "DIMEOS20250303000303|700026",
+   "tradeKey": "700026|2025-03-03|BUY|BRK.B|0.3100000|41.05",
+   "orderId": "700026",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "BRK.B",
+   "exchangeMic": "XNYS",
+   "units": "0.3100000",
+   "unitPrice": "132.42",
+   "effectivePrice": "132.41935484",
+   "currency": "USD",
+   "gross": {
+    "ccy": "41.05",
+    "thb": "1383.39"
+   },
+   "feeInclVat": {
+    "ccy": "0.07",
+    "thb": "2.36"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "41.12",
+    "thb": "1385.75"
+   },
+   "impliedFx": "33.700122",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 380
+   }
+  },
+  {
+   "id": "1021788fc71f78",
+   "dedupeKey": "DIMEOS20250303000303|700027",
+   "tradeKey": "700027|2025-03-03|BUY|JPM|0.3200000|43.39",
+   "orderId": "700027",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "JPM",
+   "exchangeMic": "XNAS",
+   "units": "0.3200000",
+   "unitPrice": "135.59",
+   "effectivePrice": "135.59375",
+   "currency": "USD",
+   "gross": {
+    "ccy": "43.39",
+    "thb": "1462.24"
+   },
+   "feeInclVat": {
+    "ccy": "0.07",
+    "thb": "2.36"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "43.46",
+    "thb": "1464.60"
+   },
+   "impliedFx": "33.699931",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 405
+   }
+  },
+  {
+   "id": "07bfacb6badcb7",
+   "dedupeKey": "DIMEOS20250303000303|700028",
+   "tradeKey": "700028|2025-03-03|BUY|KO|0.3300000|45.79",
+   "orderId": "700028",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "KO",
+   "exchangeMic": "XNYS",
+   "units": "0.3300000",
+   "unitPrice": "138.76",
+   "effectivePrice": "138.75757576",
+   "currency": "USD",
+   "gross": {
+    "ccy": "45.79",
+    "thb": "1543.12"
+   },
+   "feeInclVat": {
+    "ccy": "0.07",
+    "thb": "2.36"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "45.86",
+    "thb": "1545.48"
+   },
+   "impliedFx": "33.699934",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 430
+   }
+  },
+  {
+   "id": "081660b8605c98",
+   "dedupeKey": "DIMEOS20250303000303|700029",
+   "tradeKey": "700029|2025-03-03|BUY|PEP|0.3400000|48.26",
+   "orderId": "700029",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "PEP",
+   "exchangeMic": "XNAS",
+   "units": "0.3400000",
+   "unitPrice": "141.93",
+   "effectivePrice": "141.94117647",
+   "currency": "USD",
+   "gross": {
+    "ccy": "48.26",
+    "thb": "1626.36"
+   },
+   "feeInclVat": {
+    "ccy": "0.08",
+    "thb": "2.70"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "48.34",
+    "thb": "1629.06"
+   },
+   "impliedFx": "33.699959",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 455
+   }
+  },
+  {
+   "id": "1b2732d831c96f",
+   "dedupeKey": "DIMEOS20250303000303|700030",
+   "tradeKey": "700030|2025-03-03|BUY|MSFT|0.3500000|50.79",
+   "orderId": "700030",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "MSFT",
+   "exchangeMic": "XNYS",
+   "units": "0.3500000",
+   "unitPrice": "145.10",
+   "effectivePrice": "145.11428571",
+   "currency": "USD",
+   "gross": {
+    "ccy": "50.79",
+    "thb": "1711.62"
+   },
+   "feeInclVat": {
+    "ccy": "0.08",
+    "thb": "2.70"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "50.87",
+    "thb": "1714.32"
+   },
+   "impliedFx": "33.699941",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 480
+   }
+  },
+  {
+   "id": "1b1394aff0bc28",
+   "dedupeKey": "DIMEOS20250303000303|700031",
+   "tradeKey": "700031|2025-03-03|SEL|NVDA|0.3600000|53.38",
+   "orderId": "700031",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "SEL",
+   "symbol": "NVDA",
+   "exchangeMic": "XNAS",
+   "units": "0.3600000",
+   "unitPrice": "148.27",
+   "effectivePrice": "148.27777778",
+   "currency": "USD",
+   "gross": {
+    "ccy": "53.38",
+    "thb": "1798.91"
+   },
+   "feeInclVat": {
+    "ccy": "0.09",
+    "thb": "3.03"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "53.29",
+    "thb": "1795.88"
+   },
+   "impliedFx": "33.700075",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 505
+   }
+  },
+  {
+   "id": "01322236fd4e6a",
+   "dedupeKey": "DIMEOS20250303000303|700032",
+   "tradeKey": "700032|2025-03-03|BUY|AMZN|0.3700000|56.03",
+   "orderId": "700032",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMZN",
+   "exchangeMic": "XNYS",
+   "units": "0.3700000",
+   "unitPrice": "151.44",
+   "effectivePrice": "151.43243243",
+   "currency": "USD",
+   "gross": {
+    "ccy": "56.03",
+    "thb": "1888.21"
+   },
+   "feeInclVat": {
+    "ccy": "0.09",
+    "thb": "3.03"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "56.12",
+    "thb": "1891.24"
+   },
+   "impliedFx": "33.699982",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 530
+   }
+  },
+  {
+   "id": "114d4dcca442d9",
+   "dedupeKey": "DIMEOS20250303000303|700033",
+   "tradeKey": "700033|2025-03-03|BUY|META|0.3800000|58.75",
+   "orderId": "700033",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "META",
+   "exchangeMic": "XNAS",
+   "units": "0.3800000",
+   "unitPrice": "154.61",
+   "effectivePrice": "154.60526316",
+   "currency": "USD",
+   "gross": {
+    "ccy": "58.75",
+    "thb": "1979.88"
+   },
+   "feeInclVat": {
+    "ccy": "0.09",
+    "thb": "3.03"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "58.84",
+    "thb": "1982.91"
+   },
+   "impliedFx": "33.700085",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 555
+   }
+  },
+  {
+   "id": "1baba45c2f6ca1",
+   "dedupeKey": "DIMEOS20250303000303|700034",
+   "tradeKey": "700034|2025-03-03|BUY|TSLA|0.3900000|61.53",
+   "orderId": "700034",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "TSLA",
+   "exchangeMic": "XNYS",
+   "units": "0.3900000",
+   "unitPrice": "157.78",
+   "effectivePrice": "157.76923077",
+   "currency": "USD",
+   "gross": {
+    "ccy": "61.53",
+    "thb": "2073.56"
+   },
+   "feeInclVat": {
+    "ccy": "0.10",
+    "thb": "3.37"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "61.63",
+    "thb": "2076.93"
+   },
+   "impliedFx": "33.699984",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 580
+   }
+  },
+  {
+   "id": "1db711032a28ef",
+   "dedupeKey": "DIMEOS20250303000303|700035",
+   "tradeKey": "700035|2025-03-03|BUY|AMD|0.4000000|64.38",
+   "orderId": "700035",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "AMD",
+   "exchangeMic": "XNAS",
+   "units": "0.4000000",
+   "unitPrice": "160.95",
+   "effectivePrice": "160.95",
+   "currency": "USD",
+   "gross": {
+    "ccy": "64.38",
+    "thb": "2169.61"
+   },
+   "feeInclVat": {
+    "ccy": "0.10",
+    "thb": "3.37"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "64.48",
+    "thb": "2172.98"
+   },
+   "impliedFx": "33.700062",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 605
+   }
+  },
+  {
+   "id": "0b373865e177ee",
+   "dedupeKey": "DIMEOS20250303000303|700036",
+   "tradeKey": "700036|2025-03-03|BUY|BRK.B|0.4100000|67.29",
+   "orderId": "700036",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "BRK.B",
+   "exchangeMic": "XNYS",
+   "units": "0.4100000",
+   "unitPrice": "164.12",
+   "effectivePrice": "164.12195122",
+   "currency": "USD",
+   "gross": {
+    "ccy": "67.29",
+    "thb": "2267.67"
+   },
+   "feeInclVat": {
+    "ccy": "0.11",
+    "thb": "3.71"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "67.40",
+    "thb": "2271.38"
+   },
+   "impliedFx": "33.699955",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 630
+   }
+  },
+  {
+   "id": "06736016538526",
+   "dedupeKey": "DIMEOS20250303000303|700037",
+   "tradeKey": "700037|2025-03-03|BUY|JPM|0.4200000|70.26",
+   "orderId": "700037",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "JPM",
+   "exchangeMic": "XNAS",
+   "units": "0.4200000",
+   "unitPrice": "167.29",
+   "effectivePrice": "167.28571429",
+   "currency": "USD",
+   "gross": {
+    "ccy": "70.26",
+    "thb": "2367.76"
+   },
+   "feeInclVat": {
+    "ccy": "0.11",
+    "thb": "3.71"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "70.37",
+    "thb": "2371.47"
+   },
+   "impliedFx": "33.699972",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 655
+   }
+  },
+  {
+   "id": "1f002696f84497",
+   "dedupeKey": "DIMEOS20250303000303|700038",
+   "tradeKey": "700038|2025-03-03|BUY|KO|0.4300000|73.30",
+   "orderId": "700038",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "KO",
+   "exchangeMic": "XNYS",
+   "units": "0.4300000",
+   "unitPrice": "170.46",
+   "effectivePrice": "170.46511628",
+   "currency": "USD",
+   "gross": {
+    "ccy": "73.30",
+    "thb": "2470.21"
+   },
+   "feeInclVat": {
+    "ccy": "0.12",
+    "thb": "4.04"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "73.42",
+    "thb": "2474.25"
+   },
+   "impliedFx": "33.7",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 680
+   }
+  },
+  {
+   "id": "01a878a7db3aab",
+   "dedupeKey": "DIMEOS20250303000303|700039",
+   "tradeKey": "700039|2025-03-03|BUY|PEP|0.4400000|76.40",
+   "orderId": "700039",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2025-02-28",
+   "settlementDate": "2025-03-03",
+   "type": "BUY",
+   "symbol": "PEP",
+   "exchangeMic": "XNAS",
+   "units": "0.4400000",
+   "unitPrice": "173.63",
+   "effectivePrice": "173.63636364",
+   "currency": "USD",
+   "gross": {
+    "ccy": "76.40",
+    "thb": "2574.68"
+   },
+   "feeInclVat": {
+    "ccy": "0.12",
+    "thb": "4.04"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "76.52",
+    "thb": "2578.72"
+   },
+   "impliedFx": "33.7",
+   "rowWarnings": [],
+   "source": {
+    "page": 2,
+    "y": 705
+   }
+  }
+ ],
+ "issues": [],
+ "rowsPerPage": {
+  "1": 16,
+  "2": 24
+ }
+}

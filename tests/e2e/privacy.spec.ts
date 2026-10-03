@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test';
+import { freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
+
+// Spec §9.1: zero egress. Every request must be a same-origin asset, and none may happen after load except
+// the app's own worker scripts when an import starts.
+test('makes no request outside its own origin, before or after load', async ({ page, context, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const requests: string[] = [];
+  context.on('request', (r) => requests.push(r.url()));
+  await freshApp(page);
+  await page.waitForLoadState('networkidle');
+  const afterLoad = requests.length;
+
+  for (const name of ['รายการ', 'ตรวจทาน', 'ตั้งค่า', 'ภาพรวม']) {
+    await page.getByRole('link', { name }).first().click();
+  }
+  await page.getByRole('link', { name: 'นำเข้า' }).first().click();
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+
+  const foreign = requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'));
+  expect(foreign).toEqual([]);
+  const later = requests.slice(afterLoad).map((u) => new URL(u).pathname);
+  expect(later.every((p) => /\/assets\/(parse|email)\.worker-[\w-]+\.js$/.test(p))).toBe(true);
+});
+
+test('ships a CSP that blocks network connections', async ({ page }) => {
+  await page.goto('/');
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(csp).toContain("connect-src 'none'");
+  expect(csp).toContain("default-src 'self'");
+  const blocked = await page.evaluate(async () => {
+    try {
+      await fetch('https://example.com/');
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  expect(blocked).toBe(true);
+  await page.goto('/settings');
+  await expect(page.getByTestId('csp-status')).toContainText('CSP');
+});
+
+test('registers a service worker and a valid manifest (PWA)', async ({ page, request }) => {
+  await page.goto('/');
+  const manifest = await (await request.get('/manifest.webmanifest')).json();
+  expect(manifest).toMatchObject({ name: 'EmidNote', display: 'standalone', start_url: '/' });
+  expect(manifest.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
+  await page.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration()));
+});

@@ -1,0 +1,149 @@
+{
+ "docType": "OFFSHORE_CONFIRMATION_NOTE",
+ "parserId": "dime.offshore.cn@1",
+ "parserVersion": 1,
+ "pageCount": 2,
+ "header": {
+  "taxInvoiceNo": "DIMEOS20241220000202",
+  "documentNo": "2024122000000202",
+  "effectiveDate": "2024-12-19",
+  "issueDate": "2024-12-20",
+  "accountType": "Limited Margin Account",
+  "accountNoMasked": "****0123"
+ },
+ "summary": {
+  "totalBuyTHB": "6029.93",
+  "totalSellTHB": "0.00",
+  "totalFeeExVatTHB": "9.31",
+  "totalVatTHB": "0.65",
+  "withholdingTaxTHB": "0.00"
+ },
+ "fxNote": {
+  "rate": "33.2300",
+  "asOf": "2024-12-18",
+  "source": "BOT_AVG_BUY_TT"
+ },
+ "rows": [
+  {
+   "id": "12ecd720d3ccda",
+   "dedupeKey": "DIMEOS20241220000202|043911",
+   "tradeKey": "043911|2024-12-20|BUY|TSM|0.2056207|59.63",
+   "orderId": "043911",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2024-12-19",
+   "settlementDate": "2024-12-20",
+   "type": "BUY",
+   "symbol": "TSM",
+   "exchangeMic": "XNYS",
+   "units": "0.2056207",
+   "unitPrice": "290.00",
+   "effectivePrice": "289.99998541",
+   "currency": "USD",
+   "gross": {
+    "ccy": "59.63",
+    "thb": "1981.87"
+   },
+   "feeInclVat": {
+    "ccy": "0.10",
+    "thb": "3.32"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "59.73",
+    "thb": "1985.20"
+   },
+   "impliedFx": "33.236123",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 385
+   }
+  },
+  {
+   "id": "18746aa81b74fb",
+   "dedupeKey": "DIMEOS20241220000202|043912",
+   "tradeKey": "043912|2024-12-20|BUY|GOOGL|0.5000000|85.00",
+   "orderId": "043912",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2024-12-19",
+   "settlementDate": "2024-12-20",
+   "type": "BUY",
+   "symbol": "GOOGL",
+   "exchangeMic": "XNAS",
+   "units": "0.5000000",
+   "unitPrice": "170.00",
+   "effectivePrice": "170",
+   "currency": "USD",
+   "gross": {
+    "ccy": "85.00",
+    "thb": "2825.00"
+   },
+   "feeInclVat": {
+    "ccy": "0.14",
+    "thb": "4.65"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "85.14",
+    "thb": "2829.65"
+   },
+   "impliedFx": "33.235294",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 410
+   }
+  },
+  {
+   "id": "1c6c03041a8c37",
+   "dedupeKey": "DIMEOS20241220000202|043913",
+   "tradeKey": "043913|2024-12-20|BUY|SBLK|2.0000000|36.50",
+   "orderId": "043913",
+   "market": "OFFSHORE",
+   "instrument": "STOCK",
+   "tradeDate": "2024-12-19",
+   "settlementDate": "2024-12-20",
+   "type": "BUY",
+   "symbol": "SBLK",
+   "exchangeMic": "XNAS",
+   "units": "2.0000000",
+   "unitPrice": "18.25",
+   "effectivePrice": "18.25",
+   "currency": "USD",
+   "gross": {
+    "ccy": "36.50",
+    "thb": "1213.09"
+   },
+   "feeInclVat": {
+    "ccy": "0.06",
+    "thb": "1.99"
+   },
+   "withholdingTax": {
+    "ccy": "0.00",
+    "thb": "0.00"
+   },
+   "total": {
+    "ccy": "36.56",
+    "thb": "1215.08"
+   },
+   "impliedFx": "33.235342",
+   "rowWarnings": [],
+   "source": {
+    "page": 1,
+    "y": 435
+   }
+  }
+ ],
+ "issues": [],
+ "rowsPerPage": {
+  "1": 3
+ }
+}

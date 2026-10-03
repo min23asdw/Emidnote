@@ -1,0 +1,84 @@
+import { expect, test } from '@playwright/test';
+import { dumpStorage, fixture, freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
+
+test.beforeEach(async ({ page }) => freshApp(page));
+
+test('wrong password can be retried; the password never reaches storage or the console', async ({ page }) => {
+  const consoleText: string[] = [];
+  page.on('console', (m) => consoleText.push(m.text()));
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('pdf', 'newsletter.pdf')]);
+
+  await submitPassword(page, '11111111');
+  await expect(page.getByRole('alert')).toContainText('รหัสผ่านไม่ถูกต้อง');
+  await submitPassword(page, '22222222');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await submitPassword(page, E2E_PASSWORD);
+
+  const summary = page.getByTestId('import-summary');
+  await expect(summary).toBeVisible();
+  await expect(summary).toContainText('4 รายการ'); // 1 + 3 rows
+  await expect(page.getByTestId('queue-counts').locator('[data-state=ok]')).toContainText('2');
+  await expect(page.getByTestId('queue-counts').locator('[data-state=unsupported]')).toContainText('1'); // not a Dime document
+
+  const stored = await dumpStorage(page);
+  expect(stored).toContain('DIMEOS20250602000101'); // sanity: we are looking at the right data
+  for (const pw of [E2E_PASSWORD, '11111111', '22222222']) {
+    expect(stored).not.toContain(pw);
+    expect(consoleText.join('\n')).not.toContain(pw);
+  }
+
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await expect(page.getByTestId('kpi-counted')).toHaveText('4');
+});
+
+test('re-importing the same files skips them without asking for the password', async ({ page }) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+
+  await page.getByRole('button', { name: 'นำเข้าเพิ่ม' }).click();
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await expect(page.getByTestId('import-summary')).toContainText('ซ้ำ 2');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('an mbox with a cancellation notice voids the duplicate invoice', async ({ page }) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles(fixture('Dime.mbox'));
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await expect(page.getByTestId('mail-stats')).toContainText('3 อีเมล');
+
+  await page.getByRole('link', { name: 'รายการ' }).first().click();
+  await expect(page.getByTestId('tx-count')).toContainText('2 รายการ'); // 4 parsed, 2 voided
+  await page.getByLabel('แสดงรายการที่ไม่นับ').check();
+  await expect(page.getByTestId('tx-count')).toContainText('4 รายการ');
+  await expect(page.getByText('ยกเลิกแล้ว').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'ตรวจทาน' }).first().click();
+  await expect(page.getByText('จับคู่แล้ว')).toBeVisible();
+});
+
+test('works offline after the first visit', async ({ page, context }) => {
+  await page.goto('/');
+  await page.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === 'activated');
+  await page.reload(); // let the service worker control the page
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'ยังไม่มีข้อมูล' })).toBeVisible();
+  await page.getByRole('link', { name: 'นำเข้า' }).first().click();
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await context.setOffline(false);
+});
+
+test('mobile layout has no horizontal scroll @mobile', async ({ page }) => {
+  await page.goto('/import');
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
