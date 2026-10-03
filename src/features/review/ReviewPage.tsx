@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
@@ -6,7 +6,6 @@ import type { SourceDocument } from '@/domain/types';
 import { getDb } from '@/db/dexie';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import type { PasswordRequest } from '@/import/coordinator';
 import { retryFailed } from '@/features/import/importService';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
 import { useReviewData } from './useReviewData';
@@ -14,6 +13,7 @@ import { IssueList } from './IssueList';
 import { IssueDetail } from './IssueDetail';
 import { HistoryPanel } from './HistoryPanel';
 import { PdfPreview, type PdfTarget } from './PdfPreview';
+import { usePasswordPrompt } from './usePasswordPrompt';
 
 /** Spec §10.3: split view — problems on the left, the selected problem and its PDF on the right. */
 export function ReviewPage() {
@@ -22,35 +22,8 @@ export function ReviewPage() {
   const [params, setParams] = useSearchParams();
   const [pdf, setPdf] = useState<PdfTarget | null>(null);
   const [fileFilter, setFileFilter] = useState('');
-  const [request, setRequest] = useState<PasswordRequest | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const answerRef = useRef<((pw: string | null) => void) | null>(null);
-  // The PDF password is kept for this page visit only (spec §4.1, §10.3.2); it is never stored.
-  const sessionPassword = useRef<string | null>(null);
-
-  const ask = useCallback(
-    (req: PasswordRequest) =>
-      new Promise<string | null>((resolve) => {
-        answerRef.current = resolve;
-        setRequest(req);
-      }),
-    [],
-  );
-  const answer = (pw: string | null) => {
-    setRequest(null);
-    answerRef.current?.(pw);
-    answerRef.current = null;
-  };
-
-  const getPdfPassword = useCallback(
-    async (reason: 'NEED' | 'INCORRECT') => {
-      if (reason === 'NEED' && sessionPassword.current) return sessionPassword.current;
-      const pw = await ask({ reason, fileNames: [] });
-      sessionPassword.current = pw;
-      return pw;
-    },
-    [ask],
-  );
+  const { request, answer, ask, getPdfPassword } = usePasswordPrompt();
 
   const retry = useCallback(
     async (docs: SourceDocument[]) => {

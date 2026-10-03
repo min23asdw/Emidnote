@@ -1,0 +1,69 @@
+/**
+ * Passphrase encryption for `.emidnote` backups (spec §9.5): PBKDF2-SHA256 (310,000 iterations, spec §9.3) derives
+ * an AES-GCM 256 key. File layout: "EMIDNOTE" | version 1 | iterations (u32 BE) | salt 16 | iv 12 | ciphertext.
+ * WebCrypto only — works in browsers, workers and Node ≥ 20.
+ */
+export const MAGIC = new TextEncoder().encode('EMIDNOTE');
+export const PBKDF2_ITERATIONS = 310_000;
+const VERSION = 1;
+const SALT = 16;
+const IV = 12;
+const HEADER = MAGIC.length + 1 + 4 + SALT + IV;
+
+export class PassphraseError extends Error {
+  constructor(readonly reason: 'NEED' | 'INCORRECT') {
+    super(`passphrase ${reason.toLowerCase()}`);
+    this.name = 'PassphraseError';
+  }
+}
+
+export function isEncrypted(bytes: Uint8Array): boolean {
+  return bytes.length >= HEADER && MAGIC.every((b, i) => bytes[i] === b);
+}
+
+async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, [
+    'deriveKey',
+  ]);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
+    base,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+export async function encryptBytes(
+  plain: Uint8Array<ArrayBuffer>,
+  passphrase: string,
+  iterations = PBKDF2_ITERATIONS,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const salt = crypto.getRandomValues(new Uint8Array(SALT));
+  const iv = crypto.getRandomValues(new Uint8Array(IV));
+  const key = await deriveKey(passphrase, salt, iterations);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
+  const out = new Uint8Array(HEADER + ct.length);
+  out.set(MAGIC, 0);
+  out[MAGIC.length] = VERSION;
+  new DataView(out.buffer).setUint32(MAGIC.length + 1, iterations);
+  out.set(salt, MAGIC.length + 5);
+  out.set(iv, MAGIC.length + 5 + SALT);
+  out.set(ct, HEADER);
+  return out;
+}
+
+/** Throws PassphraseError('INCORRECT') when the passphrase is wrong (AES-GCM authentication fails). */
+export async function decryptBytes(data: Uint8Array, passphrase: string): Promise<Uint8Array<ArrayBuffer>> {
+  if (!isEncrypted(data) || data[MAGIC.length] !== VERSION) throw new Error('not an EmidNote encrypted backup');
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const iterations = view.getUint32(MAGIC.length + 1);
+  const salt = data.slice(MAGIC.length + 5, MAGIC.length + 5 + SALT);
+  const iv = data.slice(MAGIC.length + 5 + SALT, HEADER);
+  const key = await deriveKey(passphrase, salt, iterations);
+  try {
+    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data.slice(HEADER)));
+  } catch {
+    throw new PassphraseError('INCORRECT');
+  }
+}

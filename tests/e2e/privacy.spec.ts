@@ -7,6 +7,9 @@ test('makes no request outside its own origin, before or after load', async ({ p
   const origin = new URL(baseURL!).origin;
   const requests: string[] = [];
   context.on('request', (r) => requests.push(r.url()));
+  // Nothing the app itself loads may be blocked by its own CSP (e.g. fonts inlined as data: URIs).
+  const violations: string[] = [];
+  page.on('console', (m) => m.text().includes('Content Security Policy') && violations.push(m.text().slice(0, 120)));
   await freshApp(page);
   await page.waitForLoadState('networkidle');
   const afterLoad = requests.length;
@@ -21,6 +24,7 @@ test('makes no request outside its own origin, before or after load', async ({ p
 
   const foreign = requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'));
   expect(foreign).toEqual([]);
+  expect(violations).toEqual([]);
   const later = requests.slice(afterLoad).map((u) => new URL(u).pathname);
   expect(later.every((p) => /\/assets\/(parse|email)\.worker-[\w-]+\.js$/.test(p))).toBe(true);
 });

@@ -86,20 +86,155 @@
   },
   "tx": {
     "title": "Transactions",
-    "showExcluded": "Show rows that are not counted",
-    "empty": "No transactions yet",
-    "count": "{{count}} transactions",
-    "date": "Date",
-    "type": "Type",
-    "symbol": "Security",
-    "units": "Units",
-    "price": "Price",
-    "gross": "Gross",
-    "fee": "Fee",
-    "totalThb": "Total (THB)",
+    "showExcluded": "Show rows that don't count",
+    "empty": "No transactions yet. Import files first.",
+    "count": "{{count}} rows",
+    "showing": "Showing {{shown}} of {{total}} rows",
+    "noMatch": "No rows match the filters",
     "voided": "Cancelled",
     "suspected": "Possible duplicate",
-    "note": "The full table (filters, grouping, export) arrives in M3"
+    "edited": "Edited by hand",
+    "unitsShort": "units",
+    "note": "All figures come from the imported Dime documents. Rows that don't count (cancelled / possible duplicate) are left out of totals · Click a header to sort, Shift+click to sort by several columns",
+    "sortHint": "Click to sort · Shift+click to add a sort level",
+    "sortBy": "Sort by",
+    "search": "Search",
+    "searchPlaceholder": "Search ticker, order no., invoice no., file name",
+    "filters": "Filters",
+    "clearFilters": "Clear filters",
+    "groupBy": "Group by",
+    "groupCount": "{{count}} rows",
+    "group": {
+      "none": "No grouping",
+      "symbol": "Ticker",
+      "month": "Month",
+      "type": "Type",
+      "fileName": "File"
+    },
+    "density": "Density: {{mode}}",
+    "densityMode": {
+      "compact": "compact",
+      "comfortable": "comfortable"
+    },
+    "check": {
+      "OK": "OK",
+      "WARN": "Check",
+      "ERROR": "Error"
+    },
+    "filter": {
+      "contains": "contains…",
+      "min": "min",
+      "max": "max",
+      "from": "from",
+      "to": "to",
+      "hiddenHint": "Filters are shown for visible columns. Show more columns with “Columns”."
+    },
+    "columns": {
+      "title": "Columns",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "up": "Move up",
+      "down": "Move down",
+      "reset": "Reset"
+    },
+    "col": {
+      "tradeDate": "Date",
+      "type": "Type",
+      "symbol": "Ticker",
+      "exchangeMic": "Exchange (MIC)",
+      "units": "Units",
+      "effectivePrice": "Effective price",
+      "unitPrice": "Printed price",
+      "currency": "Currency",
+      "grossCcy": "Gross",
+      "grossThb": "Gross (THB)",
+      "feeCcy": "Fee",
+      "feeThb": "Fee (THB)",
+      "whtCcy": "Withholding tax",
+      "whtThb": "Withholding tax (THB)",
+      "totalCcy": "Total",
+      "totalThb": "Total (THB)",
+      "impliedFx": "Implied FX",
+      "settlementDate": "Settlement date",
+      "orderId": "Order ID",
+      "taxInvoiceNo": "Tax invoice no.",
+      "fileName": "File",
+      "market": "Market",
+      "instrument": "Instrument",
+      "check": "Check",
+      "month": "Month",
+      "excludedReason": "Not counted because",
+      "manualOverride": "Edited by hand",
+      "documentId": "File id (SHA-256)",
+      "dedupeKey": "Dedupe key"
+    },
+    "doc": {
+      "fileName": "File",
+      "taxInvoiceNo": "Tax invoice no.",
+      "docType": "Document type",
+      "effectiveDate": "Effective date",
+      "issueDate": "Issue date",
+      "role": "Role",
+      "status": "Check",
+      "parseStatus": "Read status",
+      "counted": "Counted",
+      "rows": "Rows",
+      "totalBuyTHB": "Total Buy (THB)",
+      "totalSellTHB": "Total Sell (THB)",
+      "totalFeeExVatTHB": "Fee ex VAT (THB)",
+      "totalVatTHB": "VAT (THB)",
+      "fxRate": "FX in document",
+      "issues": "Open issues",
+      "source": "Source",
+      "importedAt": "Imported at",
+      "sha256": "SHA-256"
+    },
+    "detail": {
+      "pdf": "Open PDF and raw text",
+      "edit": "Edit",
+      "delete": "Delete row",
+      "review": "Open in Review",
+      "voided": "This row doesn't count: its invoice was cancelled.",
+      "suspected": "This row doesn't count yet: it may duplicate another invoice.",
+      "deleteTitle": "Delete this row?",
+      "deleteBody": "{{symbol}}, {{thb}} THB, from {{file}} will no longer count. You can undo it from “Decision history” in Review.",
+      "auditNote": "Every edit and deletion is logged with the previous values and can be undone from Review.",
+      "failed": "Could not save. Try again."
+    },
+    "export": {
+      "excel": "Excel, all ({{count, number}} rows)",
+      "csv": "CSV, shown only ({{count, number}} rows)",
+      "backup": "Backup/restore",
+      "building": "Building the Excel file…",
+      "done": "Exported {{count}} rows",
+      "failed": "Could not build the file",
+      "readme": [
+        [
+          "This file",
+          "Exported from EmidNote. All data comes from Dime confirmation notes the user imported. Not tax advice."
+        ],
+        [
+          "Transactions",
+          "One row per trade. Struck-through rows don't count (invoice cancelled or possible duplicate); see “Not counted because”."
+        ],
+        [
+          "Documents",
+          "One row per PDF with the document's own totals, its check status and the file's SHA-256 to prove it is the same file."
+        ],
+        ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
+        [
+          "Effective price",
+          "Gross ÷ units. The printed price is rounded to 2 places, so it is not used in calculations."
+        ],
+        ["Implied FX", "Gross (THB) ÷ gross (USD) of that row."],
+        ["Date", "The document's Effective Date, dd/mm/yyyy (Gregorian)."]
+      ],
+      "label": "Export:",
+      "excelHint": "Download an Excel file of every row (rows that don’t count are struck through) with a per-file summary",
+      "csvHint": "Download a CSV of the rows shown, with the current filters and sort"
+    },
+    "resize": "Resize column {{column}}",
+    "resizeHint": "Drag to resize · double-click to fit the content"
   },
   "review": {
     "title": "Review",
@@ -321,7 +456,8 @@
       "loading": "Opening…",
       "noBytes": "The original file was not kept",
       "failed": "Could not open the file",
-      "highlight": "Related row"
+      "highlight": "Related row",
+      "rowText": "Raw text of this row in the file"
     },
     "history": {
       "title": "Decision history",
@@ -339,7 +475,8 @@
         "ADD_ROW": "Added a row",
         "ACK": "Acknowledged",
         "IGNORE_FILE": "Ignored a file",
-        "UNDO": "Undo"
+        "UNDO": "Undo",
+        "DELETE_ROW": "Deleted a row"
       }
     },
     "banner": "{{count}} item(s) need a decision",
@@ -355,6 +492,49 @@
     "data": "Data",
     "wipe": "Delete all data",
     "wipeConfirm": "Type \"ลบ\" to confirm",
-    "wipeDone": "All data deleted"
+    "wipeDone": "All data deleted",
+    "backup": "Backup and restore",
+    "backupBody": "A backup holds all your data including the original PDFs (still password-protected). Add a backup passphrase to encrypt it (recommended). If you forget it, the backup cannot be opened.",
+    "backupPassphrase": "Backup passphrase (optional)",
+    "backupCreate": "Create backup",
+    "backupBuilding": "Creating backup…",
+    "backupDone": "Backup created ({{size}})",
+    "backupFailed": "Could not create the backup",
+    "fingerprint": "Data fingerprint",
+    "fingerprintHint": "The same value means byte-identical data; use it to check a restore is complete.",
+    "fingerprintCompute": "Compute",
+    "restore": "Restore from backup",
+    "restorePick": "Choose a backup file (.json or .emidnote)",
+    "restorePassphrase": "This file is encrypted. Enter its passphrase.",
+    "restoreWrongPassphrase": "Wrong passphrase",
+    "restoreUnlock": "Open file",
+    "restoreInvalid": "This is not an EmidNote backup, or it comes from a newer version.",
+    "restoreFrom": "Backup from {{date}}",
+    "restoreEmpty": "This device has no data yet; everything will be restored as in the backup.",
+    "restoreMerge": "This device already has data. The backup will be merged and the transactions recomputed.",
+    "restoreTable": "Table",
+    "restoreAdded": "New",
+    "restoreSame": "Same",
+    "restoreConflict": "Conflict",
+    "restorePolicy": "On conflict",
+    "restoreKeep": "Keep this device's data",
+    "restoreReplace": "Use the backup's data",
+    "restoreConfirm": "Restore",
+    "restoreCancel": "Cancel",
+    "restoreDone": "Restored",
+    "restoreFailed": "Restore failed; your data was not changed",
+    "tables": {
+      "documents": "Files",
+      "cancellations": "Cancellation e-mails",
+      "transactions": "Transactions",
+      "audit": "Decision history",
+      "kv": "System values",
+      "holdingsSnapshots": "Monthly holdings",
+      "dividends": "Dividends",
+      "cash": "Cash movements",
+      "fx": "FX rates",
+      "lots": "Cost lots",
+      "taxYears": "Tax years"
+    }
   }
 }

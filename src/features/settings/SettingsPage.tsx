@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { getDb } from '@/db/dexie';
@@ -7,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs, type Theme } from '@/app/prefs';
 import type { Locale } from '@/i18n';
+import { BackupCard } from './BackupCard';
 
 function cspContent(): string | null {
   return document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? null;
@@ -18,6 +20,11 @@ export function SettingsPage() {
   const [confirm, setConfirm] = useState('');
   const [wiped, setWiped] = useState(false);
   const csp = cspContent();
+  const { hash } = useLocation();
+  // Links such as /settings#backup land on that card.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
 
   const wipe = async () => {
     await wipeAll(getDb());
@@ -80,6 +87,8 @@ export function SettingsPage() {
         </p>
         {csp && <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{csp}</pre>}
       </Card>
+
+      <BackupCard />
 
       <Card className="space-y-3">
         <CardTitle>{t('settings.data')}</CardTitle>

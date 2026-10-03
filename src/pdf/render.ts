@@ -3,6 +3,8 @@
  * own bundle (worker-src 'self'); nothing is fetched from elsewhere. Loaded lazily so the import path stays lean.
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { groupLines } from '@/parsers/geometry';
+import type { RawItem } from '@/domain/types';
 
 type Pdfjs = typeof import('pdfjs-dist');
 let lib: Promise<Pdfjs> | null = null;
@@ -58,4 +60,22 @@ export async function renderPage(
   canvas.style.height = `${base.height * scale}px`;
   await page.render({ canvas, viewport: vp }).promise;
   return scale;
+}
+
+/**
+ * The raw text of one row (spec §8 "ดู raw text"): every text item within y ± half (PDF points from the top) on
+ * that page, grouped into lines. Read from the PDF on demand; nothing is stored.
+ */
+export async function rowText(doc: PDFDocumentProxy, pageNo: number, y: number, half = 12): Promise<string[]> {
+  const page = await doc.getPage(pageNo);
+  const height = page.getViewport({ scale: 1 }).height;
+  const content = await page.getTextContent();
+  const items: RawItem[] = [];
+  for (const i of content.items) {
+    if (!('str' in i) || i.str.trim() === '') continue;
+    const top = height - (i.transform[5] as number);
+    if (Math.abs(top - y) > half) continue;
+    items.push({ str: i.str, x: i.transform[4] as number, y: top, w: i.width, h: i.height });
+  }
+  return groupLines(items).map((l) => l.items.map((i) => i.str).join('  '));
 }

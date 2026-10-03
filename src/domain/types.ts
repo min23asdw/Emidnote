@@ -116,6 +116,7 @@ export type AuditAction =
   | 'DISMISS_CANCELLATION'
   | 'EDIT'
   | 'ADD_ROW'
+  | 'DELETE_ROW'
   | 'ACK'
   | 'IGNORE_FILE'
   | 'UNDO';

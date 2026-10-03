@@ -24,6 +24,8 @@ export type EmidDB = Dexie & {
 };
 
 export const DB_NAME = 'emidnote';
+/** Latest schema version; backups record it (spec §9.5). */
+export const DB_VERSION = 2;
 
 /** Spec §3 schema v1. Every schema change needs a new version() with an upgrade() and a test. */
 export const SCHEMA_V1 = {

@@ -20,7 +20,15 @@ import { parseDocument, type ParseResult } from '@/parsers';
 import { reconcile, type LedgerDoc } from '@/import/reconcile';
 import { sha256Hex } from '@/lib/hash';
 import type { InvoiceCancellation, ValidationIssue } from '@/domain/types';
-import { openDb } from '@/db/dexie';
+import Decimal from 'decimal.js';
+import ExcelJS from 'exceljs';
+import { openDb, type EmidDB } from '@/db/dexie';
+import { backupFile, exportBackup, hashDatabase, readBackupFile, restoreBackup } from '@/db/backup';
+import { buildTxRows } from '@/export/txRows';
+import { buildDocRows } from '@/export/docRows';
+import { buildWorkbook } from '@/export/excel';
+import { EXPORT_COLUMNS } from '@/export/columns';
+import { toCsv } from '@/export/csv';
 import { reconcileLedger, saveCancellations, saveDocument, toSourceDocument } from '@/db/repository';
 import { buildReviewItems, countBySeverity, type ReviewItem } from '@/review/items';
 import { voidDocument } from '@/review/actions';
@@ -240,8 +248,6 @@ async function main(): Promise<void> {
   console.log('\nM1 acceptance');
   for (const [name, ok, detail] of checks) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
   const m2 = await reviewChecks(parsed, cancellations, !!mbox);
-  console.log("\nM2 acceptance (Review, via the app's Dexie path)");
-  for (const [name, ok, detail] of m2) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
   checks.push(...m2);
   console.log(`\n${((performance.now() - t0) / 1000).toFixed(1)}s`);
 
@@ -273,6 +279,25 @@ async function reviewChecks(
 ): Promise<[string, boolean, string][]> {
   const db = openDb(`harness-${Date.now()}`);
   try {
+    const m2 = await reviewChecksOn(db, parsed, cancellations, withMail);
+    console.log("\nM2 acceptance (Review, via the app's Dexie path)");
+    for (const [name, ok, detail] of m2) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
+    const m3 = await exportChecks(db);
+    console.log('\nM3 acceptance (exports and backup on real data)');
+    for (const [name, ok, detail] of m3) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
+    return [...m2, ...m3];
+  } finally {
+    await db.delete();
+  }
+}
+
+async function reviewChecksOn(
+  db: EmidDB,
+  parsed: Parsed[],
+  cancellations: InvoiceCancellation[],
+  withMail: boolean,
+): Promise<[string, boolean, string][]> {
+  {
     const importedAt = new Date().toISOString();
     for (const p of parsed) {
       if (!p.result || (p.kind !== 'parsed' && p.kind !== 'unsupported')) continue;
@@ -339,8 +364,70 @@ async function reviewChecks(
         `${after.counted}, decide ${countBySeverity(after.items).decide}`,
       ],
     ];
+  }
+}
+
+/**
+ * Spec §13 M3 on real data: the Excel workbook reads back with every row and exact values, and backup → empty
+ * database → restore gives the same fingerprint. The workbook and CSV go to local-fixtures/out/ (gitignored) so
+ * they can be opened by hand in Excel / Numbers / LibreOffice.
+ */
+async function exportChecks(db: EmidDB): Promise<[string, boolean, string][]> {
+  const th = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/i18n/th.json'), 'utf8')) as {
+    tx: { col: Record<string, string>; doc: Record<string, string>; export: { readme: [string, string][] } };
+  };
+  const docs = await db.documents.toArray();
+  const rows = buildTxRows(await db.transactions.toArray(), new Map(docs.map((d) => [d.id, d])));
+  const counted = rows.filter((r) => !r.excludedReason && r.market === 'OFFSHORE').length;
+  const labels = {
+    ...th.tx.col,
+    ...Object.fromEntries(Object.entries(th.tx.doc).map(([k, v]) => [`doc.${k}`, v])),
+  };
+  const buf = await buildWorkbook({
+    rows,
+    docs: buildDocRows(docs),
+    labels,
+    readme: th.tx.export.readme,
+    exportedAt: new Date().toISOString(),
+  });
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  fs.writeFileSync(path.join(OUT_DIR, 'emidnote-real.xlsx'), new Uint8Array(buf));
+  fs.writeFileSync(
+    path.join(OUT_DIR, 'emidnote-real.csv'),
+    toCsv(rows, (k) => labels[k] ?? k),
+  );
+
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf);
+  const ws = wb.getWorksheet('Transactions')!;
+  const raw = wb.getWorksheet('Raw')!;
+  const rawThb = rows.every((r, i) => (raw.getRow(i + 2).getCell(12).value ?? '') === (r.totalThb ?? ''));
+  // The workbook's numbers must add up to the exact Decimal total (only counts are printed, never amounts).
+  const sum = rows.filter((r) => !r.excludedReason).reduce((s, r) => s.plus(r.totalThb ?? 0), new Decimal(0));
+  const thbCol = EXPORT_COLUMNS.findIndex((c) => c.key === 'totalThb') + 1;
+  let xlsxSum = 0;
+  ws.eachRow((row, n) => {
+    if (n > 1 && !row.font?.strike) xlsxSum += Number(row.getCell(thbCol).value ?? 0);
+  });
+  const sumsAgree = Math.abs(xlsxSum - sum.toNumber()) < 0.005;
+
+  const before = await hashDatabase(db);
+  const file = await backupFile(await exportBackup(db), 'harness passphrase');
+  const target = openDb(`harness-restore-${Date.now()}`);
+  try {
+    await restoreBackup(target, await readBackupFile(file, 'harness passphrase'));
+    const after = await hashDatabase(target);
+    return [
+      ['table rows: 1,848 counted', counted === TARGET.counted, `${counted} counted of ${rows.length}`],
+      [
+        'Excel reads back, exact values',
+        ws.rowCount === rows.length + 1 && rawThb && sumsAgree,
+        `${ws.rowCount - 1} rows, Σ THB ${sumsAgree ? 'matches' : 'DIFFERS'}`,
+      ],
+      ['backup→restore same hash', before === after, `${before.slice(0, 12)}… ${(file.length / 1024).toFixed(0)} KB`],
+    ];
   } finally {
-    await db.delete();
+    await target.delete();
   }
 }
 

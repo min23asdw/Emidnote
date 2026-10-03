@@ -1,110 +1,233 @@
-import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { Link } from 'react-router';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { getDb } from '@/db/dexie';
-import { Badge, type BadgeTone } from '@/components/ui/badge';
+import { Columns3, Filter, Rows3, Rows4, Search, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { formatDate, formatDec } from '@/lib/format';
+import { Sheet } from '@/components/ui/sheet';
 import { usePrefs } from '@/app/prefs';
-import type { TxType } from '@/domain/types';
+import { formatDec } from '@/lib/format';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { TX_COLUMNS } from '@/export/columns';
+import { PasswordDialog } from '@/features/import/PasswordDialog';
+import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
+import { sumCounted } from './filters';
+import { useTablePrefs, type GroupBy } from './tablePrefs';
+import { useTxData } from './useTxData';
+import { useTxTable } from './useTxTable';
+import { TxTable } from './TxTable';
+import { TxCards } from './TxCards';
+import { FilterPanel } from './FilterPanel';
+import { ColumnsPanel } from './ColumnsPanel';
+import { TxDetail } from './TxDetail';
+import { ExportMenu } from './ExportMenu';
 
-const TYPE_TONE: Partial<Record<TxType, BadgeTone>> = {
-  BUY: 'positive',
-  SEL: 'negative',
-  REW: 'reward',
-  EXC: 'info',
-  EXP: 'info',
-};
-const PAGE = 300;
+const GROUPS: GroupBy[] = ['none', 'symbol', 'month', 'type', 'fileName'];
+const select = 'h-11 rounded-xl border bg-background px-3 text-sm';
 
-/** M1 view: newest first, plain table. TanStack Table/Virtual, filters and export arrive in M3. */
+/** Spec §8 Transactions tab. */
 export function TransactionsPage() {
   const { t } = useTranslation();
   const locale = usePrefs((s) => s.locale);
-  const [showExcluded, setShowExcluded] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
-  const data = useLiveQuery(async () => {
-    const all = await getDb().transactions.orderBy('tradeDate').reverse().toArray();
-    const rows = showExcluded ? all : all.filter((x) => !x.excludedReason);
-    return { total: rows.length, rows: rows.slice(0, limit) };
-  }, [showExcluded, limit]);
+  const prefs = useTablePrefs();
+  const data = useTxData();
+  const rows = useMemo(() => data?.rows ?? [], [data]);
+  const { table, leaves, search, setSearch, filters, setFilters, base } = useTxTable(rows);
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [panel, setPanel] = useState<'filters' | 'columns' | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const prompt = usePasswordPrompt();
+
+  const totalThb = useMemo(() => sumCounted(leaves, 'totalThb'), [leaves]);
+  // Rows the excluded toggle lets in, before search and filters.
+  const inScope = prefs.showExcluded ? rows.length : rows.filter((r) => !r.excludedReason).length;
+  const open = openId ? rows.find((r) => r.id === openId) : undefined;
+  const activeFilters = filters.length + (search ? 1 : 0);
+
+  if (!data) return null;
+  if (rows.length === 0) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold">{t('tx.title')}</h1>
+        <Card className="text-center text-muted-foreground">{t('tx.empty')}</Card>
+      </div>
+    );
+  }
+
+  const sortSelect = (
+    <label className="block text-sm">
+      <span className="text-xs text-muted-foreground">{t('tx.sortBy')}</span>
+      <select
+        className={`${select} mt-1 w-full`}
+        value={`${prefs.sorting[0]?.id ?? 'tradeDate'}:${prefs.sorting[0]?.desc ? 'desc' : 'asc'}`}
+        onChange={(e) => {
+          const [id, dir] = e.target.value.split(':');
+          prefs.set({ sorting: [{ id: id!, desc: dir === 'desc' }] });
+        }}
+      >
+        {TX_COLUMNS.filter((c) => !c.tableOnly).flatMap((c) =>
+          (['desc', 'asc'] as const).map((d) => (
+            <option key={`${c.key}:${d}`} value={`${c.key}:${d}`}>
+              {t(`tx.col.${c.key}`)} {d === 'desc' ? '↓' : '↑'}
+            </option>
+          )),
+        )}
+      </select>
+    </label>
+  );
+  const groupSelect = (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="whitespace-nowrap text-muted-foreground">{t('tx.groupBy')}</span>
+      <select
+        className={select}
+        value={prefs.groupBy}
+        onChange={(e) => prefs.set({ groupBy: e.target.value as GroupBy })}
+        data-testid="group-by"
+      >
+        {GROUPS.map((g) => (
+          <option key={g} value={g}>
+            {t(`tx.group.${g}`)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const excludedToggle = (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        className="size-4"
+        checked={prefs.showExcluded}
+        onChange={(e) => prefs.set({ showExcluded: e.target.checked })}
+        data-testid="show-excluded"
+      />
+      {t('tx.showExcluded')}
+    </label>
+  );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{t('tx.title')}</h1>
-          <p className="text-sm text-muted-foreground" data-testid="tx-count">
-            {t('tx.count', { count: data?.total ?? 0 })}
+          <p className="text-sm text-muted-foreground" data-testid="tx-count" data-rows={leaves.length}>
+            {t('tx.showing', { shown: leaves.length, total: inScope })}
+            {' · '}
+            <span className="num" data-testid="tx-sum">
+              Σ {formatDec(totalThb)} THB
+            </span>
           </p>
         </div>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="size-4"
-            checked={showExcluded}
-            onChange={(e) => setShowExcluded(e.target.checked)}
-          />
-          {t('tx.showExcluded')}
-        </label>
+        <ExportMenu all={rows} view={leaves} docs={data.docs} />
       </div>
-      {data && data.total === 0 ? (
-        <Card className="text-center text-muted-foreground">{t('tx.empty')}</Card>
-      ) : (
-        <div className="overflow-x-auto rounded-card border bg-card">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-muted text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2">{t('tx.date')}</th>
-                <th className="px-3 py-2">{t('tx.type')}</th>
-                <th className="px-3 py-2">{t('tx.symbol')}</th>
-                <th className="px-3 py-2 text-right">{t('tx.units')}</th>
-                <th className="px-3 py-2 text-right">{t('tx.price')}</th>
-                <th className="px-3 py-2 text-right">{t('tx.gross')}</th>
-                <th className="px-3 py-2 text-right">{t('tx.fee')}</th>
-                <th className="px-3 py-2 text-right">{t('tx.totalThb')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {data?.rows.map((x) => (
-                <tr key={x.id} className={x.excludedReason ? 'text-muted-foreground' : undefined}>
-                  <td className="px-3 py-2 whitespace-nowrap">{formatDate(x.tradeDate, locale)}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    <Badge tone={TYPE_TONE[x.type] ?? 'neutral'}>{x.type}</Badge>
-                    {x.excludedReason && (
-                      <Link to={`/review?doc=${x.documentId}`} className="ml-1" title={t('review.bannerLink')}>
-                        <Badge tone="warn" className="underline">
-                          {x.excludedReason === 'VOIDED' ? t('tx.voided') : t('tx.suspected')}
-                        </Badge>
-                      </Link>
-                    )}
-                  </td>
-                  <td className={`px-3 py-2 font-medium ${x.excludedReason ? 'line-through' : ''}`}>
-                    {x.symbol} {x.exchangeMic && <span className="text-xs text-muted-foreground">{x.exchangeMic}</span>}
-                  </td>
-                  <td className="num px-3 py-2 text-right">{formatDec(x.units, 7)}</td>
-                  <td className="num px-3 py-2 text-right">{formatDec(x.effectivePrice, 2)}</td>
-                  <td className="num px-3 py-2 text-right">
-                    {formatDec(x.gross.ccy)} <span className="text-xs text-muted-foreground">{x.currency}</span>
-                  </td>
-                  <td className="num px-3 py-2 text-right">{formatDec(x.feeInclVat.ccy)}</td>
-                  <td className="num px-3 py-2 text-right">{formatDec(x.total.thb)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {data && data.total > limit && (
-            <button
-              className="min-h-11 w-full text-sm text-primary hover:bg-muted"
-              onClick={() => setLimit((l) => l + PAGE)}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative min-w-0 flex-1 basis-60">
+          <span className="sr-only">{t('tx.search')}</span>
+          <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" aria-hidden />
+          <input
+            type="search"
+            className="h-11 w-full rounded-xl border bg-background pr-3 pl-9 text-sm"
+            placeholder={t('tx.searchPlaceholder')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            data-testid="tx-search"
+          />
+        </label>
+        <Button
+          variant={panel === 'filters' ? 'primary' : 'secondary'}
+          onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
+          aria-expanded={panel === 'filters'}
+          data-testid="toggle-filters"
+        >
+          <Filter className="size-4" aria-hidden /> {t('tx.filters')}
+          {filters.length > 0 && <span className="num">({filters.length})</span>}
+        </Button>
+        {!phone && (
+          <>
+            {groupSelect}
+            <Button variant="secondary" onClick={() => setPanel('columns')} data-testid="toggle-columns">
+              <Columns3 className="size-4" aria-hidden /> {t('tx.columns.title')}
+            </Button>
+            <Button
+              variant="ghost"
+              aria-label={t('tx.density', { mode: t(`tx.densityMode.${prefs.density}`) })}
+              title={t('tx.density', { mode: t(`tx.densityMode.${prefs.density}`) })}
+              onClick={() => prefs.set({ density: prefs.density === 'compact' ? 'comfortable' : 'compact' })}
             >
-              +{Math.min(PAGE, data.total - limit)}
-            </button>
-          )}
-        </div>
+              {prefs.density === 'compact' ? (
+                <Rows4 className="size-4" aria-hidden />
+              ) : (
+                <Rows3 className="size-4" aria-hidden />
+              )}
+            </Button>
+            {excludedToggle}
+          </>
+        )}
+        {activeFilters > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setFilters([]);
+              setSearch('');
+            }}
+          >
+            <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
+          </Button>
+        )}
+      </div>
+
+      {panel === 'filters' && !phone && (
+        <Card>
+          <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+        </Card>
+      )}
+
+      {leaves.length === 0 ? (
+        <Card className="text-center text-muted-foreground" data-testid="tx-no-match">
+          {t('tx.noMatch')}
+        </Card>
+      ) : phone ? (
+        <TxCards table={table} locale={locale} onOpen={(r) => setOpenId(r.id)} />
+      ) : (
+        <TxTable table={table} density={prefs.density} locale={locale} onOpen={(r) => setOpenId(r.id)} />
       )}
       <p className="text-xs text-muted-foreground">{t('tx.note')}</p>
+
+      <Sheet
+        open={phone && panel === 'filters'}
+        onOpenChange={(o) => !o && setPanel(null)}
+        title={t('tx.filters')}
+        closeLabel={t('review.pdf.close')}
+        testId="filter-sheet"
+      >
+        <div className="space-y-4">
+          {sortSelect}
+          {groupSelect}
+          {excludedToggle}
+          <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+        </div>
+      </Sheet>
+      <Sheet
+        open={panel === 'columns'}
+        onOpenChange={(o) => !o && setPanel(null)}
+        title={t('tx.columns.title')}
+        closeLabel={t('review.pdf.close')}
+      >
+        <ColumnsPanel table={table} />
+      </Sheet>
+
+      {open && (
+        <TxDetail
+          key={open.id}
+          row={open}
+          doc={data.docs.get(open.documentId)}
+          locale={locale}
+          getPdfPassword={prompt.getPdfPassword}
+          onClose={() => setOpenId(null)}
+        />
+      )}
+      <PasswordDialog request={prompt.request} onAnswer={prompt.answer} />
     </div>
   );
 }

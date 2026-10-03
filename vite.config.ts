@@ -72,6 +72,8 @@ export default defineConfig({
     sourcemap: false,
     // The polyfill would fetch() modules, which connect-src 'none' forbids.
     modulePreload: { polyfill: false },
+    // Small font subsets would be inlined as data: URIs, which font-src 'self' blocks; keep fonts as files.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
     chunkSizeWarningLimit: 2500,
   },
   server: { port: 5173 },

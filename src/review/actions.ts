@@ -270,3 +270,9 @@ export function addRow(db: EmidDB, doc: SourceDocument, row: NewRow): Promise<Au
     txIds: [added.id],
   });
 }
+
+/** Transactions tab (spec §8 "ลบ"): drop one row from its document. The row stays in the audit log for undo. */
+export function deleteRow(db: EmidDB, doc: SourceDocument, rowId: string): Promise<AuditEntry> {
+  const rows = (doc.parsedRows ?? []).filter((r) => r.id !== rowId);
+  return applyDecision(db, { action: 'DELETE_ROW', docs: { [doc.id]: { parsedRows: rows } }, txIds: [rowId] });
+}

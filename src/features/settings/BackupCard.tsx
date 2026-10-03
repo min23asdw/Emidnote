@@ -1,0 +1,262 @@
+import { useState, type ChangeEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DatabaseBackup, Fingerprint, Upload } from 'lucide-react';
+import { getDb } from '@/db/dexie';
+import {
+  backupFile,
+  BackupFormatError,
+  exportBackup,
+  hashDatabase,
+  planRestore,
+  readBackupFile,
+  restoreBackup,
+  TABLES,
+  type Backup,
+  type ConflictPolicy,
+  type RestorePlan,
+} from '@/db/backup';
+import { PassphraseError } from '@/db/crypto';
+import { fileDate, saveFile } from '@/export/download';
+import { formatDateTime } from '@/lib/format';
+import { usePrefs } from '@/app/prefs';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+
+const input = 'mt-1 h-11 w-full rounded-xl border bg-background px-3';
+
+function size(bytes: number): string {
+  return bytes >= 1024 * 1024
+    ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+type Restore =
+  | { step: 'locked'; bytes: Uint8Array; wrong: boolean }
+  | { step: 'plan'; backup: Backup; plan: RestorePlan }
+  | { step: 'done' }
+  | { step: 'error'; message: string };
+
+/** Spec §9.5: JSON backup (optionally encrypted `.emidnote`), restore with zod check → diff → merge, fingerprint. */
+export function BackupCard() {
+  const { t } = useTranslation();
+  const locale = usePrefs((s) => s.locale);
+  const [passphrase, setPassphrase] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fingerprint, setFingerprint] = useState<string | null>(null);
+  const [restore, setRestore] = useState<Restore | null>(null);
+  const [unlock, setUnlock] = useState('');
+  const [policy, setPolicy] = useState<ConflictPolicy>('keep');
+
+  const createBackup = async () => {
+    setBusy(true);
+    setStatus(t('settings.backupBuilding'));
+    try {
+      const bytes = await backupFile(await exportBackup(getDb()), passphrase || undefined);
+      const ext = passphrase ? 'emidnote' : 'json';
+      saveFile(
+        bytes,
+        `emidnote-backup-${fileDate()}.${ext}`,
+        passphrase ? 'application/octet-stream' : 'application/json',
+      );
+      setStatus(t('settings.backupDone', { size: size(bytes.length) }));
+    } catch {
+      setStatus(t('settings.backupFailed'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const open = async (bytes: Uint8Array, pass?: string) => {
+    try {
+      const backup = await readBackupFile(bytes, pass);
+      setRestore({ step: 'plan', backup, plan: await planRestore(getDb(), backup) });
+      setUnlock('');
+    } catch (e) {
+      if (e instanceof PassphraseError) setRestore({ step: 'locked', bytes, wrong: e.reason === 'INCORRECT' });
+      else if (e instanceof BackupFormatError) setRestore({ step: 'error', message: t('settings.restoreInvalid') });
+      else setRestore({ step: 'error', message: t('settings.restoreFailed') });
+    }
+  };
+
+  const pick = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // picking the same file again must work
+    if (!file) return;
+    setFingerprint(null);
+    await open(new Uint8Array(await file.arrayBuffer()));
+  };
+
+  const apply = async (backup: Backup) => {
+    setBusy(true);
+    try {
+      await restoreBackup(getDb(), backup, policy);
+      setRestore({ step: 'done' });
+      setFingerprint(null);
+    } catch {
+      setRestore({ step: 'error', message: t('settings.restoreFailed') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="space-y-4" id="backup">
+      <CardTitle>{t('settings.backup')}</CardTitle>
+      <p className="text-sm text-muted-foreground">{t('settings.backupBody')}</p>
+
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="block min-w-0 flex-1 basis-60 text-sm">
+          {t('settings.backupPassphrase')}
+          <input
+            type="password"
+            autoComplete="new-password"
+            className={input}
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            data-testid="backup-passphrase"
+          />
+        </label>
+        <Button disabled={busy} onClick={() => void createBackup()} data-testid="backup-create">
+          <DatabaseBackup className="size-4" aria-hidden /> {t('settings.backupCreate')}
+        </Button>
+      </div>
+      {status && (
+        <p role="status" className="text-sm">
+          {status}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-medium">{t('settings.fingerprint')}</span>
+        <code
+          className="num rounded bg-muted px-2 py-1 text-xs break-all"
+          data-testid="fingerprint"
+          title={fingerprint ?? ''}
+        >
+          {fingerprint ?? '—'}
+        </code>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => void hashDatabase(getDb()).then(setFingerprint)}
+          data-testid="fingerprint-compute"
+        >
+          <Fingerprint className="size-4" aria-hidden /> {t('settings.fingerprintCompute')}
+        </Button>
+        <span className="basis-full text-xs text-muted-foreground">{t('settings.fingerprintHint')}</span>
+      </div>
+
+      <div className="space-y-3 border-t pt-4">
+        <p className="font-medium">{t('settings.restore')}</p>
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-muted px-4 text-sm font-medium hover:bg-border">
+          <Upload className="size-4" aria-hidden /> {t('settings.restorePick')}
+          <input
+            type="file"
+            accept=".json,.emidnote,application/json"
+            className="sr-only"
+            onChange={(e) => void pick(e)}
+            data-testid="restore-input"
+          />
+        </label>
+
+        {restore?.step === 'locked' && (
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void open(restore.bytes, unlock);
+            }}
+          >
+            <label className="block min-w-0 flex-1 basis-60 text-sm">
+              {t('settings.restorePassphrase')}
+              <input
+                type="password"
+                className={input}
+                value={unlock}
+                onChange={(e) => setUnlock(e.target.value)}
+                aria-invalid={restore.wrong}
+                data-testid="restore-passphrase"
+              />
+            </label>
+            <Button type="submit">{t('settings.restoreUnlock')}</Button>
+            {restore.wrong && (
+              <p role="alert" className="basis-full text-sm text-danger">
+                {t('settings.restoreWrongPassphrase')}
+              </p>
+            )}
+          </form>
+        )}
+
+        {restore?.step === 'plan' && (
+          <div className="space-y-3 rounded-xl border p-3" data-testid="restore-plan">
+            <p className="text-sm font-medium">
+              {t('settings.restoreFrom', { date: formatDateTime(restore.backup.exportedAt, locale) })}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {restore.plan.emptyTarget ? t('settings.restoreEmpty') : t('settings.restoreMerge')}
+            </p>
+            <table className="w-full text-sm">
+              <thead className="text-xs text-muted-foreground">
+                <tr>
+                  <th className="py-1 text-left font-normal">{t('settings.restoreTable')}</th>
+                  <th className="py-1 text-right font-normal">{t('settings.restoreAdded')}</th>
+                  <th className="py-1 text-right font-normal">{t('settings.restoreSame')}</th>
+                  <th className="py-1 text-right font-normal">{t('settings.restoreConflict')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {TABLES.filter((n) => {
+                  const d = restore.plan.tables[n];
+                  return d.added + d.same + d.conflict > 0;
+                }).map((n) => {
+                  const d = restore.plan.tables[n];
+                  return (
+                    <tr key={n} data-testid={`restore-row-${n}`}>
+                      <td className="py-1">{t(`settings.tables.${n}`)}</td>
+                      <td className="num py-1 text-right">{d.added}</td>
+                      <td className="num py-1 text-right">{d.same}</td>
+                      <td className={`num py-1 text-right ${d.conflict ? 'font-semibold text-danger' : ''}`}>
+                        {d.conflict}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!restore.plan.emptyTarget && (
+              <fieldset className="space-y-1 text-sm">
+                <legend className="font-medium">{t('settings.restorePolicy')}</legend>
+                {(['keep', 'replace'] as const).map((p) => (
+                  <label key={p} className="flex min-h-11 items-center gap-2">
+                    <input type="radio" name="policy" checked={policy === p} onChange={() => setPolicy(p)} />
+                    {t(p === 'keep' ? 'settings.restoreKeep' : 'settings.restoreReplace')}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setRestore(null)}>
+                {t('settings.restoreCancel')}
+              </Button>
+              <Button disabled={busy} onClick={() => void apply(restore.backup)} data-testid="restore-confirm">
+                {t('settings.restoreConfirm')}
+              </Button>
+            </div>
+          </div>
+        )}
+        {restore?.step === 'done' && (
+          <p role="status" className="text-sm font-medium text-positive" data-testid="restore-done">
+            {t('settings.restoreDone')}
+          </p>
+        )}
+        {restore?.step === 'error' && (
+          <p role="alert" className="text-sm text-danger">
+            {restore.message}
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { SourceDocument } from '@/domain/types';
-import { openPdf, renderPage } from '@/pdf/render';
+import { openPdf, renderPage, rowText } from '@/pdf/render';
 import { Button } from '@/components/ui/button';
 
 export interface PdfTarget {
@@ -18,11 +18,13 @@ interface PdfPreviewProps {
   /** Session-only password; asked from the user when the file needs one (never stored). */
   getPassword(reason: 'NEED' | 'INCORRECT'): Promise<string | null>;
   onClose(): void;
+  /** Also show the row's raw text from the PDF (Transactions detail, spec §8). */
+  showRowText?: boolean;
 }
 
 const ROW_HALF = 12;
 
-export function PdfPreview({ target, getPassword, onClose }: PdfPreviewProps) {
+export function PdfPreview({ target, getPassword, onClose, showRowText = false }: PdfPreviewProps) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -30,6 +32,7 @@ export function PdfPreview({ target, getPassword, onClose }: PdfPreviewProps) {
   const [loaded, setLoaded] = useState<{ docId: string; pdf: PDFDocumentProxy | null } | null>(null);
   const [page, setPage] = useState(target.page ?? 1);
   const [scale, setScale] = useState(1);
+  const [text, setText] = useState<string[] | null>(null);
   const bytes = target.doc.bytes;
   const current = loaded?.docId === target.doc.id ? loaded : null;
   const pdf = current?.pdf ?? null;
@@ -71,6 +74,15 @@ export function PdfPreview({ target, getPassword, onClose }: PdfPreviewProps) {
     const width = Math.min(box.current.clientWidth, 900);
     void renderPage(pdf, page, canvas.current, width).then(setScale);
   }, [pdf, page]);
+
+  useEffect(() => {
+    if (!pdf || !showRowText || target.y === undefined) return;
+    let cancelled = false;
+    void rowText(pdf, target.page ?? 1, target.y).then((lines) => !cancelled && setText(lines));
+    return () => {
+      cancelled = true;
+    };
+  }, [pdf, showRowText, target.page, target.y]);
 
   const showHighlight = state === 'ready' && target.y !== undefined && (target.page ?? 1) === page;
 
@@ -126,6 +138,14 @@ export function PdfPreview({ target, getPassword, onClose }: PdfPreviewProps) {
           )}
         </div>
       </div>
+      {showRowText && text && (
+        <div className="border-t px-3 py-2">
+          <p className="text-xs font-medium text-muted-foreground">{t('review.pdf.rowText')}</p>
+          <pre className="mt-1 overflow-x-auto text-xs whitespace-pre-wrap" data-testid="pdf-row-text">
+            {text.length ? text.join('\n') : '–'}
+          </pre>
+        </div>
+      )}
     </section>
   );
 }
