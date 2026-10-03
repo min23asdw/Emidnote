@@ -13,8 +13,17 @@
     "review": "Review",
     "settings": "Settings"
   },
-  "theme": { "light": "Light", "dark": "Dark", "system": "System", "label": "Theme" },
-  "lang": { "label": "Language", "th": "ไทย", "en": "English" },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "label": "Theme"
+  },
+  "lang": {
+    "label": "Language",
+    "th": "ไทย",
+    "en": "English"
+  },
   "dashboard": {
     "emptyTitle": "No data yet",
     "emptyBody": "Import confirmation-note PDFs, or the .mbox file from Google Takeout, to get started",
@@ -94,16 +103,247 @@
   },
   "review": {
     "title": "Review",
-    "allClear": "Nothing needs review",
-    "documents": "Documents with warnings or errors",
-    "cancellations": "Cancel/replace notices",
-    "resolved": "Matched",
-    "unresolved": "Not matched yet",
-    "voided": "Cancelled",
-    "suspected": "Possible duplicate invoice",
-    "regenerated": "Re-sent copy (same content)",
-    "keepBoth": "Not a duplicate, keep both",
-    "note": "The split-view editor arrives in M2"
+    "allClear": "Nothing to review ✓ Every number comes from documents that passed the checks",
+    "summary": "To decide {{decide}} · Worth checking {{check}} · For information {{info}}",
+    "groups": {
+      "decide": "Needs a decision",
+      "check": "Worth checking",
+      "info": "For information / handled"
+    },
+    "level": {
+      "decide": "Decide",
+      "check": "Check",
+      "info": "Info"
+    },
+    "handled": "Handled",
+    "selectHint": "Pick an item on the left to see the details",
+    "back": "Back to the list",
+    "filterAll": "All files",
+    "filterFile": "Filter by file",
+    "sections": {
+      "what": "What happened",
+      "files": "Files involved",
+      "evidence": "Evidence",
+      "effect": "Effect on the numbers now",
+      "actions": "What you can do",
+      "technical": "Technical details"
+    },
+    "effect": {
+      "notCounted": "{{rows}} row(s) ({{thb}} THB) are not counted right now",
+      "none": "Does not change any number",
+      "countedAsPrinted": "Still counted, using the values printed on the document",
+      "fileNotCounted": "This file has no rows in the ledger yet",
+      "waiting": "The {{rows}} row(s) of this copy are not counted until you choose"
+    },
+    "file": {
+      "copyName": "Copy name",
+      "copied": "Copied",
+      "openPdf": "Open PDF",
+      "copyGmail": "Copy Gmail search",
+      "invoice": "Invoice {{no}}",
+      "effective": "Effective {{date}}",
+      "issued": "issued {{date}}",
+      "rows": "{{count}} row(s)",
+      "fromEmail": "From: e-mail “{{subject}}” {{date}}",
+      "fromEmailNoSubject": "From: e-mail {{date}}",
+      "dropped": "From: file you added · imported {{date}}",
+      "status": {
+        "counted": "✓ Counted",
+        "voided": "⛔ Not counted — cancelled",
+        "suspected": "⛔ Not counted — possible duplicate",
+        "regenerated": "ℹ️ Re-sent copy (counted once)",
+        "superseded": "ℹ️ Replaced by a newer copy",
+        "pending": "⏸ Waiting for your choice",
+        "ignored": "Ignored",
+        "failed": "Could not open",
+        "unsupported": "Not supported yet"
+      }
+    },
+    "kinds": {
+      "A": {
+        "title": "Two invoices contain the same trades",
+        "what": "{{fileB}} has {{rows}} row(s) identical to {{fileA}} in every field (order, settlement date, type, security, units and amounts), but the invoice numbers differ. This usually means Dime issued an invoice twice or replaced one.",
+        "effect": "Only the earlier invoice ({{fileA}}) is counted; the {{rows}} row(s) in {{fileB}} ({{thb}} THB) are not, so nothing is counted twice",
+        "mboxHint": "If you have the .mbox file from Google Takeout, import it: EmidNote reads Dime's cancellation e-mails and resolves this for you",
+        "useA": "Use {{fileA}} · cancel {{fileB}}",
+        "useAHelp": "Totals stay the same; this moves to “handled”",
+        "useB": "Use {{fileB}} · cancel {{fileA}}",
+        "useBHelp": "Count the later invoice instead; totals change only where rows differ",
+        "keepBoth": "Not duplicates, keep both",
+        "keepBothHelp": "Count both invoices; only if you really traded these twice",
+        "confirmTitle": "Keep both?",
+        "confirmBody": "Counted totals will grow by {{rows}} row(s) ({{thb}} THB). Do this only if you really traded these twice.",
+        "confirmYes": "Yes, keep both",
+        "manualVoidTitle": "You cancelled this invoice",
+        "manualVoidWhat": "You chose {{fileA}} and cancelled {{fileB}}, so the rows in {{fileB}} are not counted",
+        "manualVoidWhatSingle": "You cancelled {{fileB}}, so its rows are not counted",
+        "keepBothTitle": "You confirmed these are not duplicates",
+        "keepBothWhat": "You confirmed the rows in {{fileB}} are not duplicates, so all of them are counted",
+        "compareA": "Invoice A (counted)",
+        "compareB": "Invoice B (not counted)",
+        "same": "Same",
+        "onlyIn": "Only in {{side}}"
+      },
+      "B": {
+        "title": "Dime cancelled this invoice",
+        "whatDuplicate": "Dime e-mailed on {{emailDate}} that {{fileB}} duplicates {{fileA}}, so the rows in {{fileB}} are not counted",
+        "whatReissued": "Dime e-mailed on {{emailDate}} that the note sent on {{sentDate}} (trades of {{effectiveDate}}) had a wrong issue date and sent a corrected one on {{replacementSentDate}}. {{fileA}} is used and {{fileB}} is not counted",
+        "email": "E-mail from Dime: “{{subject}}” · {{date}}",
+        "noEvidence": "(The text of this e-mail was not kept; import the .mbox again to show it)",
+        "unmatch": "This match is wrong",
+        "unmatchHelp": "Rarely needed: undo the match and pick the file yourself"
+      },
+      "C": {
+        "title": "A cancellation e-mail whose file is not here yet",
+        "titleUnknown": "A cancellation e-mail we could not read",
+        "titleDismissed": "You hid this cancellation e-mail",
+        "whatInvoice": "Dime e-mailed on {{emailDate}} (“{{subject}}”) cancelling invoice {{invoice}}, but that file is not in EmidNote yet",
+        "whatDates": "Dime e-mailed on {{emailDate}} (“{{subject}}”) cancelling the note sent on {{sentDate}} (trades of {{effectiveDate}}), but EmidNote cannot tell which file that is",
+        "whatUnknown": "Dime e-mailed on {{emailDate}} (“{{subject}}”) in a format EmidNote cannot read; it may be a new kind of notice",
+        "candidates": "Files that may match",
+        "noCandidates": "No file with a matching date yet",
+        "pick": "This is the file",
+        "pickHelp": "The chosen file is cancelled as the e-mail says and not counted",
+        "wait": "Not here yet · wait for the next import",
+        "waitHelp": "Fine to leave: EmidNote tries again on every import",
+        "dismiss": "Not relevant, hide",
+        "dismissHelp": "Moves to “handled”; you can undo it from the history"
+      },
+      "D": {
+        "title": "The same file arrived twice",
+        "what": "{{fileA}} and {{fileB}} are the same invoice with identical text (Dime regenerated the PDF and sent it again). It is counted once."
+      },
+      "E": {
+        "titleSuperseded": "Dime sent a corrected invoice",
+        "titlePending": "Two files with one invoice number but different numbers",
+        "whatSuperseded": "Dime sent invoice {{invoice}} twice; {{fileA}} is used instead of {{fileB}}",
+        "whatPending": "Invoice {{invoice}} exists in two files whose numbers differ, and there is no e-mail date to tell which is newer",
+        "use": "Use {{file}}",
+        "useHelp": "The other file is replaced and not counted",
+        "diff": "Fields that differ",
+        "noDiff": "No trade fields differ",
+        "sameRows": "{{count}} other row(s) are identical"
+      },
+      "F": {
+        "title": "A row does not add up",
+        "what": "In {{file}}, page {{page}}, {{symbol}} (order {{orderId}}): the total is not gross + fee",
+        "formula": "{{expected}} by the formula, but the document prints {{printed}} (off by {{diff}} {{ccy}})",
+        "edit": "Edit values",
+        "editHelp": "The original values are kept in the history and can be restored",
+        "ack": "The document is right",
+        "ackHelp": "Acknowledge; this moves to “handled”"
+      },
+      "G": {
+        "title": "The summary page does not match the rows",
+        "whatBuy": "{{file}}: buy rows add up to {{sum}} THB but the summary prints {{printed}} THB (off by {{diff}}). A row may be missing or misread",
+        "whatSell": "{{file}}: sell rows add up to {{sum}} THB but the summary prints {{printed}} THB (off by {{diff}}). A row may be missing or misread",
+        "whatFee": "{{file}}: fees add up to {{sum}} THB but the summary (fee + VAT) is {{printed}} THB (off by {{diff}})",
+        "rowsTitle": "All rows on this invoice",
+        "addRow": "Add the missing row",
+        "addRowHelp": "Type it from the document; totals are re-checked at once",
+        "ack": "Acknowledge",
+        "ackHelp": "Moves to “handled”; numbers do not change"
+      },
+      "H": {
+        "title": "Something looks odd (totals unaffected)",
+        "V1": "The printed price ({{unitPrice}}) times the units does not give the printed gross ({{gross}}) — more than rounding explains",
+        "V5": "The exchange rate implied by this row ({{impliedFx}}) is more than 0.5% from the BOT rate on the note ({{fxNote}})",
+        "V6": "Settlement ({{settlementDate}}) is unusually far from the effective date ({{tradeDate}})",
+        "other": "{{message}}",
+        "where": "{{file}} · {{symbol}} (order {{orderId}})",
+        "whereDoc": "{{file}}"
+      },
+      "I": {
+        "title": "Could not read every row in a file",
+        "what": "Could not read all trades in {{file}} ({{reason}})",
+        "reasons": {
+          "V8": "no trade rows found",
+          "P1": "header fields missing",
+          "P2": "summary values missing",
+          "P3": "unknown transaction type",
+          "P4": "some rows are missing values",
+          "V7": "the same order appears twice with different values"
+        },
+        "add": "Add a row by hand",
+        "addHelp": "Type it from the document; totals are re-checked at once",
+        "ignore": "Ignore this file",
+        "ignoreHelp": "The file is not counted at all; you can undo it from the history"
+      },
+      "J": {
+        "title": "A file EmidNote cannot read yet",
+        "titleIgnored": "A file you ignored",
+        "whatNotDime": "{{file}} is not a Dime document EmidNote can read. It does not change any number",
+        "whatUnsupported": "{{file}} is a monthly statement, supported in a later version. It does not change any number",
+        "whatIgnored": "You chose to ignore {{file}}, so its rows are not counted",
+        "remove": "Remove this file",
+        "removeHelp": "Moves to “handled”; you can undo it from the history"
+      },
+      "K": {
+        "title": "A file that failed to import",
+        "whatPassword": "{{file}} is not open yet because the password did not match (it may belong to another account)",
+        "whatCorrupt": "{{file}} could not be opened (it may be incomplete)",
+        "password": "Enter password",
+        "passwordHelp": "EmidNote tries this file again with the password you enter",
+        "retry": "Try again",
+        "retryHelp": "Read the stored file again",
+        "ignore": "Ignore",
+        "ignoreHelp": "Moves to “handled”",
+        "retryDone": "Retried: {{ok}} opened · {{failed}} still failing"
+      }
+    },
+    "edit": {
+      "title": "Edit row values",
+      "addTitle": "Add a row",
+      "orderId": "Order ID",
+      "type": "Type",
+      "symbol": "Security",
+      "settlementDate": "Settlement (YYYY-MM-DD)",
+      "units": "Units",
+      "unitPrice": "Unit price",
+      "gross": "Gross",
+      "fee": "Fee (incl. VAT)",
+      "wht": "Withholding tax",
+      "total": "Total",
+      "ccy": "{{ccy}}",
+      "thb": "THB",
+      "check": "Live check",
+      "ok": "The numbers add up ✓",
+      "save": "Save",
+      "cancel": "Cancel",
+      "invalid": "Enter valid numbers"
+    },
+    "pdf": {
+      "title": "PDF preview",
+      "page": "Page {{page}} / {{pages}}",
+      "prev": "Previous page",
+      "next": "Next page",
+      "close": "Close",
+      "loading": "Opening…",
+      "noBytes": "The original file was not kept",
+      "failed": "Could not open the file",
+      "highlight": "Related row"
+    },
+    "history": {
+      "title": "Decision history",
+      "empty": "No decisions yet",
+      "undo": "Undo",
+      "undone": "Undone",
+      "actions": {
+        "VOID_MANUAL": "Cancelled an invoice",
+        "KEEP_BOTH": "Confirmed not duplicates",
+        "CHOOSE_REVISION": "Chose the copy to use",
+        "MATCH_CANCELLATION": "Matched a cancellation e-mail",
+        "UNMATCH": "Undid an e-mail match",
+        "DISMISS_CANCELLATION": "Hid a cancellation e-mail",
+        "EDIT": "Edited a row",
+        "ADD_ROW": "Added a row",
+        "ACK": "Acknowledged",
+        "IGNORE_FILE": "Ignored a file",
+        "UNDO": "Undo"
+      }
+    },
+    "banner": "{{count}} item(s) need a decision",
+    "bannerLink": "Open Review"
   },
   "settings": {
     "title": "Settings",

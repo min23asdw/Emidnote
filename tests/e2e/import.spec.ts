@@ -57,8 +57,12 @@ test('an mbox with a cancellation notice voids the duplicate invoice', async ({ 
   await expect(page.getByTestId('tx-count')).toContainText('4 รายการ');
   await expect(page.getByText('ยกเลิกแล้ว').first()).toBeVisible();
 
-  await page.getByRole('link', { name: 'ตรวจทาน' }).first().click();
-  await expect(page.getByText('จับคู่แล้ว')).toBeVisible();
+  await page
+    .getByRole('link', { name: /ตรวจทาน/ })
+    .first()
+    .click();
+  await expect(page.locator('[data-testid=issue-row][data-kind=B]')).toHaveCount(1);
+  await expect(page.getByTestId('group-decide')).toHaveCount(0);
 });
 
 test('works offline after the first visit', async ({ page, context }) => {

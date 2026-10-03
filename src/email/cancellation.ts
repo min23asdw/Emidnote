@@ -24,6 +24,14 @@ const NOTICE_SUBJECT = /ยกเลิก|ปรับปรุง|cancel|updat
 
 export type CancellationFields = Omit<InvoiceCancellation, 'id' | 'emailDate' | 'status' | 'resolvedDocumentId'>;
 
+const EVIDENCE_MAX = 500;
+/** The sentences the parser relied on (spec §10.3.6): English first, then Thai, never the whole e-mail. */
+function evidence(...matches: (RegExpExecArray | null)[]): string | undefined {
+  const parts = matches.filter((m): m is RegExpExecArray => !!m).map((m) => m[0].trim());
+  const text = [...new Set(parts)].join(' / ');
+  return text ? text.slice(0, EVIDENCE_MAX) : undefined;
+}
+
 function ref(a: string | undefined, b: string | undefined): { first: string; second: string } | undefined {
   const first = a ? parseLongDate(a) : undefined;
   const second = b ? parseLongDate(b) : undefined;
@@ -36,8 +44,11 @@ function ref(a: string | undefined, b: string | undefined): { first: string; sec
  */
 export function parseCancellationText(subject: string, text: string): CancellationFields | undefined {
   const body = text.replace(/\s+/g, ' ');
-  const dup = CANCEL_EN.exec(body) ?? CANCEL_TH.exec(body);
+  const dupEn = CANCEL_EN.exec(body);
+  const dupTh = CANCEL_TH.exec(body);
+  const dup = dupEn ?? dupTh;
   if (dup) {
+    const evidenceText = evidence(dupEn, dupTh);
     const r = CANCEL_EN_REF.exec(body) ?? CANCEL_TH_REF.exec(body);
     const sent = ref(r?.[1], r?.[2]);
     return {
@@ -45,11 +56,15 @@ export function parseCancellationText(subject: string, text: string): Cancellati
       cancelledInvoiceNo: dup[1],
       duplicateOfInvoiceNo: dup[2],
       ...(sent ? { cancelledRef: { sentDate: sent.first, effectiveDate: sent.second } } : {}),
+      ...(evidenceText ? { evidenceText } : {}),
       subject,
     };
   }
-  const re = REISSUE_EN.exec(body) ?? REISSUE_TH.exec(body);
+  const reEn = REISSUE_EN.exec(body);
+  const reTh = REISSUE_TH.exec(body);
+  const re = reEn ?? reTh;
   if (re) {
+    const evidenceText = evidence(reEn, reTh);
     const cancelled = ref(re[1], re[2]);
     const replacement = ref(re[3], re[4]);
     if (cancelled && replacement) {
@@ -57,6 +72,7 @@ export function parseCancellationText(subject: string, text: string): Cancellati
         kind: 'REISSUED',
         cancelledRef: { sentDate: cancelled.first, effectiveDate: cancelled.second },
         replacementRef: { sentDate: replacement.first, issueDate: replacement.second },
+        ...(evidenceText ? { evidenceText } : {}),
         subject,
       };
     }

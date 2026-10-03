@@ -4,6 +4,8 @@ import { expect, type Page } from '@playwright/test';
 
 export const FIXTURE_DIR = path.resolve(import.meta.dirname, '.fixtures');
 export const E2E_PASSWORD = '30041991';
+export const OTHER_PASSWORD = '01011990';
+export const reviewFixture = (name: string): string => fixture('review', name);
 
 export const fixture = (...p: string[]): string => path.join(FIXTURE_DIR, ...p);
 export const pdfFixtures = (): string[] =>

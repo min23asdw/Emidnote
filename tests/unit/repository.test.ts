@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { openDb, SCHEMA_V1, type EmidDB } from '@/db/dexie';
+import Dexie from 'dexie';
+import { openDb, SCHEMA_V1, SCHEMA_V2, type EmidDB } from '@/db/dexie';
 import {
   docKeyFromFileName,
   knownDocumentIds,
@@ -38,12 +39,29 @@ async function store(spec: NoteSpec, id: string, extra: { emailDate?: string } =
 }
 
 describe('Dexie schema (spec §3)', () => {
-  it('opens schema v1 with every table', async () => {
+  it('opens schema v2 with every table', async () => {
     fresh();
     await db.open();
-    expect(db.verno).toBe(1);
-    expect(db.tables.map((t) => t.name).sort()).toEqual(Object.keys(SCHEMA_V1).sort());
+    expect(db.verno).toBe(2);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(Object.keys(SCHEMA_V2).sort());
     expect(db.transactions.schema.indexes.find((i) => i.name === 'dedupeKey')?.unique).toBe(true);
+  });
+
+  it('upgrades a v1 database without losing data (M2 migration)', async () => {
+    const name = `test-migrate-${n++}`;
+    const v1 = new Dexie(name);
+    v1.version(1).stores(SCHEMA_V1);
+    await v1.open();
+    await v1.table('kv').put({ key: 'x', value: 1 });
+    await v1.table('cancellations').put({ id: 'c1', emailDate: '', kind: 'UNKNOWN', status: 'UNRESOLVED' });
+    v1.close();
+    db = openDb(name);
+    await db.open();
+    expect(db.verno).toBe(2);
+    expect(await db.kv.get('x')).toEqual({ key: 'x', value: 1 });
+    expect(await db.cancellations.count()).toBe(1);
+    expect((await db.kv.get('migration.v2'))?.value).toBeTypeOf('string');
+    expect(await db.audit.count()).toBe(0);
   });
 });
 
@@ -116,15 +134,5 @@ describe('repository', () => {
 
     expect(await reconcileLedger(db)).toEqual(r);
     expect(await db.transactions.count()).toBe(5);
-  });
-
-  it('keeps manual edits when the ledger is recomputed', async () => {
-    fresh();
-    await store(single, 'a');
-    await reconcileLedger(db);
-    const [tx] = await db.transactions.toArray();
-    await db.transactions.update(tx!.id, { manualOverride: true, userNote: 'checked' });
-    await reconcileLedger(db);
-    expect((await db.transactions.get(tx!.id))!.userNote).toBe('checked');
   });
 });

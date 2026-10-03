@@ -37,7 +37,7 @@ export function PasswordDialog({ request, onAnswer }: PasswordDialogProps) {
       description={t('password.hint')}
     >
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
-        {request && (
+        {request && (other || request.fileNames.length > 0) && (
           <ul
             className="max-h-28 overflow-auto rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground"
             aria-label={t('import.files')}

@@ -6,6 +6,7 @@ import { getDb } from '@/db/dexie';
 import { Card } from '@/components/ui/card';
 import { formatDate } from '@/lib/format';
 import { usePrefs } from '@/app/prefs';
+import { useDecideCount } from '@/features/review/useReviewData';
 
 function Kpi({ label, value, testId }: { label: string; value: string | number; testId: string }) {
   return (
@@ -22,6 +23,7 @@ function Kpi({ label, value, testId }: { label: string; value: string | number; 
 export function DashboardPage() {
   const { t } = useTranslation();
   const locale = usePrefs((s) => s.locale);
+  const toDecide = useDecideCount();
   const stats = useLiveQuery(async () => {
     const db = getDb();
     const [documents, txs, needsReview] = await Promise.all([
@@ -55,6 +57,16 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
+      {toDecide > 0 && (
+        <Link
+          to="/review"
+          data-testid="decide-banner"
+          className="flex items-center justify-between gap-2 rounded-card bg-danger/10 p-4 font-medium hover:bg-danger/15"
+        >
+          <span>⛔ {t('review.banner', { count: toDecide })}</span>
+          <span className="text-sm underline">{t('review.bannerLink')}</span>
+        </Link>
+      )}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label={t('dashboard.documents')} value={stats?.documents ?? '–'} testId="kpi-documents" />
         <Kpi label={t('dashboard.transactions')} value={stats?.counted ?? '–'} testId="kpi-counted" />

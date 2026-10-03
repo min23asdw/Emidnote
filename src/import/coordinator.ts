@@ -42,6 +42,8 @@ export interface CoordinatorOptions {
   /** Persist one parsed file; called one at a time, in completion order. Returns the file's final state. */
   onParsed(file: ParsedFile): Promise<FileState>;
   onState?(key: string, state: FileState): void;
+  /** M2 (spec §10.3 K): a file ended skipped (no password) or unreadable; persist it so Review can retry it. */
+  onFailed?(item: ImportItem, reason: 'PASSWORD' | 'CORRUPT'): Promise<void>;
 }
 
 export type BatchSummary = Record<FileState, number>;
@@ -74,6 +76,36 @@ export class ImportCoordinator {
   private readonly states = new Map<string, FileState>();
   private persistChain: Promise<unknown> = Promise.resolve();
   private nextJobId = 1;
+  /** jobId → password the job is trying (null = none), for jobs in flight. */
+  private readonly active = new Map<number, string | null>();
+  /** Jobs parked on INCORRECT while peers with the same password finish. */
+  private readonly parked = new Set<number>();
+  private wakers: (() => void)[] = [];
+
+  private wake(): void {
+    const w = this.wakers;
+    this.wakers = [];
+    w.forEach((f) => f());
+  }
+
+  /**
+   * A wrong password on one file is ambiguous while other files are still trying the same password: if any of
+   * them opens, this file simply belongs to another account (ask at the end) rather than the password being wrong.
+   */
+  private async waitForPeers(jobId: number, tried: string | null): Promise<void> {
+    this.parked.add(jobId);
+    this.wake();
+    try {
+      while (
+        !this.confirmed &&
+        [...this.active].some(([id, pw]) => id !== jobId && pw === tried && !this.parked.has(id))
+      ) {
+        await new Promise<void>((r) => this.wakers.push(r));
+      }
+    } finally {
+      this.parked.delete(jobId);
+    }
+  }
 
   constructor(private readonly opts: CoordinatorOptions) {}
 
@@ -114,6 +146,12 @@ export class ImportCoordinator {
     this.opts.onState?.(key, state);
   }
 
+  private fail(item: ImportItem, reason: 'PASSWORD' | 'CORRUPT'): void {
+    this.setState(item.key, reason === 'PASSWORD' ? 'skipped' : 'failed');
+    const onFailed = this.opts.onFailed;
+    if (onFailed) this.persistChain = this.persistChain.then(() => onFailed(item, reason)).catch(() => undefined);
+  }
+
   /** Returns true when the file still waits for a (different) password. */
   private async process(worker: WorkerLike, item: ImportItem, mode: Mode): Promise<boolean> {
     this.setState(item.key, 'reading');
@@ -121,14 +159,15 @@ export class ImportCoordinator {
     try {
       bytes = await item.read();
     } catch {
-      this.setState(item.key, 'failed');
+      this.fail(item, 'CORRUPT');
       return false;
     }
     this.setState(item.key, 'parsing');
     const result = await this.runJob(worker, item, bytes, mode);
     if (result.kind === 'fail') {
       const waiting = result.code === 'PASSWORD_SKIPPED' && (mode === 'retry' || this.deferred.includes(item));
-      this.setState(item.key, waiting ? 'queued' : result.code === 'PASSWORD_SKIPPED' ? 'skipped' : 'failed');
+      if (waiting) this.setState(item.key, 'queued');
+      else this.fail(item, result.code === 'PASSWORD_SKIPPED' ? 'PASSWORD' : 'CORRUPT');
       return waiting;
     }
     if (result.outcome.kind === 'duplicate') {
@@ -151,7 +190,14 @@ export class ImportCoordinator {
   private runJob(worker: WorkerLike, item: ImportItem, bytes: ArrayBuffer, mode: Mode): Promise<JobResult> {
     const jobId = this.nextJobId++;
     let tried: string | null = mode === 'retry' ? this.retryPassword : this.batchPassword;
-    return new Promise((resolve) => {
+    this.active.set(jobId, tried);
+    return new Promise<JobResult>((done) => {
+      const resolve = (r: JobResult) => {
+        this.active.delete(jobId);
+        if (r.kind === 'done' && r.encrypted && r.usedPassword) this.confirmed = true;
+        this.wake();
+        done(r);
+      };
       worker.onerror = () => resolve({ kind: 'fail', code: 'CORRUPT' });
       worker.onmessage = (e: MessageEvent<FromWorker>) => {
         const msg = e.data;
@@ -162,8 +208,9 @@ export class ImportCoordinator {
           if (owner === undefined) this.seen.set(msg.sha256, item.key);
           worker.postMessage({ type: 'PROCEED', jobId, proceed: !duplicate });
         } else if (msg.type === 'NEED_PASSWORD') {
-          void this.passwordFor(item, msg.reason, mode, tried).then((password) => {
+          void this.passwordFor(item, msg.reason, mode, tried, jobId).then((password) => {
             tried = password;
+            this.active.set(jobId, password);
             worker.postMessage({ type: 'PASSWORD_RESULT', jobId, password });
           });
         } else if (msg.type === 'DONE') {
@@ -203,8 +250,10 @@ export class ImportCoordinator {
     reason: PasswordReason,
     mode: Mode,
     tried: string | null,
+    jobId: number,
   ): Promise<string | null> {
     if (mode === 'retry') return null; // a wrong retry password: the end-of-batch loop asks again
+    if (reason === 'INCORRECT' && !this.confirmed) await this.waitForPeers(jobId, tried);
     if (this.batchPassword !== null && this.batchPassword !== tried) {
       return this.batchPassword; // someone entered a newer password meanwhile: try that first
     }
@@ -227,7 +276,7 @@ export class ImportCoordinator {
     while (pending.length > 0) {
       const password = await this.opts.askPassword({ reason: 'OTHER', fileNames: pending.map((i) => i.fileName) });
       if (password === null) {
-        pending.forEach((i) => this.setState(i.key, 'skipped'));
+        pending.forEach((i) => this.fail(i, 'PASSWORD'));
         return;
       }
       this.retryPassword = password;

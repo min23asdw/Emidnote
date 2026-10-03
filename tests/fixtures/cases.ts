@@ -413,3 +413,20 @@ export const recycledB = osNote(
 );
 
 export const CASES = { single, threeRows, fortyRows, selWhtRew, options, thBuy, thSell } as const;
+
+/** Review F: `single` with the row total THB misprinted by 0.10 (the summary agrees with the misprint). */
+const badThb = (Number(single.rows[0]!.total[1].replace(/,/g, '')) + 0.1).toFixed(2);
+export const brokenTotal: OsNoteSpec = {
+  ...single,
+  taxInvoiceNo: 'DIMEOS20250602000199',
+  documentNo: '2025060200000199',
+  rows: single.rows.map((r) => ({ ...r, orderId: '519999', total: [r.total[0], badThb] })),
+  summary: { ...single.summary, buy: badThb },
+};
+
+/** Review E: same invoice number as `single`, a different printed price (a revision). */
+export const revisedSingle: OsNoteSpec = {
+  ...single,
+  rows: single.rows.map((r) => ({ ...r, price: '200.11' })),
+  producer: 'emidnote-fixture (revised)',
+};

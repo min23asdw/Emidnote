@@ -6,6 +6,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
+import { useDecideCount } from '@/features/review/useReviewData';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -24,6 +25,7 @@ export function Layout() {
   const [update, setUpdate] = useState<(() => void) | null>(null);
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
   const ThemeIcon = THEME_ICON[theme];
+  const toDecide = useDecideCount();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -75,6 +77,15 @@ export function Layout() {
               }
             >
               <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
+              {key === 'review' && toDecide > 0 && (
+                <span
+                  className="num rounded-full bg-danger px-1.5 text-xs font-semibold text-danger-foreground"
+                  data-testid="nav-review-badge"
+                  aria-label={t('review.banner', { count: toDecide })}
+                >
+                  {toDecide}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

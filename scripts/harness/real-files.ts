@@ -8,6 +8,8 @@
  *
  * Exit code 0 only when the M1 acceptance numbers hold.
  */
+// Must load before Dexie: M2 checks run the app's real persistence path on an in-memory IndexedDB.
+import 'fake-indexeddb/auto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -18,6 +20,10 @@ import { parseDocument, type ParseResult } from '@/parsers';
 import { reconcile, type LedgerDoc } from '@/import/reconcile';
 import { sha256Hex } from '@/lib/hash';
 import type { InvoiceCancellation, ValidationIssue } from '@/domain/types';
+import { openDb } from '@/db/dexie';
+import { reconcileLedger, saveCancellations, saveDocument, toSourceDocument } from '@/db/repository';
+import { buildReviewItems, countBySeverity, type ReviewItem } from '@/review/items';
+import { voidDocument } from '@/review/actions';
 
 const TARGET = { offshoreRows: 1863, regeneratedRows: 6, voidedRows: 9, counted: 1848 };
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -233,6 +239,10 @@ async function main(): Promise<void> {
   ];
   console.log('\nM1 acceptance');
   for (const [name, ok, detail] of checks) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
+  const m2 = await reviewChecks(parsed, cancellations, !!mbox);
+  console.log("\nM2 acceptance (Review, via the app's Dexie path)");
+  for (const [name, ok, detail] of m2) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
+  checks.push(...m2);
   console.log(`\n${((performance.now() - t0) / 1000).toFixed(1)}s`);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -249,6 +259,89 @@ async function main(): Promise<void> {
     ),
   );
   process.exitCode = checks.every(([, ok]) => ok) ? 0 : 1;
+}
+
+/**
+ * Spec §13 M2: store everything through the repository, build the Review list, and check what the user sees.
+ * PDFs only → two "duplicate invoice" decisions naming the right files; resolving them keeps 1,848.
+ * With the mbox → only information items (2 notices, 1 re-sent copy), nothing to decide.
+ */
+async function reviewChecks(
+  parsed: Parsed[],
+  cancellations: InvoiceCancellation[],
+  withMail: boolean,
+): Promise<[string, boolean, string][]> {
+  const db = openDb(`harness-${Date.now()}`);
+  try {
+    const importedAt = new Date().toISOString();
+    for (const p of parsed) {
+      if (!p.result || (p.kind !== 'parsed' && p.kind !== 'unsupported')) continue;
+      const doc = toSourceDocument(
+        p.id,
+        true,
+        { kind: p.kind, result: p.result },
+        {
+          fileName: p.fileName,
+          fileSize: 0,
+          importBatchId: 'harness',
+          importedAt,
+          ...(p.emailDate ? { emailDate: p.emailDate } : {}),
+        },
+      );
+      await saveDocument(db, doc);
+    }
+    await saveCancellations(db, cancellations);
+    const load = async (): Promise<{ items: ReviewItem[]; counted: number }> => {
+      await reconcileLedger(db);
+      const [docs, transactions, notices] = await Promise.all([
+        db.documents.toArray(),
+        db.transactions.toArray(),
+        db.cancellations.toArray(),
+      ]);
+      const counted = transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE').length;
+      return { items: buildReviewItems({ docs, transactions, cancellations: notices }), counted };
+    };
+    const fileOf = async (id: string) => (await db.documents.get(id))?.fileName ?? '?';
+    const describe = async (i: ReviewItem) =>
+      `${i.kind}/${i.variant}/${i.severity} [${(await Promise.all(i.docIds.map(fileOf))).join(' | ')}]`;
+
+    const first = await load();
+    console.log('\nReview items:');
+    for (const i of first.items) console.log('  ' + (await describe(i)));
+    const kinds = count(first.items.map((i) => i.kind));
+    const decide = countBySeverity(first.items).decide;
+    if (withMail) {
+      const onlyInfo = first.items.every((i) => i.severity === 'info');
+      return [
+        ['nothing to decide (with mbox)', decide === 0 && onlyInfo, `decide ${decide}`],
+        [
+          'notices shown as B ×2, re-sent D ×1',
+          kinds.B === 2 && kinds.D === 1 && first.items.length === 3,
+          JSON.stringify(kinds),
+        ],
+      ];
+    }
+    const dupItems = first.items.filter((i) => i.kind === 'A' && i.severity === 'decide');
+    const names = await Promise.all(dupItems.map(async (i) => (await Promise.all(i.docIds.map(fileOf))).join(' vs ')));
+    const namedRight = dupItems.every((i) => i.docIds.length === 2) && names.every((n) => n.includes('.pdf'));
+    for (const i of dupItems) await voidDocument(db, i.docIds[1]!, i.docIds[0]!);
+    const after = await load();
+    return [
+      [
+        'two duplicate-invoice decisions',
+        dupItems.length === 2 && decide === 2,
+        `A ${dupItems.length}, decide ${decide}`,
+      ],
+      ['decisions name both files', namedRight, names.join(' ; ')],
+      [
+        'after "use A, void B": 1,848',
+        after.counted === TARGET.counted && countBySeverity(after.items).decide === 0,
+        `${after.counted}, decide ${countBySeverity(after.items).decide}`,
+      ],
+    ];
+  } finally {
+    await db.delete();
+  }
 }
 
 function count(xs: readonly string[]): Record<string, number> {

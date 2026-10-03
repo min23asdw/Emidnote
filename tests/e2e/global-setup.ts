@@ -2,10 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildForeignPdf, buildNote } from '../fixtures/dimeFixture';
-import { dupCopy, dupOriginal, osNote, single, threeRows } from '../fixtures/cases';
+import { brokenTotal, dupCopy, dupOriginal, osNote, revisedSingle, single, threeRows } from '../fixtures/cases';
 
 export const FIXTURE_DIR = path.resolve(import.meta.dirname, '.fixtures');
 export const E2E_PASSWORD = '30041991'; // the example from Dime's own e-mails, not a real date of birth
+export const OTHER_PASSWORD = '01011990';
 export const PERF_FILES = Number(process.env.E2E_PERF_FILES ?? 1000);
 
 function b64(bytes: Uint8Array): string {
@@ -87,6 +88,23 @@ export default async function globalSetup(): Promise<void> {
     email({ date: 'Thu, 31 Jul 2025 22:09:42 +0700', subject: '[Dime!] ใบยกเลิกใบกำกับภาษี', html: notice }, 3),
   ].join('');
   fs.writeFileSync(path.join(FIXTURE_DIR, 'Dime.mbox'), mbox);
+  // Review C: the notice alone, before its PDF has been imported.
+  fs.writeFileSync(
+    path.join(FIXTURE_DIR, 'notice-only.mbox'),
+    email({ date: 'Thu, 31 Jul 2025 22:09:42 +0700', subject: '[Dime!] ใบยกเลิกใบกำกับภาษี', html: notice }, 4),
+  );
+
+  // Review fixtures (spec §10.3.5): A duplicates without e-mails, E revision, F misprinted row, K other password.
+  const review = path.join(FIXTURE_DIR, 'review');
+  fs.mkdirSync(review, { recursive: true });
+  const put = async (name: string, bytes: Promise<Uint8Array>) =>
+    fs.writeFileSync(path.join(review, name), await bytes);
+  await put(`Dime_offshore_confirmationNote_${dupOriginal.taxInvoiceNo}.pdf`, Promise.resolve(orig));
+  await put(`Dime_offshore_confirmationNote_${dupCopy.taxInvoiceNo}.pdf`, Promise.resolve(copy));
+  await put(`Dime_offshore_confirmationNote_${single.taxInvoiceNo}.pdf`, buildNote(single, enc));
+  await put(`Dime_offshore_confirmationNote_${single.taxInvoiceNo}_revised.pdf`, buildNote(revisedSingle, enc));
+  await put(`Dime_offshore_confirmationNote_${brokenTotal.taxInvoiceNo}.pdf`, buildNote(brokenTotal, enc));
+  await put('Dime_offshore_confirmationNote_OTHER_ACCOUNT.pdf', buildNote(threeRows, { password: OTHER_PASSWORD }));
 
   // Many distinct notes for the responsiveness test (spec §13 M1: 1,000 files, no long main-thread task).
   for (let i = 0; i < PERF_FILES; i++) {

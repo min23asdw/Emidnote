@@ -98,3 +98,23 @@ export function buildTransaction(r: RowInput): { tx: ParsedTransaction; issues: 
   };
   return { tx, issues };
 }
+
+/**
+ * Recompute the fields derived from a row's amounts (M2: after a user edit). Keys follow spec §4.6; the printed
+ * unit price is never used for the effective price (§4.3).
+ */
+export function rederive<T extends ParsedTransaction>(tx: T): T {
+  const unitsD = new Decimal(tx.units);
+  const grossC = new Decimal(tx.gross.ccy);
+  const { impliedFx: _old, ...rest } = tx;
+  const impliedFx =
+    tx.market === 'OFFSHORE' && tx.gross.thb !== null && !grossC.isZero()
+      ? new Decimal(tx.gross.thb).div(grossC).toDecimalPlaces(6).toString()
+      : undefined;
+  return {
+    ...rest,
+    effectivePrice: unitsD.isZero() ? '0' : grossC.div(unitsD).toDecimalPlaces(8).toString(),
+    tradeKey: [tx.orderId, tx.settlementDate, tx.type, tx.symbol, tx.units, tx.gross.ccy].join('|'),
+    ...(impliedFx ? { impliedFx } : {}),
+  } as T;
+}

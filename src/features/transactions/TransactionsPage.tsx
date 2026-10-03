@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { getDb } from '@/db/dexie';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
@@ -72,9 +73,11 @@ export function TransactionsPage() {
                   <td className="px-3 py-2 whitespace-nowrap">
                     <Badge tone={TYPE_TONE[x.type] ?? 'neutral'}>{x.type}</Badge>
                     {x.excludedReason && (
-                      <Badge tone="warn" className="ml-1">
-                        {x.excludedReason === 'VOIDED' ? t('tx.voided') : t('tx.suspected')}
-                      </Badge>
+                      <Link to={`/review?doc=${x.documentId}`} className="ml-1" title={t('review.bannerLink')}>
+                        <Badge tone="warn" className="underline">
+                          {x.excludedReason === 'VOIDED' ? t('tx.voided') : t('tx.suspected')}
+                        </Badge>
+                      </Link>
                     )}
                   </td>
                   <td className={`px-3 py-2 font-medium ${x.excludedReason ? 'line-through' : ''}`}>

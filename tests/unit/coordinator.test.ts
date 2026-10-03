@@ -160,6 +160,14 @@ describe('ImportCoordinator (spec §4.1 batch password strategy)', () => {
     expect(await coordinator.run([item('a')])).toMatchObject({ failed: 1 });
   });
 
+  it('a file from another account opened in parallel is deferred, not treated as a wrong password', async () => {
+    // x fails with the batch password while a is still opening with it: x must wait, then go to the end.
+    const { coordinator, asked } = setup(['1234', null], [], 2);
+    const summary = await coordinator.run([item('x', '9999'), item('a', '1234')]);
+    expect(asked.map((r) => r.reason)).toEqual(['NEED', 'OTHER']);
+    expect(summary).toMatchObject({ ok: 1, skipped: 1 });
+  });
+
   it('forgets the password when the batch ends', async () => {
     const { coordinator, workers } = setup(['1234', '1234'], [], 1);
     await coordinator.run([item('a', '1234')]);

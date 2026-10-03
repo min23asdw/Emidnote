@@ -12,7 +12,14 @@ export interface LedgerDoc {
   issueDate?: string;
   parsedRows: readonly ParsedTransaction[];
   duplicateResolution?: 'KEEP_BOTH';
+  /** M2: audit id of the user's "void this document" decision. */
+  manualVoid?: string;
+  /** M2: the user picked this copy among documents sharing its taxInvoiceNo. */
+  preferredRevision?: boolean;
 }
+
+/** voidedBy value for documents the user voided in Review (spec §10.3.6). */
+export const manualVoidId = (auditId: string): string => `manual:${auditId}`;
 
 export interface DocOutcome {
   role: DocRole;
@@ -64,6 +71,16 @@ function resolveInvoiceGroups(docs: readonly LedgerDoc[], out: Map<string, DocOu
     if (d.taxInvoiceNo) groups.set(d.taxInvoiceNo, [...(groups.get(d.taxInvoiceNo) ?? []), d]);
   }
   for (const group of groups.values()) {
+    const chosen = group.find((d) => d.preferredRevision);
+    if (chosen && group.length > 1) {
+      // The user's choice wins; identical copies are regenerated, the others superseded by the choice.
+      for (const d of group) {
+        if (d === chosen) continue;
+        const same = rowSignature(d.parsedRows) === rowSignature(chosen.parsedRows);
+        out.set(d.id, { role: same ? 'REGENERATED' : 'SUPERSEDED', supersededBy: chosen.id, issues: [] });
+      }
+      continue;
+    }
     const ordered = [...group].sort(chronological);
     let primary = ordered[0]!;
     for (const d of ordered.slice(1)) {
@@ -122,12 +139,18 @@ function applyCancellations(
   out: Map<string, DocOutcome>,
 ): InvoiceCancellation[] {
   return cancellations.map((c) => {
-    const invoiceNo = matchCancellation(c, docs);
-    if (!invoiceNo) {
+    const unresolved = (): InvoiceCancellation => {
       const { resolvedDocumentId: _drop, ...rest } = c;
-      return { ...rest, status: 'UNRESOLVED' as const };
-    }
-    const targets = docs.filter((d) => d.taxInvoiceNo === invoiceNo);
+      return { ...rest, status: 'UNRESOLVED' };
+    };
+    if (c.dismissedAt) return unresolved();
+    // Documents the user rejected for this notice are never matched to it again.
+    const pool = docs.filter((d) => !c.rejectedDocumentIds?.includes(d.id));
+    const invoiceNo = c.manualDocumentId
+      ? pool.find((d) => d.id === c.manualDocumentId)?.taxInvoiceNo
+      : matchCancellation(c, pool);
+    if (!invoiceNo) return unresolved();
+    const targets = pool.filter((d) => d.taxInvoiceNo === invoiceNo);
     for (const d of targets) {
       const o = out.get(d.id)!;
       out.set(d.id, {
@@ -142,6 +165,22 @@ function applyCancellations(
     const resolved = targets.find((d) => out.get(d.id)!.role === 'PRIMARY') ?? targets[0]!;
     return { ...c, status: 'RESOLVED' as const, resolvedDocumentId: resolved.id };
   });
+}
+
+/** M2: documents the user voided in Review. Applied after notices, so the user's decision wins. */
+function applyManualVoids(docs: readonly LedgerDoc[], out: Map<string, DocOutcome>): void {
+  for (const d of docs) {
+    if (!d.manualVoid) continue;
+    const o = out.get(d.id)!;
+    out.set(d.id, {
+      ...o,
+      voidedBy: manualVoidId(d.manualVoid),
+      issues: [
+        ...o.issues.filter((i) => i.rule !== 'V10'),
+        { rule: 'V10', level: 'WARN', message: 'voided by you in Review; rows are not counted' },
+      ],
+    });
+  }
 }
 
 /** Spec §4.6/V9: the same trade on two live invoices. The later invoice's colliding rows wait for Review. */
@@ -183,6 +222,7 @@ export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly In
   const out = new Map<string, DocOutcome>();
   resolveInvoiceGroups(docs, out);
   const resolvedCancellations = applyCancellations(cancellations, docs, out);
+  applyManualVoids(docs, out);
   const colliding = flagCrossInvoice(docs, out);
 
   const transactions: Transaction[] = [];

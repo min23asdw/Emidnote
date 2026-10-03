@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
+import type { AuditEntry, InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
 
 export interface KvRow {
   key: string;
@@ -20,6 +20,7 @@ export type EmidDB = Dexie & {
   lots: Dexie.Table<Row, string>;
   taxYears: Dexie.Table<Row, number>;
   kv: EntityTable<KvRow, 'key'>;
+  audit: EntityTable<AuditEntry, 'id'>;
 };
 
 export const DB_NAME = 'emidnote';
@@ -39,9 +40,20 @@ export const SCHEMA_V1 = {
   kv: 'key',
 } as const;
 
+/**
+ * v2 (M2): `audit` table for Review decisions (spec §10.3.6). The new document/cancellation/issue fields are
+ * optional and unindexed, so existing rows need no transformation; the upgrade only stamps the migration in kv.
+ */
+export const SCHEMA_V2 = { ...SCHEMA_V1, audit: 'id, at, action' } as const;
+
 export function openDb(name = DB_NAME): EmidDB {
   const db = new Dexie(name) as EmidDB;
   db.version(1).stores(SCHEMA_V1);
+  db.version(2)
+    .stores(SCHEMA_V2)
+    .upgrade(async (tx) => {
+      await tx.table('kv').put({ key: 'migration.v2', value: new Date().toISOString() });
+    });
   return db;
 }
 

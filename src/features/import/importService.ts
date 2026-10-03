@@ -4,9 +4,13 @@ import {
   reconcileLedger,
   saveCancellations,
   saveDocument,
+  toFailedDocument,
   toSourceDocument,
   type FileMeta,
 } from '@/db/repository';
+import { sha256Hex } from '@/lib/hash';
+import { buildReviewItems, countBySeverity } from '@/review/items';
+import type { SourceDocument } from '@/domain/types';
 import {
   ImportCoordinator,
   type BatchSummary,
@@ -41,6 +45,8 @@ export interface ImportReport {
   rejected: number;
   mail?: EmailStats;
   counted: number;
+  /** Review items that need a decision, across the whole database (spec §10.3.7 banner). */
+  toDecide: number;
 }
 
 const createParseWorker = (): WorkerLike =>
@@ -123,8 +129,19 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
       items.push({ key, fileName: pdf.fileName, size: blob.size, read: () => blob.arrayBuffer() });
     });
   }
-  cb.onQueue(items.map(({ key, fileName, size }) => ({ key, fileName, size })));
+  const result = await processItems(db, items, metaByKey, importBatchId, cb);
+  return { ...result, rejected, ...(mail ? { mail } : {}) };
+}
 
+/** Run PDFs through the worker pool, persist results and failures, then reconcile (shared by import and retry). */
+async function processItems(
+  db: EmidDB,
+  items: ImportItem[],
+  metaByKey: Map<string, FileMeta>,
+  importBatchId: string,
+  cb: Omit<ImportCallbacks, 'onMailProgress'>,
+): Promise<Omit<ImportReport, 'rejected' | 'mail'>> {
+  cb.onQueue(items.map(({ key, fileName, size }) => ({ key, fileName, size })));
   const known = await knownDocumentIds(db);
   let rows = 0;
   const coordinator = new ImportCoordinator({
@@ -140,6 +157,13 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
       if (doc.parseStatus === 'unsupported') return 'unsupported';
       return doc.status === 'ERROR' ? 'error' : doc.status === 'WARN' ? 'warn' : 'ok';
     },
+    onFailed: async (item, reason) => {
+      const meta = metaByKey.get(item.key)!;
+      if (!meta.bytes) return;
+      const id = await sha256Hex(await meta.bytes.arrayBuffer());
+      if (known.has(id)) return;
+      await saveDocument(db, toFailedDocument(id, reason, meta));
+    },
   });
   const summary = await coordinator.run(items);
   const { counted } = await reconcileLedger(db);
@@ -148,5 +172,39 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
     .equals(importBatchId)
     .filter((d) => d.parseStatus === 'needs_review')
     .count();
-  return { summary, rows, needsReview, rejected, counted, ...(mail ? { mail } : {}) };
+  const [docs, transactions, cancellations] = await Promise.all([
+    db.documents.toArray(),
+    db.transactions.toArray(),
+    db.cancellations.toArray(),
+  ]);
+  const toDecide = countBySeverity(buildReviewItems({ docs, transactions, cancellations })).decide;
+  return { summary, rows, needsReview, counted, toDecide };
+}
+
+/** Review K: retry stored files that failed (wrong/missing password, unreadable), keeping their e-mail origin. */
+export async function retryFailed(
+  db: EmidDB,
+  docs: readonly SourceDocument[],
+  cb: Omit<ImportCallbacks, 'onMailProgress'>,
+): Promise<Omit<ImportReport, 'rejected' | 'mail'>> {
+  const importBatchId = crypto.randomUUID();
+  const importedAt = new Date().toISOString();
+  const metaByKey = new Map<string, FileMeta>();
+  const items: ImportItem[] = docs
+    .filter((d) => d.bytes)
+    .map((d) => {
+      const key = `retry-${d.id}`;
+      metaByKey.set(key, {
+        fileName: d.fileName,
+        fileSize: d.fileSize,
+        bytes: d.bytes!,
+        importBatchId,
+        importedAt,
+        ...(d.emailDate ? { emailDate: d.emailDate } : {}),
+        ...(d.emailMessageId ? { emailMessageId: d.emailMessageId } : {}),
+        ...(d.emailSubject ? { emailSubject: d.emailSubject } : {}),
+      });
+      return { key, fileName: d.fileName, size: d.fileSize, read: () => d.bytes!.arrayBuffer() };
+    });
+  return processItems(db, items, metaByKey, importBatchId, cb);
 }

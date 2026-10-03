@@ -25,6 +25,8 @@ export interface ValidationIssue {
   rowIdx?: number;
   /** Numbers behind the issue, as strings, for the Review UI. Never contains PII. */
   details?: Record<string, string>;
+  /** M2: the user acknowledged this issue in Review ("the document is right"); it no longer needs a decision. */
+  ackAt?: string;
 }
 export interface ValidationResult {
   issues: ValidationIssue[];
@@ -67,8 +69,19 @@ export interface SourceDocument {
   /** M1: user decision on a V9 collision ('KEEP_BOTH' clears it). */
   duplicateResolution?: 'KEEP_BOTH';
   role?: DocRole;
-  /** M1: every row the parser produced, kept for audit and for regenerated/revision diffs. */
+  /**
+   * M1: every row the parser produced. M2: user edits and added rows are applied here (marked manualOverride),
+   * so the ledger and validation always run on one source of rows.
+   */
   parsedRows?: Transaction[];
+  /** M2: the user voided this document in Review (spec §10.3 A); reconcile sets voidedBy = `manual:{auditId}`. */
+  manualVoid?: { auditId: string; keptDocumentId?: string; at: string };
+  /** M2: the user picked this copy among documents sharing a taxInvoiceNo (spec §10.3 E). */
+  preferredRevision?: boolean;
+  /** M2: the user chose to ignore this file; it takes no part in the ledger. */
+  ignoredAt?: string;
+  /** M2: why a file could not be read (parseStatus 'failed'); its bytes are kept so it can be retried (§10.3 K). */
+  failReason?: 'PASSWORD' | 'CORRUPT';
   rawText?: RawPage[];
 }
 
@@ -84,6 +97,48 @@ export interface InvoiceCancellation {
   resolvedDocumentId?: string;
   status: 'RESOLVED' | 'UNRESOLVED';
   subject?: string;
+  /** M2: the sentences the parser relied on (EN + TH, ≤ 500 chars). The full e-mail body is never stored. */
+  evidenceText?: string;
+  /** M2: the user matched this notice to a document by hand (§10.3 C). */
+  manualDocumentId?: string;
+  /** M2: documents the user said this notice does NOT cancel (§10.3 B "การจับคู่นี้ผิด"). */
+  rejectedDocumentIds?: string[];
+  /** M2: the user hid this notice as irrelevant. */
+  dismissedAt?: string;
+}
+
+export type AuditAction =
+  | 'VOID_MANUAL'
+  | 'KEEP_BOTH'
+  | 'CHOOSE_REVISION'
+  | 'MATCH_CANCELLATION'
+  | 'UNMATCH'
+  | 'DISMISS_CANCELLATION'
+  | 'EDIT'
+  | 'ADD_ROW'
+  | 'ACK'
+  | 'IGNORE_FILE'
+  | 'UNDO';
+
+/** M2 (spec §10.3.6): one user decision in Review, with what it changed, so it can be undone. */
+export interface AuditEntry {
+  id: string;
+  at: string;
+  action: AuditAction;
+  documentIds: string[];
+  cancellationIds?: string[];
+  txIds?: string[];
+  /** Field values before/after, per record: { docs: { [id]: {field: value} }, cancellations: {...} }. */
+  before?: AuditSnapshot;
+  after?: AuditSnapshot;
+  note?: string;
+  undoneAt?: string;
+  /** For UNDO entries: the entry that was undone. */
+  undoes?: string;
+}
+export interface AuditSnapshot {
+  docs?: Record<string, Record<string, unknown>>;
+  cancellations?: Record<string, Record<string, unknown>>;
 }
 
 export interface RawItem {

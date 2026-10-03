@@ -214,8 +214,17 @@ export function ImportPage() {
           {report.rejected > 0 && (
             <p className="mt-1 text-sm text-muted-foreground">{t('import.rejected', { count: report.rejected })}</p>
           )}
+          {report.toDecide > 0 && (
+            <p
+              role="status"
+              className="mt-3 rounded-lg bg-danger/10 p-3 text-sm font-medium"
+              data-testid="decide-banner"
+            >
+              ⛔ {t('review.banner', { count: report.toDecide })}
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-2">
-            {report.needsReview > 0 && (
+            {(report.needsReview > 0 || report.toDecide > 0) && (
               <Link
                 to="/review"
                 className="inline-flex h-11 items-center rounded-xl bg-primary px-4 font-medium text-primary-foreground"

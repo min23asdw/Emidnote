@@ -7,6 +7,7 @@ import type {
   ValidationIssue,
 } from '@/domain/types';
 import type { DocumentParse } from '@/parsers';
+import { validateParse } from '@/parsers/validate';
 import { isLedgerIssue, reconcile, type DocOutcome, type LedgerDoc } from '@/import/reconcile';
 import type { EmidDB } from './dexie';
 
@@ -28,18 +29,52 @@ export function docKeyFromFileName(fileName: string): string {
   return FILE_KEY_RE.exec(fileName)?.[1] ?? fileName;
 }
 
+/** Identity of an issue across re-runs, so a user's acknowledgement survives reconcile/revalidation. */
+export const issueKey = (i: ValidationIssue): string => `${i.rule}|${i.rowIdx ?? ''}|${i.message}`;
+
+/** Copy ackAt from previous issues onto recomputed ones that are still the same issue. */
+export function carryAcks(next: readonly ValidationIssue[], prev: readonly ValidationIssue[]): ValidationIssue[] {
+  const acked = new Map(prev.filter((i) => i.ackAt).map((i) => [issueKey(i), i.ackAt!]));
+  return next.map((i) => (acked.has(issueKey(i)) ? { ...i, ackAt: acked.get(issueKey(i)) } : i));
+}
+
 export function statusFrom(issues: readonly ValidationIssue[], outcome?: DocOutcome): DocStatus {
   if (outcome?.role === 'REGENERATED') return 'DUPLICATE';
-  if (issues.some((i) => i.level === 'ERROR')) return 'ERROR';
-  if (issues.some((i) => i.level === 'WARN')) return 'WARN';
+  const open = issues.filter((i) => !i.ackAt); // acknowledged issues no longer drive the status
+  if (open.some((i) => i.level === 'ERROR')) return 'ERROR';
+  if (open.some((i) => i.level === 'WARN')) return 'WARN';
   return 'OK';
 }
 
 function parseStatusFrom(status: DocStatus, outcome?: DocOutcome): ParseStatus {
   if (outcome?.role === 'REVISION_PENDING' || outcome?.suspectedDuplicateOf) return 'needs_review';
+  // (status already ignores acknowledged issues)
   // An ERROR matters only while the document's rows count.
   const live = !outcome || (outcome.role === 'PRIMARY' && !outcome.voidedBy);
   return status === 'ERROR' && live ? 'needs_review' : 'parsed';
+}
+
+/** Rules computed by validateParse() from the document's own rows (spec §4.5). */
+const ROW_RULES = new Set(['V1', 'V2', 'V3', 'V3b', 'V4', 'V5', 'V6', 'V8']);
+
+/**
+ * Re-run V1–V8 on a document's current rows (after a user edit or added row). Parser findings (P*, H1) and
+ * ledger issues are kept; acknowledgements carry over where the issue is unchanged.
+ */
+export function revalidate(doc: SourceDocument): ValidationIssue[] {
+  const fresh = validateParse({
+    docType: doc.docType,
+    parserId: doc.parserId,
+    parserVersion: doc.parserVersion,
+    pageCount: doc.pageCount,
+    header: {},
+    ...(doc.summary ? { summary: doc.summary } : {}),
+    ...(doc.fxNote ? { fxNote: doc.fxNote } : {}),
+    rows: doc.parsedRows ?? [],
+    issues: [],
+  });
+  const kept = doc.validation.issues.filter((i) => !ROW_RULES.has(i.rule));
+  return carryAcks([...kept, ...fresh], doc.validation.issues);
 }
 
 const LEDGER_FIELDS = [
@@ -107,14 +142,52 @@ export function toSourceDocument(
   };
 }
 
+/** A file we could not open or read (spec §10.3 K). Bytes are kept so Review can retry without re-picking it. */
+export function toFailedDocument(id: string, reason: 'PASSWORD' | 'CORRUPT', meta: FileMeta): SourceDocument {
+  return {
+    id,
+    fileName: meta.fileName,
+    fileSize: meta.fileSize,
+    ...(meta.bytes ? { bytes: meta.bytes } : {}),
+    docKey: docKeyFromFileName(meta.fileName),
+    importedAt: meta.importedAt,
+    importBatchId: meta.importBatchId,
+    ...(meta.emailDate ? { emailDate: meta.emailDate } : {}),
+    ...(meta.emailMessageId ? { emailMessageId: meta.emailMessageId } : {}),
+    ...(meta.emailSubject ? { emailSubject: meta.emailSubject } : {}),
+    docType: 'UNKNOWN',
+    parserId: 'none',
+    parserVersion: 0,
+    parseStatus: 'failed',
+    failReason: reason,
+    encrypted: reason === 'PASSWORD',
+    pageCount: 0,
+    validation: { issues: [] },
+    status: 'ERROR',
+  };
+}
+
+/** Files already stored; failed ones are not "known" so importing them again retries them. */
 export async function knownDocumentIds(db: EmidDB): Promise<Set<string>> {
-  return new Set((await db.documents.toCollection().primaryKeys()) as string[]);
+  const all = await db.documents.toArray();
+  return new Set(all.filter((d) => d.parseStatus !== 'failed').map((d) => d.id));
 }
 
 export async function saveDocument(db: EmidDB, doc: SourceDocument): Promise<'saved' | 'duplicate'> {
   return db.transaction('rw', db.documents, async () => {
-    if (await db.documents.get(doc.id)) return 'duplicate';
-    await db.documents.add(doc);
+    const existing = await db.documents.get(doc.id);
+    if (existing && existing.parseStatus !== 'failed') return 'duplicate';
+    if (existing && doc.parseStatus === 'failed') return 'saved'; // still failing: keep the first record
+    // A successful retry replaces the failed record but keeps where the file came from.
+    const merged: SourceDocument = existing
+      ? {
+          ...doc,
+          ...(existing.emailDate && !doc.emailDate ? { emailDate: existing.emailDate } : {}),
+          ...(existing.emailSubject && !doc.emailSubject ? { emailSubject: existing.emailSubject } : {}),
+          ...(existing.emailMessageId && !doc.emailMessageId ? { emailMessageId: existing.emailMessageId } : {}),
+        }
+      : doc;
+    await db.documents.put(merged);
     return 'saved';
   });
 }
@@ -141,7 +214,9 @@ function sameTx(a: Transaction, b: Transaction): boolean {
  */
 export async function reconcileLedger(db: EmidDB): Promise<{ counted: number; excluded: number }> {
   return db.transaction('rw', db.documents, db.cancellations, db.transactions, async () => {
-    const docs = await db.documents.where('parseStatus').anyOf('parsed', 'needs_review').toArray();
+    const docs = (await db.documents.where('parseStatus').anyOf('parsed', 'needs_review').toArray()).filter(
+      (d) => !d.ignoredAt,
+    );
     const ledgerDocs: LedgerDoc[] = docs.map((d) => ({
       id: d.id,
       taxInvoiceNo: d.taxInvoiceNo,
@@ -151,12 +226,17 @@ export async function reconcileLedger(db: EmidDB): Promise<{ counted: number; ex
       issueDate: d.issueDate,
       parsedRows: d.parsedRows ?? [],
       ...(d.duplicateResolution ? { duplicateResolution: d.duplicateResolution } : {}),
+      ...(d.manualVoid ? { manualVoid: d.manualVoid.auditId } : {}),
+      ...(d.preferredRevision ? { preferredRevision: true } : {}),
     }));
     const result = reconcile(ledgerDocs, await db.cancellations.toArray());
 
     const updatedDocs = docs.map((d) => {
       const o = result.docs.get(d.id)!;
-      const issues = [...d.validation.issues.filter((i) => !isLedgerIssue(i)), ...o.issues];
+      const issues = carryAcks(
+        [...d.validation.issues.filter((i) => !isLedgerIssue(i)), ...o.issues],
+        d.validation.issues,
+      );
       const status = statusFrom(issues, o);
       const { supersededBy: _s, voidedBy: _v, suspectedDuplicateOf: _d, ...rest } = d;
       return {
@@ -174,15 +254,9 @@ export async function reconcileLedger(db: EmidDB): Promise<{ counted: number; ex
     await db.documents.bulkPut(updatedDocs.filter((d, i) => ledgerChanged(d, docs[i]!)));
     await db.cancellations.bulkPut(result.cancellations);
 
-    // Keep manual edits (M2) when the row is still materialised; only the exclusion flag is recomputed.
+    // User edits live in SourceDocument.parsedRows (M2), so the materialised rows are simply the ledger's output.
     const existing = new Map((await db.transactions.toArray()).map((t) => [t.id, t]));
-    const next: Transaction[] = result.transactions.map((t) => {
-      const prev = existing.get(t.id);
-      // An edit belongs to the document it was made on; a revision that replaces that document drops it.
-      if (!prev?.manualOverride || prev.documentId !== t.documentId) return t;
-      const { excludedReason: _x, ...kept } = prev;
-      return t.excludedReason ? { ...kept, excludedReason: t.excludedReason } : kept;
-    });
+    const next: Transaction[] = result.transactions;
     const nextIds = new Set(next.map((t) => t.id));
     await db.transactions.bulkDelete([...existing.keys()].filter((id) => !nextIds.has(id)));
     // Delete rows whose dedupeKey moves to another id first, so the unique index never collides mid-write.
