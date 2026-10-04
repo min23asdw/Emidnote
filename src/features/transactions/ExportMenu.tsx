@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { DatabaseBackup, Download } from 'lucide-react';
-import type { SourceDocument } from '@/domain/types';
+import type { SourceDocument, Transaction } from '@/domain/types';
 import { Button } from '@/components/ui/button';
 import { toCsv } from '@/export/csv';
 import { buildDocRows, DOC_COLUMNS } from '@/export/docRows';
@@ -16,13 +16,15 @@ interface ExportMenuProps {
   /** The current view: filters and sort applied. */
   view: readonly TxRow[];
   docs: ReadonlyMap<string, SourceDocument>;
+  /** The materialised ledger, for the Positions / Lots / Realized sheets. */
+  transactions: readonly Transaction[];
 }
 
 /** Spec §8 export: Excel workbook (§7.7), CSV of the current view (UTF-8 BOM), and a link to backup (§9.5). */
 /** Same faint green as the "local only" badge in the header. */
 const EXPORT_TONE = 'bg-primary/10 text-primary hover:bg-primary/20';
 
-export function ExportMenu({ all, view, docs }: ExportMenuProps) {
+export function ExportMenu({ all, view, docs, transactions }: ExportMenuProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -30,6 +32,12 @@ export function ExportMenu({ all, view, docs }: ExportMenuProps) {
   const labels = (): Record<string, string> => ({
     ...Object.fromEntries([...EXPORT_COLUMNS.map((c) => c.key), ...EXPORT_EXTRA].map((k) => [k, t(`tx.col.${k}`)])),
     ...Object.fromEntries(DOC_COLUMNS.map((k) => [`doc.${k}`, t(`tx.doc.${k}`)])),
+    // Positions / Lots / Realized / Checks headers: tx.xlsx.<sheet>.<key> → "<sheet>.<key>"
+    ...Object.fromEntries(
+      Object.entries(t('tx.xlsx', { returnObjects: true }) as Record<string, Record<string, string>>).flatMap(
+        ([sheet, keys]) => Object.entries(keys).map(([k, v]) => [`${sheet}.${k}`, v]),
+      ),
+    ),
   });
 
   const excel = async () => {
@@ -38,6 +46,7 @@ export function ExportMenu({ all, view, docs }: ExportMenuProps) {
     try {
       const buffer = await buildWorkbookInWorker({
         rows: [...all],
+        transactions: [...transactions],
         docs: buildDocRows([...docs.values()]),
         labels: labels(),
         readme: t('tx.export.readme', { returnObjects: true }) as [string, string][],

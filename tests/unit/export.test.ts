@@ -18,6 +18,7 @@ import { buildTxRows } from '@/export/txRows';
 import { buildDocRows } from '@/export/docRows';
 import { toCsv, BOM } from '@/export/csv';
 import { buildWorkbook } from '@/export/excel';
+import { runLedger } from '@/domain/lots';
 import { EXPORT_COLUMNS, EXPORT_EXTRA } from '@/export/columns';
 import type { InvoiceCancellation, SourceDocument } from '@/domain/types';
 import { dupCopy, dupOriginal, single, brokenTotal } from '../fixtures/cases';
@@ -146,6 +147,52 @@ describe('Excel workbook (spec §7.7)', () => {
     const raw = wb.getWorksheet('Raw')!;
     expect(raw.getRow(2).getCell(2).value).toBe(r[0]!.units); // exact string
     expect(wb.getWorksheet('Documents')!.rowCount).toBe(docs.length + 1);
+  });
+
+  it('adds Positions, Lots, Realized and Checks from the FIFO engine when given the transactions', async () => {
+    await seed();
+    const { rows: r, docs } = await rows();
+    const transactions = await db.transactions.toArray();
+    const sale = {
+      ...transactions.find((t) => t.type === 'BUY')!,
+      id: 'sale',
+      dedupeKey: 'x|sale',
+      type: 'SEL' as const,
+      tradeDate: '2026-12-31',
+    };
+    const ledger = runLedger({ transactions: [...transactions, sale], method: 'FIFO' });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      await buildWorkbook({
+        rows: r,
+        docs: buildDocRows(docs),
+        labels: { 'pos.symbol': 'หลักทรัพย์', 'check.OVERSELL': 'ขายเกิน' },
+        readme: [],
+        exportedAt: '2026-10-04T00:00:00.000Z',
+        transactions: [...transactions, sale],
+      }),
+    );
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      'Transactions',
+      'Documents',
+      'Positions',
+      'Lots',
+      'Realized',
+      'Checks',
+      'Raw',
+      'README',
+    ]);
+    const pos = wb.getWorksheet('Positions')!;
+    expect(pos.rowCount).toBe(ledger.positions.length + 1);
+    expect(pos.getCell('B1').value).toBe('หลักทรัพย์');
+    expect(pos.getRow(1).font?.bold).toBe(true);
+    expect(pos.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
+    expect(wb.getWorksheet('Lots')!.rowCount).toBe(ledger.lots.length + 1);
+    const realized = wb.getWorksheet('Realized')!;
+    expect(realized.rowCount).toBe(ledger.matches.length + 1);
+    expect(realized.getCell('A2').value).toBeInstanceOf(Date);
+    expect(typeof realized.getCell('H2').value).toBe('number'); // gainCcy
+    expect(wb.getWorksheet('Checks')!.rowCount).toBe(ledger.warnings.length + 1);
   });
 });
 

@@ -139,7 +139,19 @@ test('exports: styled Excel workbook and a CSV of the current view', async ({ pa
   expect(xlsx.suggestedFilename()).toMatch(/^emidnote-\d{4}-\d{2}-\d{2}\.xlsx$/);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(new Uint8Array(fs.readFileSync(await xlsx.path())).buffer);
-  expect(wb.worksheets.map((w) => w.name)).toEqual(['Transactions', 'Documents', 'Raw', 'README']);
+  expect(wb.worksheets.map((w) => w.name)).toEqual([
+    'Transactions',
+    'Documents',
+    'Positions',
+    'Lots',
+    'Realized',
+    'Checks',
+    'Raw',
+    'README',
+  ]);
+  // the mbox's buys only: positions, no sales
+  expect(wb.getWorksheet('Positions')!.rowCount).toBeGreaterThan(1);
+  expect(wb.getWorksheet('Positions')!.getCell('B1').value).toBe('หลักทรัพย์');
   const ws = wb.getWorksheet('Transactions')!;
   expect(ws.rowCount).toBe(total + 2 + 1); // counted + 2 voided + header
   expect(ws.getCell('A1').value).toBe('วันที่');

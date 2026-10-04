@@ -29,6 +29,8 @@ import { buildDocRows } from '@/export/docRows';
 import { buildWorkbook } from '@/export/excel';
 import { EXPORT_COLUMNS } from '@/export/columns';
 import { toCsv } from '@/export/csv';
+import { runLedger } from '@/domain/lots';
+import type { Transaction } from '@/domain/types';
 import { reconcileLedger, saveCancellations, saveDocument, toSourceDocument } from '@/db/repository';
 import { buildReviewItems, countBySeverity, type ReviewItem } from '@/review/items';
 import { voidDocument } from '@/review/actions';
@@ -285,7 +287,10 @@ async function reviewChecks(
     const m3 = await exportChecks(db);
     console.log('\nM3 acceptance (exports and backup on real data)');
     for (const [name, ok, detail] of m3) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
-    return [...m2, ...m3];
+    const m4 = await ledgerChecks(db);
+    console.log('\nM4 domain engine (lots / P&L on real data; counts only)');
+    for (const [name, ok, detail] of m4) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
+    return [...m2, ...m3, ...m4];
   } finally {
     await db.delete();
   }
@@ -374,7 +379,12 @@ async function reviewChecksOn(
  */
 async function exportChecks(db: EmidDB): Promise<[string, boolean, string][]> {
   const th = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/i18n/th.json'), 'utf8')) as {
-    tx: { col: Record<string, string>; doc: Record<string, string>; export: { readme: [string, string][] } };
+    tx: {
+      col: Record<string, string>;
+      doc: Record<string, string>;
+      xlsx: Record<string, Record<string, string>>;
+      export: { readme: [string, string][] };
+    };
   };
   const docs = await db.documents.toArray();
   const rows = buildTxRows(await db.transactions.toArray(), new Map(docs.map((d) => [d.id, d])));
@@ -382,6 +392,9 @@ async function exportChecks(db: EmidDB): Promise<[string, boolean, string][]> {
   const labels = {
     ...th.tx.col,
     ...Object.fromEntries(Object.entries(th.tx.doc).map(([k, v]) => [`doc.${k}`, v])),
+    ...Object.fromEntries(
+      Object.entries(th.tx.xlsx).flatMap(([sheet, keys]) => Object.entries(keys).map(([k, v]) => [`${sheet}.${k}`, v])),
+    ),
   };
   const buf = await buildWorkbook({
     rows,
@@ -389,6 +402,7 @@ async function exportChecks(db: EmidDB): Promise<[string, boolean, string][]> {
     labels,
     readme: th.tx.export.readme,
     exportedAt: new Date().toISOString(),
+    transactions: await db.transactions.toArray(),
   });
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.writeFileSync(path.join(OUT_DIR, 'emidnote-real.xlsx'), new Uint8Array(buf));
@@ -429,6 +443,53 @@ async function exportChecks(db: EmidDB): Promise<[string, boolean, string][]> {
   } finally {
     await target.delete();
   }
+}
+
+/**
+ * Spec §13 M4 on real data: FIFO and AVERAGE over every counted row. Amounts are never printed; the checks are the
+ * spec §12 invariants (units never negative, cost and proceeds conserved exactly) plus how many sales found no lot.
+ */
+async function ledgerChecks(db: EmidDB): Promise<[string, boolean, string][]> {
+  const txs: Transaction[] = (await db.transactions.toArray()).filter((t) => !t.excludedReason);
+  const sum = (xs: readonly string[]) => xs.reduce((s, x) => s.plus(x), new Decimal(0));
+  const W = Decimal.clone({ precision: 80 });
+  const wsum = (xs: readonly string[]) => xs.reduce((s, x) => s.plus(x), new W(0));
+  const out: [string, boolean, string][] = [];
+  for (const method of ['FIFO', 'AVERAGE'] as const) {
+    const r = runLedger({ transactions: txs, method });
+    const opens = txs.filter((t) => ['BUY', 'REW', 'EXC'].includes(t.type));
+    const closes = txs.filter((t) => ['SEL', 'EXP'].includes(t.type));
+    const paid = wsum(opens.flatMap((t) => [t.gross.ccy, t.feeInclVat.ccy]));
+    const costOk = wsum(r.matches.map((m) => m.costCcy))
+      .plus(wsum(r.positions.map((p) => p.costBasisCcy)))
+      .eq(paid);
+    const net = wsum(
+      closes.map((t) => new W(t.gross.ccy).minus(t.feeInclVat.ccy).minus(t.withholdingTax.ccy).toFixed()),
+    );
+    const proceedsOk = wsum(r.matches.map((m) => m.proceedsCcy))
+      .plus(wsum(r.unmatched.map((u) => u.proceedsCcy)))
+      .eq(net);
+    const unitsOk =
+      r.positions.every((p) => new Decimal(p.units).gt(0)) &&
+      sum(r.matches.map((m) => m.units))
+        .plus(sum(r.unmatched.map((u) => u.units)))
+        .plus(sum(r.dust.filter((d) => d.kind === 'SHORT').map((d) => d.units)))
+        .minus(sum(r.dust.filter((d) => d.kind === 'SWEPT').map((d) => d.units)))
+        .eq(sum(closes.map((t) => t.units)));
+    const kinds = r.warnings.reduce<Record<string, number>>((a, w) => ({ ...a, [w.kind]: (a[w.kind] ?? 0) + 1 }), {});
+    out.push([
+      `${method}: invariants hold`,
+      costOk && proceedsOk && unitsOk,
+      `cost ${costOk ? 'ok' : 'DIFF'}, proceeds ${proceedsOk ? 'ok' : 'DIFF'}, units ${unitsOk ? 'ok' : 'DIFF'}`,
+    ]);
+    out.push([
+      `${method}: lots/sales`,
+      true,
+      `${opens.length} opens, ${closes.length} sales → ${r.matches.length} matches, ${r.positions.length} positions, ` +
+        `unmatched sales ${r.unmatched.length}, warnings ${JSON.stringify(kinds)}`,
+    ]);
+  }
+  return out;
 }
 
 function count(xs: readonly string[]): Record<string, number> {

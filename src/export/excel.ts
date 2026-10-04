@@ -2,6 +2,10 @@ import ExcelJS from 'exceljs';
 import { EXPORT_COLUMNS, EXPORT_EXTRA, type TxColumn } from './columns';
 import { DOC_COLUMNS, type DocRow } from './docRows';
 import type { TxRow } from './txRows';
+import { excelDate, HEADER_FILL, HEADER_FONT, MUTED_FONT, num, numFmt, styleHeader } from './xlsxStyle';
+import { addLedgerSheets } from './ledgerSheets';
+import { runLedger } from '@/domain/lots';
+import type { Transaction } from '@/domain/types';
 
 /** Everything the workbook needs, as plain data (it is built in the export worker). */
 export interface WorkbookInput {
@@ -12,40 +16,8 @@ export interface WorkbookInput {
   /** README sheet lines: [title, text] pairs. */
   readme: [string, string][];
   exportedAt: string;
-}
-
-const HEADER_FILL = 'FF0F766E'; // primary teal
-const HEADER_FONT = 'FFFFFFFF';
-const MUTED_FONT = 'FF6B7280';
-
-/** Decimal places → Excel number format (spec §7.7). */
-function numFmt(places: number): string {
-  if (places === 7) return '0.0000000';
-  return places === 0 ? '#,##0' : `#,##0.${'0'.repeat(places)}`;
-}
-
-/** Excel stores a date as a day number; a UTC midnight Date maps to the calendar day without a time-zone shift. */
-function excelDate(iso: string): Date | null {
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`) : null;
-}
-
-/** Decimal string → number for the cell; the exact string is kept in the `Raw` sheet. */
-function num(v: string | null | undefined): number | null {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
-
-function styleHeader(ws: ExcelJS.Worksheet, columns: number): void {
-  const header = ws.getRow(1);
-  header.font = { bold: true, color: { argb: HEADER_FONT } };
-  header.alignment = { vertical: 'middle', wrapText: true };
-  header.height = 30;
-  for (let c = 1; c <= columns; c++) {
-    header.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL } };
-  }
-  ws.views = [{ state: 'frozen', ySplit: 1, xSplit: 0 }];
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } };
+  /** Counted and excluded transactions; when present, Positions / Lots / Realized / Checks are added (FIFO). */
+  transactions?: Transaction[];
 }
 
 function txCell(r: TxRow, c: TxColumn): ExcelJS.CellValue {
@@ -146,13 +118,18 @@ function addReadme(wb: ExcelJS.Workbook, input: WorkbookInput): void {
   ws.getColumn(1).font = { bold: true };
 }
 
-/** The workbook of spec §7.7, M3 part: Transactions, Documents, Raw, README. Later milestones add their sheets. */
+/**
+ * The workbook of spec §7.7: Transactions, Documents, Positions, Lots, Realized, Checks (M4), Raw, README. Dividends,
+ * cash flows, remittance allocation, tax and FX sheets come with M6/M9.
+ */
 export async function buildWorkbook(input: WorkbookInput): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'EmidNote';
   wb.created = new Date(input.exportedAt);
   addTransactions(wb, input);
   addDocuments(wb, input);
+  if (input.transactions)
+    addLedgerSheets(wb, runLedger({ transactions: input.transactions, method: 'FIFO' }), input.labels);
   addRaw(wb, input);
   addReadme(wb, input);
   // Node gives a Buffer, browsers a Uint8Array: return a plain ArrayBuffer so the worker can transfer it.

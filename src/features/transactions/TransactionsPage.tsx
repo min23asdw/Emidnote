@@ -117,7 +117,7 @@ export function TransactionsPage() {
             </span>
           </p>
         </div>
-        <ExportMenu all={rows} view={leaves} docs={data.docs} />
+        <ExportMenu all={rows} view={leaves} docs={data.docs} transactions={data.transactions} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
-import type { SourceDocument } from '@/domain/types';
+import type { SourceDocument, Transaction } from '@/domain/types';
 import { buildTxRows, type TxRow } from '@/export/txRows';
 
 export interface TxData {
   rows: TxRow[];
+  transactions: Transaction[];
   docs: Map<string, SourceDocument>;
 }
 
@@ -14,6 +15,6 @@ export function useTxData(): TxData | undefined {
     const db = getDb();
     const [transactions, documents] = await Promise.all([db.transactions.toArray(), db.documents.toArray()]);
     const docs = new Map(documents.map((d) => [d.id, d]));
-    return { rows: buildTxRows(transactions, docs), docs };
+    return { rows: buildTxRows(transactions, docs), transactions, docs };
   });
 }

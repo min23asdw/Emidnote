@@ -221,6 +221,11 @@
           "Documents",
           "One row per PDF with the document's own totals, its check status and the file's SHA-256 to prove it is the same file."
         ],
+        [
+          "Positions / Lots / Realized",
+          "Holdings, cost lots (FIFO: oldest lot sold first) and realized gain per sale. Buy fees are part of the cost; the THB gain is split into the share-price part and the exchange-rate part."
+        ],
+        ["Checks", "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."],
         ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
         [
           "Effective price",
@@ -234,7 +239,68 @@
       "csvHint": "Download a CSV of the rows shown, with the current filters and sort"
     },
     "resize": "Resize column {{column}}",
-    "resizeHint": "Drag to resize · double-click to fit the content"
+    "resizeHint": "Drag to resize · double-click to fit the content",
+    "xlsx": {
+      "pos": {
+        "market": "Market",
+        "symbol": "Ticker",
+        "currency": "Currency",
+        "units": "Units held",
+        "costBasisCcy": "Cost basis",
+        "costBasisTHB": "Cost basis (THB)",
+        "avgCostCcy": "Average cost per unit",
+        "firstBuy": "First buy",
+        "lastBuy": "Last buy",
+        "buyCount": "Buys",
+        "lastPrice": "Last own trade price",
+        "lastTradeDate": "Last trade date"
+      },
+      "lot": {
+        "openDate": "Bought on",
+        "market": "Market",
+        "symbol": "Ticker",
+        "origin": "Origin",
+        "unitsOpen": "Units bought",
+        "unitsRemaining": "Units left",
+        "costCcy": "Cost",
+        "costTHB": "Cost (THB)",
+        "costRemainingCcy": "Cost left",
+        "costRemainingTHB": "Cost left (THB)",
+        "fxAtOpen": "FX at purchase",
+        "zeroCostReward": "Zero-cost reward",
+        "openTxId": "Buy row id"
+      },
+      "real": {
+        "sellDate": "Sold on",
+        "market": "Market",
+        "symbol": "Ticker",
+        "units": "Units",
+        "openDate": "Bought on (lot)",
+        "proceedsCcy": "Net proceeds",
+        "costCcy": "Cost",
+        "gainCcy": "Gain/loss",
+        "proceedsTHB": "Net proceeds (THB)",
+        "costTHB": "Cost (THB)",
+        "gainTHB": "Gain/loss (THB)",
+        "fxComponentTHB": "From the exchange rate (THB)",
+        "priceComponentTHB": "From the share price (THB)",
+        "method": "Cost method",
+        "lotId": "Lot",
+        "sellTxId": "Sell row id"
+      },
+      "check": {
+        "kind": "Kind",
+        "symbol": "Ticker",
+        "units": "Units",
+        "detail": "What it means",
+        "txId": "Row id",
+        "OVERSELL": "Sold more than the documents show was bought: bought before the first document, or shares transferred in. The cost of this part is unknown.",
+        "ROUNDING_DUST.SHORT": "Sold a crumb more than the buys add up to (each document rounds units to 7 places); treated as selling out.",
+        "ROUNDING_DUST.SWEPT": "A crumb left by rounding was closed with the sale that emptied the position.",
+        "THB_MISSING": "The document has no THB value for this row; counted as 0.",
+        "UNSUPPORTED_TYPE": "This kind of row is not part of the cost calculation yet."
+      }
+    }
   },
   "review": {
     "title": "Review",

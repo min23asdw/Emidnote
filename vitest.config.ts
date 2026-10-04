@@ -13,6 +13,8 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/main.tsx', 'src/**/*.d.ts', 'src/workers/*.worker.ts'],
       reporter: ['text-summary', 'html'],
+      // Spec §13 M4: the domain engine (lots, P&L, metrics) keeps ≥ 90% coverage.
+      thresholds: { 'src/domain/**/*.ts': { statements: 90, branches: 90, functions: 90, lines: 90 } },
     },
   },
 });
