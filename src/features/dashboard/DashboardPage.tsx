@@ -13,6 +13,7 @@ import type { DashFilters } from './model';
 import { useDashboardModel } from './dashboardClient';
 import { Filters, type Preset } from './Filters';
 import { Insights, KpiStrip } from './Summary';
+import { DashboardWhtBanner } from '@/features/tax/WhtBanner';
 
 const Widgets = lazy(() => import('./Widgets'));
 
@@ -73,38 +74,41 @@ export function DashboardPage() {
 
   if (!sample && state.stats.documents === 0) {
     return (
-      <div
-        className={cn(
-          'mx-auto mt-6 max-w-2xl rounded-card border-2 border-dashed p-8 text-center transition',
-          dragging ? 'border-primary bg-primary/5' : 'border-border',
-        )}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-        data-testid="dashboard-empty"
-      >
-        <ShieldCheck className="mx-auto size-12 text-primary" aria-hidden />
-        <h1 className="mt-3 text-xl font-semibold">{t('dash.emptyTitle')}</h1>
-        <p className="mt-2 text-muted-foreground">{t('dashboard.emptyBody')}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link
-            to="/import"
-            className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-medium text-primary-foreground"
-          >
-            <FileUp className="size-5" aria-hidden /> {t('dash.emptyCta')}
-          </Link>
-          <Link
-            to="/?sample=1"
-            className="inline-flex h-12 items-center gap-2 rounded-xl px-4 font-medium text-primary hover:bg-primary/10"
-            data-testid="try-sample"
-          >
-            <FlaskConical className="size-5" aria-hidden /> {t('dash.trySample')}
-          </Link>
+      <div className="space-y-4">
+        <DashboardWhtBanner />
+        <div
+          className={cn(
+            'mx-auto mt-6 max-w-2xl rounded-card border-2 border-dashed p-8 text-center transition',
+            dragging ? 'border-primary bg-primary/5' : 'border-border',
+          )}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+          data-testid="dashboard-empty"
+        >
+          <ShieldCheck className="mx-auto size-12 text-primary" aria-hidden />
+          <h1 className="mt-3 text-xl font-semibold">{t('dash.emptyTitle')}</h1>
+          <p className="mt-2 text-muted-foreground">{t('dashboard.emptyBody')}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/import"
+              className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-medium text-primary-foreground"
+            >
+              <FileUp className="size-5" aria-hidden /> {t('dash.emptyCta')}
+            </Link>
+            <Link
+              to="/?sample=1"
+              className="inline-flex h-12 items-center gap-2 rounded-xl px-4 font-medium text-primary hover:bg-primary/10"
+              data-testid="try-sample"
+            >
+              <FlaskConical className="size-5" aria-hidden /> {t('dash.trySample')}
+            </Link>
+          </div>
+          <p className="mt-4 text-xs text-muted-foreground">{t('dash.localOnly')}</p>
         </div>
-        <p className="mt-4 text-xs text-muted-foreground">{t('dash.localOnly')}</p>
       </div>
     );
   }
@@ -143,6 +147,7 @@ export function DashboardPage() {
           <span className="text-sm underline">{t('review.bannerLink')}</span>
         </Link>
       )}
+      {!sample && <DashboardWhtBanner />}
       {model && !model.empty && (
         <Filters
           value={filters}

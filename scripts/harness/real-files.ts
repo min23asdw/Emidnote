@@ -248,7 +248,9 @@ async function main(): Promise<void> {
       mbox ? ledger.cancellations.length === 2 && ledger.cancellations.every((c) => c.status === 'RESOLVED') : true,
       `${ledger.cancellations.filter((c) => c.status === 'RESOLVED').length}/${ledger.cancellations.length}`,
     ],
-    ['no failed/unknown PDFs', failed.length === 0, `${failed.length}`],
+    // Unknown files are not Dime trading documents (a 2026 export has a contract and Dime Gold terms): info only.
+    ['no failed PDFs', failed.every((f) => f.kind !== 'failed'), `${failed.length} unknown/failed`],
+    ...statementChecks(parsed),
   ];
   console.log('\nM1 acceptance');
   for (const [name, ok, detail] of checks) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
@@ -270,6 +272,27 @@ async function main(): Promise<void> {
     ),
   );
   process.exitCode = checks.every(([, ok]) => ok) ? 0 : 1;
+}
+
+/**
+ * M6: every monthly statement has its summary read, and the dividends-to-date never fall (counts only; the amounts
+ * stay in the gitignored report).
+ */
+function statementChecks(parsed: Parsed[]): [string, boolean, string][] {
+  const statements = parsed.filter((p) => p.result?.docType === 'OFFSHORE_MONTHLY_STATEMENT');
+  const read = statements.flatMap((p) => (p.result?.statement ? [p.result.statement] : []));
+  const byDate = [...new Map(read.map((s) => [s.asOf, s])).values()].sort((a, b) => a.asOf.localeCompare(b.asOf));
+  const drops = byDate.filter(
+    (s, i) => i > 0 && new Decimal(s.dividendsToDateUSD).lt(byDate[i - 1]!.dividendsToDateUSD),
+  );
+  return [
+    [
+      'statements read (M6)',
+      read.length === statements.length,
+      `${read.length}/${statements.length}, ${byDate.length} months`,
+    ],
+    ['dividends to date never fall', drops.length === 0, `${drops.length} drops`],
+  ];
 }
 
 /**
@@ -352,7 +375,8 @@ async function reviewChecksOn(
         ['nothing to decide (with mbox)', decide === 0 && onlyInfo, `decide ${decide}`],
         [
           'notices shown as B ×2, re-sent D ×1',
-          kinds.B === 2 && kinds.D === 1 && first.items.length === 3,
+          // Non-Dime files (J/NOT_DIME) are information about other mail, not about the ledger.
+          kinds.B === 2 && kinds.D === 1 && first.items.filter((i) => i.variant !== 'NOT_DIME').length === 3,
           JSON.stringify(kinds),
         ],
       ];

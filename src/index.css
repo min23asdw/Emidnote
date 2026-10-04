@@ -15,16 +15,17 @@
   --muted-foreground: oklch(0.5 0.02 200);
   --border: oklch(0.91 0.01 180);
   --ring: oklch(0.6 0.13 165);
-  --primary: oklch(0.6 0.13 165);
+  /* Light tokens darkened in M6 for WCAG AA (≥ 4.5:1 as text on white, under white text, and on their own 15% tint). */
+  --primary: oklch(0.5 0.12 165);
   --primary-foreground: oklch(0.99 0.01 165);
   --accent: oklch(0.8 0.15 80);
   --accent-foreground: oklch(0.25 0.05 70);
-  --danger: oklch(0.6 0.2 15);
+  --danger: oklch(0.55 0.2 15);
   --danger-foreground: oklch(0.99 0 0);
-  --info: oklch(0.65 0.13 235);
+  --info: oklch(0.5 0.13 235);
   --warn: oklch(0.75 0.15 75);
-  --positive: oklch(0.58 0.14 155);
-  --negative: oklch(0.58 0.19 20);
+  --positive: oklch(0.5 0.13 155);
+  --negative: oklch(0.53 0.19 20);
   --radius: 12px;
   color-scheme: light;
 }

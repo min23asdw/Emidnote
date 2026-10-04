@@ -1,4 +1,13 @@
-import type { DocSummary, DocType, ISODate, RawPage, Transaction, ValidationIssue, DecStr } from '@/domain/types';
+import type {
+  DocSummary,
+  DocType,
+  ISODate,
+  RawPage,
+  StatementSummary,
+  Transaction,
+  ValidationIssue,
+  DecStr,
+} from '@/domain/types';
 
 /** A parsed row before it is tied to a stored SourceDocument. */
 export type ParsedTransaction = Omit<Transaction, 'documentId'>;
@@ -23,6 +32,8 @@ export interface ParseResult {
   rows: ParsedTransaction[];
   /** Parser findings (missing fields, unreadable rows). Validation rules are added by validate(). */
   issues: ValidationIssue[];
+  /** M6: monthly statement summary (dividends to date, as-of date, BOT rate). */
+  statement?: StatementSummary;
   /** Data-row count per page, so multi-page tables can be checked. */
   rowsPerPage?: Record<number, number>;
 }

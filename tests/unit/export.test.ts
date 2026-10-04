@@ -241,6 +241,28 @@ describe('backup → wipe → restore (spec §9.5, §13 M3)', () => {
     expect(await hashDatabase(db)).toBe(before);
   });
 
+  it('a tax row without its key is skipped and counted instead of aborting the restore (M6 audit)', async () => {
+    await seed();
+    await db.cash.put({
+      id: 'm1',
+      date: '2025-01-02',
+      kind: 'THB_TO_USD',
+      amountUSD: '1',
+      isRemittanceToThailand: false,
+      source: 'MANUAL',
+    });
+    const json = JSON.parse(new TextDecoder().decode(await backupFile(await exportBackup(db))));
+    json.tables.cash.push({ date: '2025-01-03', kind: 'THB_TO_USD' }); // no id
+    json.tables.taxYears.push({ otherIncome: [] }); // no year
+    const backup = await readBackupFile(new TextEncoder().encode(JSON.stringify(json)));
+    expect(backup.skipped).toBe(2);
+    const name = db.name;
+    await db.delete();
+    db = openDb(name);
+    await restoreBackup(db, backup);
+    expect((await db.cash.toArray()).map((c) => c.id)).toEqual(['m1']);
+  });
+
   it('the fingerprint changes when data changes', async () => {
     await seed();
     const a = await hashDatabase(db);

@@ -11,7 +11,9 @@
     "import": "Import",
     "transactions": "Transactions",
     "review": "Review",
-    "settings": "Settings"
+    "tax": "Tax",
+    "settings": "Settings",
+    "taxDisabled": "Import your Dime documents first to use Tax"
   },
   "theme": {
     "light": "Light",
@@ -482,7 +484,7 @@
         "title": "A file EmidNote cannot read yet",
         "titleIgnored": "A file you ignored",
         "whatNotDime": "{{file}} is not a Dime document EmidNote can read. It does not change any number",
-        "whatUnsupported": "{{file}} is a monthly statement, supported in a later version. It does not change any number",
+        "whatUnsupported": "{{file}} is a monthly statement, but its dividends-to-date could not be read, so it is not used. Trade figures are unaffected.",
         "whatIgnored": "You chose to ignore {{file}}, so its rows are not counted",
         "remove": "Remove this file",
         "removeHelp": "Moves to “handled”; you can undo it from the history"
@@ -620,7 +622,9 @@
       "reset": "Back to automatic",
       "unknownHint": "{{count}} tickers aren't in the app's sector table, so they get neutral colours. Pick each one's sector on the right: its colour moves to that sector's tone and the Dashboard's sector chart counts it there (kept on this device only).",
       "sector": "Sector of {{symbol}}"
-    }
+    },
+    "restoreSkipped_one": "Skipping {{count}} row that is incomplete (no key); the rest restores normally.",
+    "restoreSkipped_other": "Skipping {{count}} rows that are incomplete (no key); the rest restores normally."
   },
   "dash": {
     "emptyTitle": "No data yet",

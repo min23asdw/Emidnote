@@ -1,12 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { AuditEntry, InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
+import type { CashMovement, Dividend, TaxYear } from '@/domain/tax/types';
 
 export interface KvRow {
   key: string;
   value: unknown;
 }
 
-/** Placeholder rows for later milestones; typed loosely until their features land (M4, M9). */
+/** Placeholder rows for later milestones; typed loosely until their features land (M9). */
 type Row = Record<string, unknown>;
 
 export type EmidDB = Dexie & {
@@ -14,11 +15,13 @@ export type EmidDB = Dexie & {
   cancellations: EntityTable<InvoiceCancellation, 'id'>;
   transactions: EntityTable<Transaction, 'id'>;
   holdingsSnapshots: Dexie.Table<Row, [string, string]>;
-  dividends: Dexie.Table<Row, string>;
-  cash: Dexie.Table<Row, string>;
+  /** M6: entered by hand on the Tax page (no dividend notice parser yet). */
+  dividends: EntityTable<Dividend, 'id'>;
+  /** M6: cash movements entered by hand; FCD statement import is M9. */
+  cash: EntityTable<CashMovement, 'id'>;
   fx: Dexie.Table<Row, [string, string, string]>;
   lots: Dexie.Table<Row, string>;
-  taxYears: Dexie.Table<Row, number>;
+  taxYears: EntityTable<TaxYear, 'year'>;
   kv: EntityTable<KvRow, 'key'>;
   audit: EntityTable<AuditEntry, 'id'>;
 };

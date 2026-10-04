@@ -1,0 +1,214 @@
+import Decimal from 'decimal.js';
+import type { DecStr, ISODate, Transaction } from '../types';
+import { runLedger, type LedgerResult } from '../lots';
+import { unrealized } from '../pnl';
+import { estimatePrincipal, type PrincipalEstimate } from './principalEstimate';
+import { salesReport, type SalesReport } from './salesReport';
+import { dividendsFromStatements, type StatementDividends, type StatementPoint } from './statementDividends';
+import { allocate, comparePolicies, RESIDENT_DAYS, type AllocatorResult, type YearForeign } from './allocator';
+import { taxTable } from './brackets';
+import { baseNetUnfloored, computeTax, NO_FOREIGN, type TaxComputation } from './income';
+import type { CashMovement, Dividend, PoolKind, TaxSettings, TaxYear } from './types';
+
+/** Everything the Tax page shows, from stored records, in one pure call (spec §7). */
+
+const D = Decimal.clone({ precision: 40 });
+type Dec = InstanceType<typeof D>;
+const ZERO = new D(0);
+const str = (d: Dec): DecStr => d.toFixed();
+
+export interface TaxModelInput {
+  transactions: readonly Transaction[];
+  movements: readonly CashMovement[];
+  /** Dividends entered by hand. */
+  dividends: readonly Dividend[];
+  /** M6: monthly statement summaries; their running dividend total fills in what was not entered by hand. */
+  statements?: readonly StatementPoint[];
+  taxYears: readonly TaxYear[];
+  settings: TaxSettings;
+  /** Session-only simulation of the draft rule (spec §7.1); never stored. */
+  draftTwoYear: boolean;
+  fxByDate?: ReadonlyMap<ISODate, DecStr>;
+  today: ISODate;
+}
+
+export interface TaxYearResult {
+  year: number;
+  /** The bracket table is borrowed from another year (spec §7.2: check every year). */
+  tableAssumed: boolean;
+  record: TaxYear;
+  /** null = days not entered (treated as resident). */
+  resident: boolean | null;
+  foreign: YearForeign | null;
+  /** Gain valued at the remittance-day rate (spec §7.3 main figure). */
+  main: TaxComputation;
+  /** Gain from THB cost and proceeds (reference). */
+  reference: TaxComputation;
+  /** Net income before foreign income (may be negative). */
+  baseNet: DecStr;
+  /**
+   * What more money brought in this year stacks on: baseNet + the taxable foreign income already brought in that
+   * year. Planning on baseNet alone understated the tax (audit: 4,500 shown where 42,000 was due).
+   */
+  planBase: DecStr;
+}
+
+export interface TaxModel {
+  /** Principal sent out: recorded THB→USD transfers, or estimated from purchases when there are none. */
+  principal: PrincipalSummary;
+  /** Every offshore sale with its cost, rates and invoices, and a yearly summary. */
+  sales: SalesReport;
+  /** Hand-entered dividends plus statement estimates, by pay date: what the allocator used. */
+  dividends: Dividend[];
+  statementDividends: StatementDividends;
+  ledger: LedgerResult;
+  allocation: AllocatorResult;
+  comparison: AllocatorResult[];
+  years: TaxYearResult[];
+  /** Pool balances now, by kind (USD). */
+  balances: Record<PoolKind, DecStr>;
+  /** Income of `year` and `year − 1` still held abroad (USD), for the draft-rule scenario. */
+  recentIncomeUSD: (year: number) => DecStr;
+  /** Unrealized losses of offshore holdings at the last own trade price (THB, positive). */
+  unrealizedLossTHB: DecStr;
+  /** Offshore option sales: income class to check (spec §7.1). */
+  hasOptionGains: boolean;
+  /** Sold shares that were free rewards (spec §7.3). */
+  hasZeroCostRewardSales: boolean;
+}
+
+export interface PrincipalSummary extends Omit<PrincipalEstimate, 'deposits'> {
+  source: 'RECORDED' | 'ESTIMATE';
+}
+
+/** Totals of the transfers the user recorded (THB at the rate entered, else the THB amount). */
+function summariseRecorded(inflows: readonly CashMovement[]): Omit<PrincipalEstimate, 'deposits'> {
+  const years = new Map<number, { usd: Dec; thb: Dec }>();
+  for (const m of inflows) {
+    const usd = new D(m.amountUSD ?? 0);
+    const thb = m.amountTHB ? new D(m.amountTHB) : m.fx ? usd.mul(m.fx) : new D(0);
+    const y = Number(m.date.slice(0, 4));
+    const cur = years.get(y) ?? { usd: ZERO, thb: ZERO };
+    years.set(y, { usd: cur.usd.plus(usd), thb: cur.thb.plus(thb) });
+  }
+  const list = [...years].sort(([a], [b]) => a - b);
+  const total = list.reduce((s, [, v]) => ({ usd: s.usd.plus(v.usd), thb: s.thb.plus(v.thb) }), {
+    usd: ZERO,
+    thb: ZERO,
+  });
+  return {
+    totalUSD: str(total.usd),
+    totalTHB: str(total.thb),
+    byYear: list.map(([year, v]) => ({ year, usd: str(v.usd), thb: str(v.thb) })),
+  };
+}
+
+export const emptyTaxYear = (year: number): TaxYear => ({ year, otherIncome: [], deductions: [] });
+
+function yearsOf(input: TaxModelInput, allocation: AllocatorResult, saleDates: readonly string[]): number[] {
+  const ys = new Set<number>([Number(input.today.slice(0, 4))]);
+  for (const y of allocation.byYear) ys.add(y.year);
+  // Years with a sale too, so their sales and gains can be looked at even before anything came home.
+  for (const d of saleDates) ys.add(Number(d.slice(0, 4)));
+  for (const r of input.taxYears) ys.add(r.year);
+  return [...ys].filter((y) => y >= 2024).sort((a, b) => a - b);
+}
+
+export function buildTaxModel(input: TaxModelInput): TaxModel {
+  const offshore = input.transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE');
+  const ledger = runLedger({ transactions: offshore, method: input.settings.costMethod });
+  const fromStatements = dividendsFromStatements(input.statements ?? [], input.dividends);
+  const dividends = [...input.dividends, ...fromStatements.estimates].sort((a, b) =>
+    a.payDate.localeCompare(b.payDate),
+  );
+  // Principal: the user's own THB→USD transfers when there are any, else estimated from purchases (user feedback).
+  const recordedInflows = input.movements.filter((m) => m.kind === 'THB_TO_USD' || m.kind === 'DEPOSIT_USD');
+  const estimate = recordedInflows.length === 0 ? estimatePrincipal(offshore, dividends, input.movements) : null;
+  const movements = estimate ? [...input.movements, ...estimate.deposits] : input.movements;
+  const principal: PrincipalSummary = estimate
+    ? { source: 'ESTIMATE', ...estimate }
+    : { source: 'RECORDED', ...summariseRecorded(recordedInflows) };
+  const residentDays = Object.fromEntries(input.taxYears.map((y) => [y.year, y.residentDays]));
+  const common = {
+    movements,
+    matches: ledger.matches,
+    unmatched: ledger.unmatched,
+    unmatchedCostUSD: input.settings.unmatchedCostUSD,
+    dividends,
+    pre2024USD: input.settings.pre2024USD,
+    manual: input.settings.manual,
+    lossNetting: input.settings.lossNetting,
+    residentDays,
+    draftTwoYear: input.draftTwoYear,
+    ...(input.fxByDate ? { fxByDate: input.fxByDate } : {}),
+  };
+  const allocation = allocate({ ...common, policy: input.settings.policy });
+  const comparison = comparePolicies(common);
+
+  const years = yearsOf(
+    input,
+    allocation,
+    // sales with no matching purchase count too (the real files have one)
+    [...ledger.matches, ...ledger.unmatched].filter((m) => m.market === 'OFFSHORE').map((m) => m.sellDate),
+  ).map((year): TaxYearResult => {
+    const { table, assumed } = taxTable(year);
+    const record = input.taxYears.find((r) => r.year === year) ?? emptyTaxYear(year);
+    const foreign = allocation.byYear.find((y) => y.year === year) ?? null;
+    const base = { table, otherIncome: record.otherIncome, deductions: record.deductions };
+    const f = foreign ?? { ...NO_FOREIGN, refGainTHB: '0' };
+    const main = computeTax({ ...base, gainSection: input.settings.gainSection, foreign: f });
+    const baseNet = baseNetUnfloored(table, record.otherIncome, record.deductions);
+    const reference = computeTax({
+      ...base,
+      gainSection: input.settings.gainSection,
+      foreign: { ...f, gainTHB: f.refGainTHB },
+    });
+    return {
+      year,
+      tableAssumed: assumed,
+      record,
+      resident: record.residentDays === undefined ? null : record.residentDays >= RESIDENT_DAYS,
+      foreign,
+      main,
+      reference,
+      baseNet,
+      planBase: str(new D(baseNet).plus(main.assessable.total).minus(main.assessable.other)),
+    };
+  });
+
+  const balances = { PRE2024: ZERO, PRINCIPAL: ZERO, GAIN: ZERO, DIV: ZERO, INTEREST: ZERO };
+  for (const p of allocation.pools) balances[p.kind] = balances[p.kind].plus(p.balanceUSD);
+  const recentIncomeUSD = (year: number) =>
+    str(
+      allocation.pools
+        .filter((p) => p.kind !== 'PRE2024' && p.kind !== 'PRINCIPAL' && p.year !== null && p.year >= year - 1)
+        .reduce((s, p) => s.plus(p.balanceUSD), ZERO),
+    );
+
+  const loss = unrealized(ledger.positions).reduce(
+    (s, u) => (new D(u.unrealizedTHB).lt(0) ? s.plus(new D(u.unrealizedTHB).neg()) : s),
+    ZERO,
+  );
+  const sold = new Set(ledger.matches.map((m) => m.lotId));
+  const sales = salesReport({
+    ledger,
+    transactions: offshore,
+    newMoney: principal,
+    unmatchedCostUSD: input.settings.unmatchedCostUSD,
+  });
+  return {
+    principal,
+    sales,
+    dividends,
+    statementDividends: fromStatements,
+    ledger,
+    allocation,
+    comparison,
+    years,
+    balances: Object.fromEntries(Object.entries(balances).map(([k, v]) => [k, str(v)])) as Record<PoolKind, DecStr>,
+    recentIncomeUSD,
+    unrealizedLossTHB: str(loss),
+    hasOptionGains: offshore.some((t) => t.instrument === 'OPTION' && (t.type === 'SEL' || t.type === 'EXP')),
+    hasZeroCostRewardSales: ledger.lots.some((l) => l.zeroCostReward && sold.has(l.id)),
+  };
+}

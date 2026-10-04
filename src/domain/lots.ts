@@ -131,6 +131,7 @@ export interface LedgerResult {
   /** Sales that found nothing to match (missing earlier documents, or a short option). */
   unmatched: {
     txId: string;
+    sellDate: ISODate;
     market: Market;
     symbol: string;
     units: DecStr;
@@ -447,6 +448,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
       warnings.push({ kind: 'OVERSELL', txId: t.id, market: t.market, symbol: t.symbol, units: str(left) });
       unmatched.push({
         txId: t.id,
+        sellDate: t.tradeDate,
         market: t.market,
         symbol: t.symbol,
         units: str(left),

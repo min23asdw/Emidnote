@@ -82,7 +82,21 @@ export interface SourceDocument {
   ignoredAt?: string;
   /** M2: why a file could not be read (parseStatus 'failed'); its bytes are kept so it can be retried (§10.3 K). */
   failReason?: 'PASSWORD' | 'CORRUPT';
+  /** M6: monthly statements only. */
+  statement?: StatementSummary;
   rawText?: RawPage[];
+}
+
+/**
+ * M6: page-1 summary of a Dime offshore monthly statement. `dividendsToDate*` is the gross dividend since the account
+ * opened (before US withholding, per the statement's footnote 5), the only dividend figure in Dime's e-mails.
+ */
+export interface StatementSummary {
+  asOf: ISODate;
+  dividendsToDateUSD: DecStr;
+  dividendsToDateTHB: DecStr;
+  /** "1 USD = x THB": the BOT rate the statement uses. */
+  fxBot?: DecStr;
 }
 
 export interface InvoiceCancellation {

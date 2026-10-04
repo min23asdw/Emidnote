@@ -10,6 +10,7 @@ import type { DocumentParse } from '@/parsers';
 import { validateParse } from '@/parsers/validate';
 import { isLedgerIssue, reconcile, type DocOutcome, type LedgerDoc } from '@/import/reconcile';
 import type { EmidDB } from './dexie';
+import { CLASSIFIER_VERSION, MONTHLY_PARSER_VERSION } from '@/parsers/versions';
 
 export interface FileMeta {
   fileName: string;
@@ -115,7 +116,7 @@ export function toSourceDocument(
       docKey: docKeyFromFileName(meta.fileName),
       docType: 'UNKNOWN',
       parserId: 'none',
-      parserVersion: 0,
+      parserVersion: CLASSIFIER_VERSION,
       parseStatus: 'unsupported',
       pageCount: outcome.pageCount,
       validation: { issues: [{ rule: 'P0', level: 'WARN', message: 'not a recognised Dime document' }] },
@@ -136,6 +137,7 @@ export function toSourceDocument(
     ...r.header,
     ...(r.summary ? { summary: r.summary } : {}),
     ...(r.fxNote ? { fxNote: r.fxNote } : {}),
+    ...(r.statement ? { statement: r.statement } : {}),
     validation: { issues },
     status,
     parsedRows: r.rows.map((row) => ({ ...row, documentId: id })),
@@ -167,16 +169,25 @@ export function toFailedDocument(id: string, reason: 'PASSWORD' | 'CORRUPT', met
   };
 }
 
-/** Files already stored; failed ones are not "known" so importing them again retries them. */
+/**
+ * A monthly statement read by an older parser version (M6: v1 reads the dividends to date). Importing the same file
+ * again re-reads it instead of skipping it as a duplicate.
+ */
+export const isOutdatedStatement = (d: SourceDocument): boolean =>
+  (d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.parserVersion < MONTHLY_PARSER_VERSION) ||
+  // Unrecognised by an older classifier (e.g. December statements before M6).
+  (d.docType === 'UNKNOWN' && d.parseStatus === 'unsupported' && d.parserVersion < CLASSIFIER_VERSION);
+
+/** Files already stored; failed ones and outdated statements are not "known", so importing them again re-reads them. */
 export async function knownDocumentIds(db: EmidDB): Promise<Set<string>> {
   const all = await db.documents.toArray();
-  return new Set(all.filter((d) => d.parseStatus !== 'failed').map((d) => d.id));
+  return new Set(all.filter((d) => d.parseStatus !== 'failed' && !isOutdatedStatement(d)).map((d) => d.id));
 }
 
 export async function saveDocument(db: EmidDB, doc: SourceDocument): Promise<'saved' | 'duplicate'> {
   return db.transaction('rw', db.documents, async () => {
     const existing = await db.documents.get(doc.id);
-    if (existing && existing.parseStatus !== 'failed') return 'duplicate';
+    if (existing && existing.parseStatus !== 'failed' && !isOutdatedStatement(existing)) return 'duplicate';
     if (existing && doc.parseStatus === 'failed') return 'saved'; // still failing: keep the first record
     // A successful retry replaces the failed record but keeps where the file came from.
     const merged: SourceDocument = existing

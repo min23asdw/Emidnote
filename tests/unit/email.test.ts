@@ -47,6 +47,11 @@ describe('dime.email.cancellation@1', () => {
       subject: '[Dime!] แจ้งยกเลิกรายการ',
     });
     expect(parseCancellationText('[Dime!] โปรโมชั่น', 'ข่าวสาร')).toBeUndefined();
+    // "ปรับปรุง" about personal details is not a document notice (real 2026 export)
+    expect(parseCancellationText('ปรับปรุงข้อมูลส่วนตัว/Update Personal Information', 'ข้อมูลของคุณ')).toBeUndefined();
+    expect(
+      parseCancellationText('[Dime!] ใบยกเลิกใบกำกับภาษี | Cancellation Tax Invoice No.', 'ข้อความรูปแบบใหม่'),
+    ).toMatchObject({ kind: 'UNKNOWN' });
   });
 
   it('strips HTML to text', () => {

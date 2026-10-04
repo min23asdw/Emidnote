@@ -1,0 +1,167 @@
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { CheckCircle2, Circle } from 'lucide-react';
+import Decimal from 'decimal.js';
+import { cn } from '@/lib/cn';
+import { usePrefs } from '@/app/prefs';
+import { formatDate } from '@/lib/formatDate';
+import type { TaxYearResult } from '@/domain/tax/model';
+import { YearForm } from './OverviewTab';
+import { MovementSection } from './RemitTab';
+import { CreditCard, DividendList } from './DividendsTab';
+import type { TaxData } from './useTaxData';
+import { Note, thb, usd, yearLabel } from './ui';
+
+interface StepProps {
+  n: number;
+  title: string;
+  done: boolean;
+  /** One line under the title: what is entered so far. */
+  summary: string;
+  /** Shown above the content when something needs fixing in this step. */
+  alert?: ReactNode;
+  testId: string;
+  children: ReactNode;
+}
+
+/**
+ * One numbered step. Open while it still needs input; a step that was done when the page opened is folded to its
+ * summary line and opens on click.
+ * A native <details>, so it works by keyboard and screen reader without extra code.
+ */
+function Step({ n, title, done, summary, alert, testId, children }: StepProps) {
+  const { t } = useTranslation();
+  const Icon = done ? CheckCircle2 : Circle;
+  // Folded only if it was already done when the page opened; finishing a step must not close it under the user's
+  // cursor (found in e2e: adding the first transfer hid the step). A problem in the step always opens it.
+  const [open, setOpen] = useState(!done);
+  return (
+    <details
+      id={testId}
+      open={open || !!alert}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group scroll-mt-28 rounded-card border bg-card shadow-sm"
+      data-testid={testId}
+    >
+      <summary className="flex min-h-14 cursor-pointer list-none items-start gap-3 p-4 [&::-webkit-details-marker]:hidden">
+        <span
+          className={cn(
+            'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+            done ? 'bg-positive/15 text-positive' : 'bg-primary text-primary-foreground',
+          )}
+          aria-hidden
+        >
+          {done ? <Icon className="size-4" /> : n}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">
+            {title}
+            <span className="sr-only"> — {done ? t('tax.step.doneSr') : t('tax.step.todoSr')}</span>
+          </span>
+          <span className="block text-sm text-muted-foreground">{summary}</span>
+        </span>
+        <span className="shrink-0 text-xs text-primary underline group-open:hidden">{t('tax.step.edit')}</span>
+      </summary>
+      <div className="space-y-3 border-t p-4">
+        {alert}
+        {children}
+      </div>
+    </details>
+  );
+}
+
+export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResult }) {
+  const { t } = useTranslation();
+  const { locale } = usePrefs();
+  const { model, raw } = data;
+  const year = yearLabel(result.year, locale);
+  const record = result.record;
+
+  // ① the year's own facts
+  const otherIncome = record.otherIncome.reduce((s, o) => s.plus(o.amount || 0), new Decimal(0));
+  const yearDone = record.residentDays !== undefined;
+  const yearSummary = yearDone
+    ? t('tax.step.yearSummary', {
+        days: record.residentDays,
+        income: thb(otherIncome.toFixed()),
+        deductions: record.deductions.length,
+      })
+    : t('tax.step.yearTodo');
+
+  // ② money moved this year
+  const thisYear = raw.movements.filter((m) => m.date.startsWith(String(result.year)));
+  const sumUSD = (kind: string) =>
+    thisYear.filter((m) => m.kind === kind).reduce((s, m) => s.plus(m.amountUSD ?? 0), new Decimal(0));
+  // With no recorded transfers, principal is estimated from purchases. The step still stays open until the user has
+  // recorded something: transfers home are the one thing the documents can't tell.
+  const estimated = model.principal.source === 'ESTIMATE';
+  const moneyDone = raw.movements.length > 0;
+  const blocking = model.allocation.warnings.filter((w) => w.kind === 'SHORTFALL' || w.kind === 'FX_MISSING');
+  const principalLine = t(estimated ? 'tax.step.principalEstimated' : 'tax.step.principalRecorded', {
+    usd: usd(model.principal.totalUSD),
+    thb: thb(model.principal.totalTHB),
+  });
+  const hasPrincipal = new Decimal(model.principal.totalUSD).gt(0);
+  const moneySummary = moneyDone
+    ? `${principalLine} · ${t('tax.step.homeThisYear', { year, home: usd(sumUSD('USD_TO_THB').toFixed()) })}`
+    : hasPrincipal
+      ? `${principalLine} · ${t('tax.step.addHome')}`
+      : t('tax.step.moneyTodo');
+
+  // ③ dividends of the year (statement estimates and hand-entered)
+  const divs = model.dividends.filter((d) => d.payDate.startsWith(String(result.year)));
+  const divGross = divs.reduce((s, d) => s.plus(d.grossUSD), new Decimal(0));
+  const fromStatement = divs.some((d) => d.source === 'STATEMENT');
+  const latest = model.statementDividends.latest;
+  const divDone = model.dividends.length > 0;
+  const divSummary = divDone
+    ? t(fromStatement ? 'tax.step.divSummaryStatement' : 'tax.step.divSummary', {
+        v: usd(divGross.toFixed()),
+        year,
+        date: latest ? formatDate(latest.asOf, locale) : '',
+      })
+    : t('tax.step.divTodo');
+
+  return (
+    <section className="space-y-3" aria-labelledby="tax-steps-title">
+      <h2 id="tax-steps-title" className="text-lg font-semibold">
+        {t('tax.step.title', { year })}
+      </h2>
+      <Step
+        n={1}
+        title={t('tax.step.year')}
+        done={yearDone}
+        summary={yearSummary}
+        testId="step-year"
+        alert={!yearDone ? <Note tone="warn">{t('tax.flags.daysMissing')}</Note> : undefined}
+      >
+        <YearForm key={result.year} record={record} />
+      </Step>
+      <Step
+        n={2}
+        title={t('tax.step.money')}
+        done={moneyDone}
+        summary={moneySummary}
+        testId="step-money"
+        alert={
+          blocking.length > 0 ? (
+            <Note tone="danger">
+              {t(blocking.some((w) => w.kind === 'FX_MISSING') ? 'tax.flags.fxMissing' : 'tax.flags.shortfall')}
+            </Note>
+          ) : undefined
+        }
+      >
+        {estimated && (
+          <Note testId="principal-estimate">
+            {t('tax.step.estimateNote', { usd: usd(model.principal.totalUSD), thb: thb(model.principal.totalTHB) })}
+          </Note>
+        )}
+        <MovementSection data={data} />
+      </Step>
+      <Step n={3} title={t('tax.step.dividends')} done={divDone} summary={divSummary} testId="step-dividends">
+        <DividendList data={data} />
+        <CreditCard result={result} />
+      </Step>
+    </section>
+  );
+}

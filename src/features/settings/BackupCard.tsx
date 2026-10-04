@@ -225,6 +225,11 @@ export function BackupCard() {
                 })}
               </tbody>
             </table>
+            {restore.backup.skipped ? (
+              <p className="rounded-lg bg-warn/20 p-2 text-sm" role="note" data-testid="restore-skipped">
+                {t('settings.restoreSkipped', { count: restore.backup.skipped })}
+              </p>
+            ) : null}
             {!restore.plan.emptyTarget && (
               <fieldset className="space-y-1 text-sm">
                 <legend className="font-medium">{t('settings.restorePolicy')}</legend>

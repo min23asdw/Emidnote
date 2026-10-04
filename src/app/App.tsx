@@ -12,6 +12,8 @@ const TransactionsPage = lazy(() =>
   import('@/features/transactions/TransactionsPage').then((m) => ({ default: m.TransactionsPage })),
 );
 const ReviewPage = lazy(() => import('@/features/review/ReviewPage').then((m) => ({ default: m.ReviewPage })));
+import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
+const TaxPage = lazy(() => import('@/features/tax/TaxPage').then((m) => ({ default: m.TaxPage })));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 const page = (node: ReactNode) => (
@@ -28,6 +30,14 @@ const router = createBrowserRouter([
       { path: 'import', element: page(<ImportPage />) },
       { path: 'transactions', element: page(<TransactionsPage />) },
       { path: 'review', element: page(<ReviewPage />) },
+      {
+        path: 'tax',
+        element: page(
+          <TaxErrorBoundary>
+            <TaxPage />
+          </TaxErrorBoundary>,
+        ),
+      },
       { path: 'settings', element: page(<SettingsPage />) },
     ],
   },

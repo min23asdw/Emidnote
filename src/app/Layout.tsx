@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FileUp, LayoutDashboard, ListChecks, Lock, Moon, Settings, Sun, Table2, Monitor } from 'lucide-react';
+import {
+  FileUp,
+  Landmark,
+  LayoutDashboard,
+  ListChecks,
+  Lock,
+  Moon,
+  Settings,
+  Sun,
+  Table2,
+  Monitor,
+} from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { useDecideCount } from '@/features/review/useDecideCount';
+import { useHasDocuments } from './useHasDocuments';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
   { to: '/import', key: 'import', icon: FileUp },
   { to: '/transactions', key: 'transactions', icon: Table2 },
   { to: '/review', key: 'review', icon: ListChecks },
+  { to: '/tax', key: 'tax', icon: Landmark },
   { to: '/settings', key: 'settings', icon: Settings },
 ] as const;
 
@@ -26,6 +39,7 @@ export function Layout() {
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
+  const hasDocuments = useHasDocuments();
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -64,30 +78,45 @@ export function Layout() {
           </div>
         </div>
         <nav aria-label="main" className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2">
-          {NAV.map(({ to, key, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                cn(
-                  'flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap transition',
-                  isActive ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground hover:bg-muted',
-                )
-              }
-            >
-              <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
-              {key === 'review' && toDecide > 0 && (
-                <span
-                  className="num rounded-full bg-danger px-1.5 text-xs font-semibold text-danger-foreground"
-                  data-testid="nav-review-badge"
-                  aria-label={t('review.banner', { count: toDecide })}
-                >
-                  {toDecide}
-                </span>
-              )}
-            </NavLink>
-          ))}
+          {NAV.map(({ to, key, icon: Icon }) =>
+            key === 'tax' && hasDocuments === false ? (
+              // Tax needs imported trades; until then the item is shown but can't be used (it says why).
+              <span
+                key={to}
+                role="link"
+                aria-disabled="true"
+                title={t('nav.taxDisabled')}
+                className="relative flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap text-muted-foreground/60"
+                data-testid="nav-tax-disabled"
+              >
+                <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
+                <span className="sr-only">({t('nav.taxDisabled')})</span>
+              </span>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === '/'}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap transition',
+                    isActive ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground hover:bg-muted',
+                  )
+                }
+              >
+                <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
+                {key === 'review' && toDecide > 0 && (
+                  <span
+                    className="num rounded-full bg-danger px-1.5 text-xs font-semibold text-danger-foreground"
+                    data-testid="nav-review-badge"
+                    aria-label={t('review.banner', { count: toDecide })}
+                  >
+                    {toDecide}
+                  </span>
+                )}
+              </NavLink>
+            ),
+          )}
         </nav>
       </header>
       {update && (

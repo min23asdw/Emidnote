@@ -11,6 +11,8 @@ export const PARSERS: readonly DocParser[] = [offshoreConfirmationParser, thConf
 
 export const MIN_CONFIDENCE = 0.6;
 
+export { CLASSIFIER_VERSION } from './versions';
+
 export function selectParser(pages: readonly RawPage[]): DocParser | undefined {
   const scored = PARSERS.map((p) => ({ p, score: p.detect(pages) })).sort((a, b) => b.score - a.score);
   const best = scored[0];

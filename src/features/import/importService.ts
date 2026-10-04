@@ -154,7 +154,8 @@ async function processItems(
       const doc = toSourceDocument(sha256, encrypted, outcome, metaByKey.get(item.key)!);
       if ((await saveDocument(db, doc)) === 'duplicate') return 'duplicate';
       rows += doc.parsedRows?.length ?? 0;
-      if (doc.parseStatus === 'unsupported') return 'unsupported';
+      // M6: a statement whose summary was read is used (dividends on the Tax page), so it is a success, not "unsupported".
+      if (doc.parseStatus === 'unsupported') return doc.statement ? 'ok' : 'unsupported';
       return doc.status === 'ERROR' ? 'error' : doc.status === 'WARN' ? 'warn' : 'ok';
     },
     onFailed: async (item, reason) => {

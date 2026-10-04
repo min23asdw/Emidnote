@@ -21,6 +21,8 @@ export interface Backup {
   schemaVersion: number;
   exportedAt: string;
   tables: Partial<Record<TableName, Row[]>>;
+  /** Rows left out because they lack the key IndexedDB needs (one such row used to abort the whole restore). */
+  skipped?: number;
 }
 
 // ---------- canonical form: stable key order, Blobs as markers ----------
@@ -164,6 +166,29 @@ const auditSchema = z.looseObject({
 
 const anyRow = z.record(z.string(), z.unknown());
 
+/**
+ * Tables without a typed schema here (most are checked when the Tax page reads them): a row is kept only if it has
+ * the primary key Dexie needs, so one bad row can't make bulkPut throw and abort the restore (audit).
+ */
+const KEYS: Partial<Record<TableName, [string, 'string' | 'number'][]>> = {
+  holdingsSnapshots: [
+    ['month', 'string'],
+    ['symbol', 'string'],
+  ],
+  dividends: [['id', 'string']],
+  cash: [['id', 'string']],
+  fx: [
+    ['pair', 'string'],
+    ['date', 'string'],
+    ['kind', 'string'],
+  ],
+  lots: [['id', 'string']],
+  taxYears: [['year', 'number']],
+};
+const hasKey = (name: TableName, row: Row): boolean =>
+  (KEYS[name] ?? []).every(([k, type]) => typeof row[k] === type && (type === 'number' || row[k] !== ''));
+const keyedRows = z.array(z.unknown()).transform((rows) => rows.filter((r) => anyRow.safeParse(r).success) as Row[]);
+
 const backupSchema = z.object({
   format: z.literal(BACKUP_FORMAT),
   schemaVersion: z.number().int().min(1).max(DB_VERSION),
@@ -174,12 +199,12 @@ const backupSchema = z.object({
     transactions: z.array(txSchema).default([]),
     audit: z.array(auditSchema).default([]),
     kv: z.array(z.looseObject({ key: z.string() })).default([]),
-    holdingsSnapshots: z.array(anyRow).default([]),
-    dividends: z.array(anyRow).default([]),
-    cash: z.array(anyRow).default([]),
-    fx: z.array(anyRow).default([]),
-    lots: z.array(anyRow).default([]),
-    taxYears: z.array(anyRow).default([]),
+    holdingsSnapshots: keyedRows.default([]),
+    dividends: keyedRows.default([]),
+    cash: keyedRows.default([]),
+    fx: keyedRows.default([]),
+    lots: keyedRows.default([]),
+    taxYears: keyedRows.default([]),
   }),
 });
 
@@ -210,12 +235,22 @@ export async function readBackupFile(data: Uint8Array, passphrase?: string): Pro
   if (!parsed.success) {
     throw new BackupFormatError(parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`));
   }
+  const raw = (json as { tables?: Record<string, unknown[]> }).tables ?? {};
   const tables = parsed.data.tables as Record<TableName, Row[]>;
+  let skipped = 0;
+  const kept = Object.fromEntries(
+    TABLES.map((t) => {
+      const rows = (tables[t] ?? []).filter((r) => hasKey(t, r));
+      if (KEYS[t]) skipped += (Array.isArray(raw[t]) ? raw[t].length : 0) - rows.length;
+      return [t, rows.map((r) => reviveBlobs(r) as Row)];
+    }),
+  );
   return {
     format: BACKUP_FORMAT,
     schemaVersion: parsed.data.schemaVersion,
     exportedAt: parsed.data.exportedAt,
-    tables: Object.fromEntries(TABLES.map((t) => [t, (tables[t] ?? []).map((r) => reviveBlobs(r) as Row)])),
+    tables: kept,
+    ...(skipped > 0 ? { skipped } : {}),
   };
 }
 

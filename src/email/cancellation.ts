@@ -20,7 +20,13 @@ const REISSUE_TH = new RegExp(
   `จัดส่งทางอีเมลเมื่อวันที่\\s*${DATE_TH}\\s*ซึ่งเป็นรายการของวันที่คำสั่งมีผล\\s*${DATE_TH}.*?ฉบับใหม่เมื่อวันที่\\s*${DATE_TH}\\s*วันที่ออกใบกำกับภาษี\\s*${DATE_TH}`,
   's',
 );
-const NOTICE_SUBJECT = /ยกเลิก|ปรับปรุง|cancel|updated/i;
+/**
+ * A cancel/update word *and* a document or trade word. "ปรับปรุง" alone also matched "ปรับปรุงข้อมูลส่วนตัว / Update
+ * Personal Information" (found in a 2026 export), which is not about any document.
+ */
+const NOTICE_ACTION = /ยกเลิก|ปรับปรุง|cancel|update/i;
+const NOTICE_TOPIC = /ใบกำกับ|ใบยืนยัน|รายการ|การซื้อขาย|invoice|confirmation|order|trade/i;
+const isNoticeSubject = (subject: string): boolean => NOTICE_ACTION.test(subject) && NOTICE_TOPIC.test(subject);
 
 export type CancellationFields = Omit<InvoiceCancellation, 'id' | 'emailDate' | 'status' | 'resolvedDocumentId'>;
 
@@ -77,7 +83,7 @@ export function parseCancellationText(subject: string, text: string): Cancellati
       };
     }
   }
-  return NOTICE_SUBJECT.test(subject) ? { kind: 'UNKNOWN', subject } : undefined;
+  return isNoticeSubject(subject) ? { kind: 'UNKNOWN', subject } : undefined;
 }
 
 /** Strip an HTML email body to text (no DOM needed, so it also runs in workers and Node). */

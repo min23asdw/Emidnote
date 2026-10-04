@@ -1,0 +1,19 @@
+{
+  "year": 2026,
+  "checkedAt": "2026-10",
+  "source": "https://www.rd.go.th/5938.html",
+  "brackets": [
+    { "upTo": "150000", "rate": "0" },
+    { "upTo": "300000", "rate": "0.05" },
+    { "upTo": "500000", "rate": "0.10" },
+    { "upTo": "750000", "rate": "0.15" },
+    { "upTo": "1000000", "rate": "0.20" },
+    { "upTo": "2000000", "rate": "0.25" },
+    { "upTo": "5000000", "rate": "0.30" },
+    { "upTo": null, "rate": "0.35" }
+  ],
+  "personalAllowance": "60000",
+  "employmentExpense": { "rate": "0.5", "cap": "100000" },
+  "section48_2": { "threshold": "1000000", "rate": "0.005" },
+  "filing": { "paper": "2027-03-31", "online": null, "onlineSource": null }
+}
