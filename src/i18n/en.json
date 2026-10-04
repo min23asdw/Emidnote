@@ -65,7 +65,13 @@
       "unsupported": "Not supported yet",
       "skipped": "Skipped",
       "failed": "Could not open"
-    }
+    },
+    "toDashboard": "See your portfolio",
+    "toReviewCount": "Decide {{count}} items in Review",
+    "decideHint": "decide these first so the totals are right",
+    "checkHint": "Your data is ready. {{count}} files are worth a look when convenient.",
+    "allGood": "Your data is ready. Go see your portfolio.",
+    "details": "Details per file ({{count}})"
   },
   "password": {
     "title": "Enter the PDF password",
@@ -299,7 +305,10 @@
         "THB_MISSING": "The document has no THB value for this row; counted as 0.",
         "UNSUPPORTED_TYPE": "This kind of row is not part of the cost calculation yet."
       }
-    }
+    },
+    "flow": "Bought ฿{{bought}} · sold ฿{{sold}} · net invested ฿{{net}}",
+    "flowHint": "Total (THB) of the rows shown that count: bought = paid incl. fees, sold = received after fees, net invested = bought − sold (not the current portfolio value)",
+    "groupNet": "Net: buys add, sells subtract (fees and tax add up on both sides)"
   },
   "review": {
     "title": "Review",
@@ -600,6 +609,17 @@
       "fx": "FX rates",
       "lots": "Cost lots",
       "taxYears": "Tax years"
+    },
+    "colors": {
+      "title": "Ticker colours",
+      "body": "Every Dashboard chart uses the same colour for a ticker, and it never changes by itself. The tone comes from the sector (e.g. technology = blue); a new ticker gets the next shade of its sector. Click a swatch to pick your own, or change the sector to get that sector's tone.",
+      "empty": "No tickers yet. Import documents first.",
+      "search": "Search {{count}} tickers",
+      "resetAll": "Reset all to automatic ({{count}})",
+      "pick": "Pick the colour of {{symbol}}",
+      "reset": "Back to automatic",
+      "unknownHint": "{{count}} tickers aren't in the app's sector table, so they get neutral colours. Pick each one's sector on the right: its colour moves to that sector's tone and the Dashboard's sector chart counts it there (kept on this device only).",
+      "sector": "Sector of {{symbol}}"
     }
   },
   "dash": {
@@ -663,7 +683,8 @@
       "noHoldings": "Nothing held at the end of the period",
       "noFx": "No offshore buys in this period",
       "dbi": "Buy the same ticker at least twice to measure dip buying",
-      "dca": "Needs a ticker bought on at least 3 different days"
+      "dca": "Needs a ticker bought on at least 3 different days",
+      "noSells": "No sales in this period"
     },
     "heatmap": {
       "title": "Buying calendar",
@@ -792,6 +813,10 @@
       "Utilities": "Utilities",
       "Fund": "Funds/ETFs",
       "Unknown": "Unknown"
+    },
+    "monthlySell": {
+      "title": "Sold per month ({{ccy}})",
+      "info": "Money received from sales (after fees) per month for your top 8 tickers sold; the rest is \"Other\". The line is the running total (right axis). This is not profit."
     }
   }
 }

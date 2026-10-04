@@ -5,7 +5,7 @@ import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import { axisStyle, chartHeight, compact, currencySymbol, money, monthLabel, pct, tooltipStyle } from '../fmt';
 import { OTHER } from '../model';
-import type { WidgetProps } from './types';
+import { colorOf, type WidgetProps } from './types';
 
 const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
@@ -100,16 +100,19 @@ export function HeatmapWidget({ m, theme, locale, phone }: WidgetProps) {
   );
 }
 
-/** #3 Monthly invested, stacked by ticker (top 8 + other), with the cumulative line. */
-export function MonthlyWidget({ m, theme, locale, phone }: WidgetProps) {
+/** Months × tickers for #3 (bought) and the monthly sales next to it. */
+function MonthlyBarsWidget({ m, theme, locale, phone, sells }: WidgetProps & { sells: boolean }) {
   const { t } = useTranslation();
+  const data = sells ? m.monthlySells : m.monthly;
+  const key = sells ? 'monthlySell' : 'monthly';
+  const title = t(`dash.${key}.title`, { ccy: m.currency });
   const name = (s: string) => (s === OTHER ? t('dash.other') : s);
   const option = useMemo(
     () => ({
       tooltip: { ...tooltipStyle(theme), trigger: 'axis' },
       legend: { type: 'scroll', top: 0, textStyle: { color: theme.muted } },
       grid: { left: 8, right: 8, top: 36, bottom: 28, containLabel: true },
-      xAxis: { type: 'category', data: m.monthly.months.map((x) => monthLabel(x, locale)), ...axisStyle(theme) },
+      xAxis: { type: 'category', data: data.months.map((x) => monthLabel(x, locale)), ...axisStyle(theme) },
       yAxis: [
         {
           type: 'value',
@@ -123,41 +126,40 @@ export function MonthlyWidget({ m, theme, locale, phone }: WidgetProps) {
           axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
         },
       ],
-      dataZoom: m.monthly.months.length > 18 ? [{ type: 'inside', startValue: m.monthly.months.length - 18 }] : [],
+      dataZoom: data.months.length > 18 ? [{ type: 'inside', startValue: data.months.length - 18 }] : [],
       series: [
-        ...m.monthly.series.map((s) => ({
+        ...data.series.map((s) => ({
           name: s.name === OTHER ? t('dash.other') : s.name,
           type: 'bar',
           stack: 'm',
           data: s.data,
-          ...(s.name === OTHER ? { itemStyle: { color: theme.muted } } : {}),
+          itemStyle: { color: s.name === OTHER ? theme.muted : colorOf(m.colors, theme, s.name) },
         })),
         {
           name: t('dash.monthly.cumulative'),
           type: 'line',
           yAxisIndex: 1,
-          data: m.monthly.cumulative,
+          data: data.cumulative,
           symbol: 'none',
           lineStyle: { width: 2, color: theme.fg },
           itemStyle: { color: theme.fg },
         },
       ],
     }),
-    [m.monthly, theme, locale, t],
+    [data, theme, locale, t, m.colors],
   );
   return (
     <ChartCard
-      id="monthly"
-      title={t('dash.monthly.title', { ccy: m.currency })}
-      info={t('dash.monthly.info')}
-      empty={m.monthly.series.length === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-8"
+      id={key}
+      title={title}
+      info={t(`dash.${key}.info`)}
+      empty={data.series.length === 0 ? t(sells ? 'dash.empty.noSells' : 'dash.empty.noBuys') : null}
       table={() => ({
-        columns: [t('dash.col.month'), ...m.monthly.series.map((s) => name(s.name)), t('dash.monthly.cumulative')],
-        rows: m.monthly.months.map((mo, i) => [
+        columns: [t('dash.col.month'), ...data.series.map((s) => name(s.name)), t('dash.monthly.cumulative')],
+        rows: data.months.map((mo, i) => [
           monthLabel(mo, locale),
-          ...m.monthly.series.map((s) => money(s.data[i]!, locale)),
-          money(m.monthly.cumulative[i]!, locale),
+          ...data.series.map((s) => money(s.data[i]!, locale)),
+          money(data.cumulative[i]!, locale),
         ]),
       })}
     >
@@ -165,15 +167,21 @@ export function MonthlyWidget({ m, theme, locale, phone }: WidgetProps) {
         <EChart
           ref={ref}
           option={option}
-          height={chartHeight(phone)}
-          label={t('dash.monthly.title', { ccy: m.currency })}
+          height={chartHeight(phone, sells ? 260 : 320)}
+          label={title}
           theme={theme}
-          testId="chart-monthly"
+          testId={`chart-${key}`}
         />
       )}
     </ChartCard>
   );
 }
+
+/** #3 Monthly invested, stacked by ticker (top 8 + other), with the cumulative line. */
+export const MonthlyWidget = (p: WidgetProps) => <MonthlyBarsWidget {...p} sells={false} />;
+
+/** Monthly sales (net received), stacked by ticker, with the cumulative line. */
+export const MonthlySellWidget = (p: WidgetProps) => <MonthlyBarsWidget {...p} sells />;
 
 /** #10 Cumulative capital in THB vs USD: the gap between the lines is the currency effect. */
 export function CapitalWidget({ m, theme, locale, phone }: WidgetProps) {

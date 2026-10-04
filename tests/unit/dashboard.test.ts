@@ -52,6 +52,14 @@ describe('dashboard model (spec §6.2)', () => {
     expect(m.monthly.months[0]! < m.monthly.months.at(-1)!).toBe(true);
   });
 
+  it('monthly sales add up to the money received from sales, on the same months', () => {
+    const sellTHB = sum(sample.filter((t) => t.type === 'SEL').map((t) => Number(t.total.thb)));
+    expect(sellTHB).toBeGreaterThan(0);
+    expect(sum(m.monthlySells.series.flatMap((s) => s.data))).toBeCloseTo(sellTHB, 4);
+    expect(m.monthlySells.cumulative.at(-1)).toBeCloseTo(sellTHB, 4);
+    expect(m.monthlySells.months).toEqual(m.monthly.months);
+  });
+
   it('timeline rows are sorted by money invested, with the average cost line', () => {
     const inv = m.timeline.map((t) => t.invested);
     expect(inv).toEqual([...inv].sort((a, b) => b - a));

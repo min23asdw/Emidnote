@@ -46,7 +46,9 @@ export function TxCards({ table, locale, onOpen }: TxCardsProps) {
         <span className="truncate">{String(row.groupingValue || '–')}</span>
         <span className="font-normal text-muted-foreground">· {t('tx.groupCount', { count: row.subRows.length })}</span>
       </span>
-      <span className="num">{formatDec(row.getValue<string>('totalThb'))} ฿</span>
+      <span className="num" title={t('tx.groupNet')}>
+        {formatDec(row.getValue<string>('totalThb'))} ฿
+      </span>
     </button>
   );
 

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, useEffectEvent } from 'react';
-import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen, Upload } from 'lucide-react';
 import { getDb } from '@/db/dexie';
@@ -10,6 +9,7 @@ import type { FileState, PasswordRequest } from '@/import/coordinator';
 import type { EmailStats } from '@/workers/emailProtocol';
 import { runImport, type ImportReport, type QueueEntry } from './importService';
 import { takePendingFiles } from './pendingFiles';
+import { ImportDone } from './ImportDone';
 import { PasswordDialog } from './PasswordDialog';
 import { FileQueue } from './FileQueue';
 
@@ -138,7 +138,10 @@ export function ImportPage() {
         <p className="mt-1 text-muted-foreground">{t('import.intro')}</p>
       </div>
 
+      {phase === 'done' && report && <ImportDone report={report} onAgain={() => setPhase('idle')} />}
+
       <div
+        hidden={phase === 'done'}
         role="region"
         aria-label={t('import.drop')}
         onDragOver={(e) => {
@@ -185,7 +188,21 @@ export function ImportPage() {
         <p className="text-xs text-muted-foreground">{t('import.notUploaded')}</p>
       </div>
 
-      {phase !== 'idle' && (
+      {phase === 'done' && (
+        <details className="rounded-card border bg-card p-4" data-testid="import-details">
+          <summary className="cursor-pointer text-sm font-medium">
+            {t('import.details', { count: queue.length })}
+          </summary>
+          {mail && (
+            <p className="mt-2 text-sm text-muted-foreground" data-testid="mail-stats">
+              {t('import.mailStats', { emails: mail.emails, pdfs: mail.pdfs, cancellations: mail.cancellations })}
+            </p>
+          )}
+          <FileQueue entries={queue} states={states} />
+        </details>
+      )}
+
+      {(phase === 'running' || phase === 'error') && (
         <Card aria-live="polite">
           <div className="mb-2 flex items-center justify-between text-sm">
             <span>{phase === 'running' ? t('import.busy') : t('import.progress')}</span>
@@ -193,7 +210,7 @@ export function ImportPage() {
               {finished} / {queue.length}
             </span>
           </div>
-          <Progress value={phase === 'done' ? 100 : pct} label={t('import.progress')} />
+          <Progress value={pct} label={t('import.progress')} />
           {mail && (
             <p className="mt-2 text-sm text-muted-foreground" data-testid="mail-stats">
               {t('import.mailStats', { emails: mail.emails, pdfs: mail.pdfs, cancellations: mail.cancellations })}
@@ -209,48 +226,6 @@ export function ImportPage() {
           <Button className="mt-3" variant="secondary" onClick={() => setPhase('idle')}>
             {t('import.again')}
           </Button>
-        </Card>
-      )}
-
-      {phase === 'done' && report && (
-        <Card data-testid="import-summary">
-          <CardTitle>{t('import.summaryTitle')}</CardTitle>
-          <p className="mt-2">
-            {t('import.summary', {
-              files: report.summary.ok + report.summary.warn + report.summary.error + report.summary.unsupported,
-              rows: report.rows,
-              dup: report.summary.duplicate,
-              review: report.needsReview,
-            })}
-          </p>
-          {report.rejected > 0 && (
-            <p className="mt-1 text-sm text-muted-foreground">{t('import.rejected', { count: report.rejected })}</p>
-          )}
-          {report.toDecide > 0 && (
-            <p
-              role="status"
-              className="mt-3 rounded-lg bg-danger/10 p-3 text-sm font-medium"
-              data-testid="decide-banner"
-            >
-              ⛔ {t('review.banner', { count: report.toDecide })}
-            </p>
-          )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(report.needsReview > 0 || report.toDecide > 0) && (
-              <Link
-                to="/review"
-                className="inline-flex h-11 items-center rounded-xl bg-primary px-4 font-medium text-primary-foreground"
-              >
-                {t('import.toReview')}
-              </Link>
-            )}
-            <Link to="/transactions" className="inline-flex h-11 items-center rounded-xl bg-muted px-4 font-medium">
-              {t('import.toTransactions')}
-            </Link>
-            <Button variant="ghost" onClick={() => setPhase('idle')}>
-              {t('import.again')}
-            </Button>
-          </div>
         </Card>
       )}
 

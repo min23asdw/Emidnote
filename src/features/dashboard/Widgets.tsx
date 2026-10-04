@@ -1,7 +1,7 @@
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useChartTheme } from './charts/theme';
 import type { DashboardModel } from './model';
-import { CapitalWidget, FeesWidget, FxWidget, HeatmapWidget, MonthlyWidget } from './widgets/flow';
+import { CapitalWidget, FeesWidget, FxWidget, HeatmapWidget, MonthlySellWidget, MonthlyWidget } from './widgets/flow';
 import { BreakdownWidget, SankeyWidget, TimelineWidget, TreemapWidget } from './widgets/portfolio';
 import { DbiWidget, DcaWidget, SizesWidget, WeekdayWidget } from './widgets/behaviour';
 
@@ -16,7 +16,10 @@ export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th'
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" data-testid="widgets">
       <HeatmapWidget {...p} />
-      <MonthlyWidget {...p} />
+      <div className="col-span-full flex min-w-0 flex-col gap-4 lg:col-span-8">
+        <MonthlyWidget {...p} />
+        <MonthlySellWidget {...p} />
+      </div>
       <TimelineWidget {...p} />
       <TreemapWidget {...p} />
       <BreakdownWidget {...p} />

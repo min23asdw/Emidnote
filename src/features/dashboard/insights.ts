@@ -16,7 +16,7 @@ export type Insight =
 const MAX = 4;
 
 export function buildInsights(
-  m: Omit<DashboardModel, 'insights'>,
+  m: Omit<DashboardModel, 'insights' | 'colors'>,
   trades: readonly Transaction[],
   today: ISODate,
 ): Insight[] {

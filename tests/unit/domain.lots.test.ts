@@ -211,6 +211,20 @@ describe('rounding dust (7-place units on every document)', () => {
     },
   );
 
+  it('a tiny sale out of a tiny position is a real sale, not dust (found by fast-check)', () => {
+    const r = runLedger({
+      transactions: [
+        buy('d1', '0.0000002'),
+        tx({ id: 's1', date: '2025-02-01', type: 'SEL', symbol: 'D', units: '0.0000001', gross: ['0.00', '0.00'] }),
+        tx({ id: 's2', date: '2025-02-02', type: 'SEL', symbol: 'D', units: '0.0000001', gross: ['0.00', '0.00'] }),
+      ],
+      method: 'FIFO',
+    });
+    expect(r.dust).toEqual([]);
+    expect(r.unmatched).toEqual([]);
+    expect(r.positions).toEqual([]);
+  });
+
   it('a real shortfall or a real remainder is not dust', () => {
     const short = runLedger({ transactions: [buy('d1', '1.0000000'), sell('1.0000020')], method: 'FIFO' });
     expect(short.unmatched).toHaveLength(1);

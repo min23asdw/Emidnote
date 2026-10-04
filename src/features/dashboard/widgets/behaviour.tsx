@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import { axisStyle, chartHeight, compact, money, monthLabel, pct, tooltipStyle } from '../fmt';
-import type { WidgetProps } from './types';
+import { colorOf, type WidgetProps } from './types';
 
 /** #6 "ความบ้าช้อน": Dip-Buy Index gauge, buys vs average-cost scatter, and the most frequent dip-buyers. */
 export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
@@ -184,13 +184,16 @@ export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
       series: [
         {
           type: 'bar',
-          data: scores.map((s) => Number(s.score.toFixed(1))),
-          itemStyle: { color: theme.primary, borderRadius: [0, 4, 4, 0] },
+          data: scores.map((s) => ({
+            value: Number(s.score.toFixed(1)),
+            itemStyle: { color: colorOf(m.colors, theme, s.symbol) },
+          })),
+          itemStyle: { borderRadius: [0, 4, 4, 0] },
           label: { show: true, position: 'right', color: theme.muted, fontSize: 10 },
         },
       ],
     }),
-    [scores, theme],
+    [scores, theme, m.colors],
   );
   return (
     <ChartCard

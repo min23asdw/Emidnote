@@ -6,6 +6,7 @@ import { fixture, freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './
 const WIDGETS = [
   'heatmap',
   'monthly',
+  'monthlySell',
   'timeline',
   'treemap',
   'breakdown',
@@ -148,3 +149,82 @@ for (const width of [360, 768, 1280, 2560]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('ticker colours are stable across reloads and editable in Settings', async ({ page }) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('Dime.mbox')]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  const tsmDot = () =>
+    page.getByTestId('timeline-rows').getByRole('link').filter({ hasText: 'TSM' }).locator('circle').first();
+  await page.goto('/');
+  await page.getByTestId('widget-timeline').scrollIntoViewIfNeeded();
+  const auto = await tsmDot().getAttribute('fill');
+  expect(auto).toMatch(/^#[0-9a-f]{6}$/);
+  await page.reload();
+  await page.getByTestId('widget-timeline').scrollIntoViewIfNeeded();
+  await expect(tsmDot()).toHaveAttribute('fill', auto!);
+
+  await page.goto('/settings#colors');
+  await page.getByTestId('color-TSM').fill('#ff0000');
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await page.getByTestId('widget-timeline').scrollIntoViewIfNeeded();
+  await expect(tsmDot()).toHaveAttribute('fill', '#ff0000');
+
+  // a sector chosen by the user: TSM moves to the energy tone and is counted as energy
+  await page.goto('/settings');
+  await page.getByTestId('colors-reset-all').click();
+  await page.getByTestId('sector-TSM').selectOption('Energy');
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await page.getByTestId('widget-timeline').scrollIntoViewIfNeeded();
+  await expect(tsmDot()).not.toHaveAttribute('fill', auto!);
+  const energy = (await tsmDot().getAttribute('fill'))!;
+  const breakdown = page.getByTestId('widget-breakdown');
+  await breakdown.scrollIntoViewIfNeeded();
+  await breakdown.getByTestId('toggle-table-breakdown').click();
+  await expect(breakdown.getByTestId('table-breakdown')).toContainText('พลังงาน');
+  await page.goto('/settings');
+  await page.getByTestId('sector-TSM').selectOption('Technology');
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await page.getByTestId('widget-timeline').scrollIntoViewIfNeeded();
+  await expect(tsmDot()).not.toHaveAttribute('fill', energy); // back in the technology tone (its next shade)
+});
+
+test('dragging in the colour picker previews only; the colour is saved once when the pick is done', async ({
+  page,
+}) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await page.goto('/settings#colors');
+  const swatch = page.getByTestId('color-TSM');
+  await expect(swatch).toBeVisible();
+  const rev = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const r = indexedDB.open('emidnote');
+          r.onsuccess = () => {
+            const get = r.result.transaction('kv').objectStore('kv').get('tickerColors');
+            get.onsuccess = () => {
+              resolve((get.result?.value?.rev as number | undefined) ?? 0);
+              r.result.close();
+            };
+          };
+        }),
+    );
+  const before = await rev();
+  // a drag: many `input` events, no `change`
+  for (const c of ['#110000', '#330000', '#550000', '#770000', '#990000']) {
+    await swatch.evaluate((el: HTMLInputElement, v) => {
+      // set the value the way the browser's picker does, so React sees the change
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, c);
+  }
+  await expect(swatch.locator('..')).toHaveCSS('background-color', 'rgb(153, 0, 0)'); // the swatch follows
+  expect(await rev()).toBe(before); // nothing saved yet
+  await swatch.evaluate((el: HTMLInputElement) => el.dispatchEvent(new Event('change', { bubbles: true })));
+  await expect.poll(rev).toBe(before + 1); // saved once
+});

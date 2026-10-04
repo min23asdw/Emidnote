@@ -45,7 +45,9 @@ export function useDbVersion(): string | undefined {
       db.cancellations.count(),
       db.audit.count(),
     ]);
-    return counts.join(':');
+    const colorRev = ((await db.kv.get('tickerColors'))?.value as { rev?: number } | undefined)?.rev ?? 0;
+    // "<data>|<colours>": the worker re-reads the ledger only when the data part changes.
+    return `${counts.join(':')}|${colorRev}`;
   });
 }
 

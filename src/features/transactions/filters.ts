@@ -85,13 +85,36 @@ export const sortKey = (v: unknown): number => {
   return Number.isFinite(n) ? n : Number.NEGATIVE_INFINITY;
 };
 
-/** Σ of a decimal column over the rows that count (excluded rows never enter aggregates, spec §8). */
-export function sumCounted(rows: readonly TxRow[], key: keyof TxRow): string {
+/** Rows that bring shares in (+) or take them out (−). */
+const INFLOW = new Set(['BUY', 'REW', 'EXC']);
+const OUTFLOW = new Set(['SEL', 'EXP']);
+
+/**
+ * Money and units in the view, split by direction (excluded rows never count, spec §8). Adding buys and sells
+ * together would give turnover, which reads like a portfolio value but is not one.
+ */
+export function flowSums(rows: readonly TxRow[], key: keyof TxRow): { bought: string; sold: string; net: string } {
+  let bought = new Decimal(0);
+  let sold = new Decimal(0);
+  for (const r of rows) {
+    const v = r[key];
+    if (r.excludedReason || typeof v !== 'string' || v === '') continue;
+    if (INFLOW.has(r.type)) bought = bought.plus(v);
+    else if (OUTFLOW.has(r.type)) sold = sold.plus(v);
+  }
+  return { bought: bought.toString(), sold: sold.toString(), net: bought.minus(sold).toString() };
+}
+
+/** Columns whose group total is net (in − out); fees and withholding tax are paid on both sides, so they add up. */
+const NET_KEYS = new Set<keyof TxRow>(['units', 'grossCcy', 'grossThb', 'totalCcy', 'totalThb']);
+
+/** A group row's Σ for one column: net for units and amounts, a plain sum for fees and tax. */
+export function groupSum(rows: readonly TxRow[], key: keyof TxRow): string {
+  if (NET_KEYS.has(key)) return flowSums(rows, key).net;
   let s = new Decimal(0);
   for (const r of rows) {
-    if (r.excludedReason) continue;
     const v = r[key];
-    if (typeof v === 'string' && v !== '') s = s.plus(v);
+    if (!r.excludedReason && typeof v === 'string' && v !== '') s = s.plus(v);
   }
   return s.toString();
 }

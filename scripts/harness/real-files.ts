@@ -31,6 +31,8 @@ import { EXPORT_COLUMNS } from '@/export/columns';
 import { toCsv } from '@/export/csv';
 import { runLedger } from '@/domain/lots';
 import { buildDashboard, SANKEY_IN } from '@/features/dashboard/model';
+import { tickersOf } from '@/features/colors/colorStore';
+import { assignColors, EMPTY_STORE } from '@/features/colors/tickerColors';
 import type { Transaction } from '@/domain/types';
 import { reconcileLedger, saveCancellations, saveDocument, toSourceDocument } from '@/db/repository';
 import { buildReviewItems, countBySeverity, type ReviewItem } from '@/review/items';
@@ -543,6 +545,19 @@ async function dashboardChecks(db: EmidDB): Promise<[string, boolean, string][]>
     ],
     ['sankey balanced', balanced, `${into.size} tickers`],
     ['every drawn number finite', allFinite, `${m.dbi.points.length} DBI points, ${m.insights.length} insights`],
+    (() => {
+      // Ticker colours: one per ticker, all different, and the same when assigned again (spec: never shuffle).
+      const list = tickersOf(txs);
+      const store = assignColors(EMPTY_STORE, list);
+      const colors = Object.values(store.auto).map((a) => a.color);
+      const again = assignColors(EMPTY_STORE, [...list].reverse());
+      const sectors = new Set(list.map((x) => x.sector)).size;
+      return [
+        'ticker colours unique, stable',
+        new Set(colors).size === list.length && JSON.stringify(again) === JSON.stringify(store),
+        `${list.length} tickers, ${sectors} sectors, ${list.filter((x) => x.sector === 'Unknown').length} unknown`,
+      ] as [string, boolean, string];
+    })(),
   ];
 }
 

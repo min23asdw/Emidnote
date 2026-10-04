@@ -6,7 +6,8 @@ import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import { chartHeight, money, pct, tooltipStyle } from '../fmt';
 import { SANKEY_HELD, SANKEY_IN, SANKEY_SOLD } from '../model';
-import type { WidgetProps } from './types';
+import { colorOf, type WidgetProps } from './types';
+import { sectorColor } from '@/features/colors/tickerColors';
 
 /** #5 Concentration treemap by cost basis (THB), with HHI, Effective N and Top-1/3/5. */
 export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
@@ -29,11 +30,16 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
           height: '100%',
           label: { color: '#fff', fontSize: 12, formatter: '{b}' },
           itemStyle: { borderColor: theme.card, borderWidth: 2, gapWidth: 2 },
-          data: (c?.weights ?? []).map((w) => ({ name: w.symbol, value: Number(w.costBasisTHB), weight: w.weight })),
+          data: (c?.weights ?? []).map((w) => ({
+            name: w.symbol,
+            value: Number(w.costBasisTHB),
+            weight: w.weight,
+            itemStyle: { color: colorOf(m.colors, theme, w.symbol) },
+          })),
         },
       ],
     }),
-    [c, theme, locale],
+    [c, theme, locale, m.colors],
   );
   const levelTone = c?.level === 'CONCENTRATED' ? 'negative' : c?.level === 'MODERATE' ? 'warn' : 'positive';
   return (
@@ -111,12 +117,15 @@ export function SankeyWidget({ m, theme, locale, phone }: WidgetProps) {
             ...(n.name === SANKEY_SOLD ? { itemStyle: { color: theme.accent } } : {}),
             ...(n.name === SANKEY_HELD ? { itemStyle: { color: theme.primary } } : {}),
             ...(n.name === SANKEY_IN ? { itemStyle: { color: theme.muted } } : {}),
+            ...(n.name !== SANKEY_IN && n.name !== SANKEY_SOLD && n.name !== SANKEY_HELD
+              ? { itemStyle: { color: colorOf(m.colors, theme, n.name) } }
+              : {}),
           })),
           links: m.sankey.links,
         },
       ],
     }),
-    [m.sankey, theme, locale, phone, label],
+    [m.sankey, theme, locale, phone, label, m.colors],
   );
   const tickers = m.sankey.nodes.length - 3;
   return (
@@ -186,7 +195,11 @@ export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
       series: [
         pie(m.exchanges, '25%'),
         pie(
-          m.sectors.map((s) => ({ name: sectorName(s.name), value: s.value })),
+          m.sectors.map((s) => ({
+            name: sectorName(s.name),
+            value: s.value,
+            itemStyle: { color: sectorColor(s.name) },
+          })),
           '75%',
         ),
       ],
@@ -226,7 +239,15 @@ const SPARK_H = 36;
 const ROWS = 12;
 
 /** One ticker's own buy prices (dots sized by amount) against its average cost line. */
-function Sparkline({ row, theme }: { row: WidgetProps['m']['timeline'][number]; theme: WidgetProps['theme'] }) {
+function Sparkline({
+  row,
+  color,
+  theme,
+}: {
+  row: WidgetProps['m']['timeline'][number];
+  color: string;
+  theme: WidgetProps['theme'];
+}) {
   const [x0, x1] = [row.buys[0]![0], row.buys.at(-1)![0]];
   const t0 = Date.parse(x0);
   const span = Math.max(1, Date.parse(x1) - t0);
@@ -249,14 +270,7 @@ function Sparkline({ row, theme }: { row: WidgetProps['m']['timeline'][number]; 
           .join(' ')}
       />
       {row.buys.map(([d, p, a], i) => (
-        <circle
-          key={i}
-          cx={x(d)}
-          cy={y(p)}
-          r={1.5 + 2.5 * Math.sqrt(a / maxAmt)}
-          fill={theme.primary}
-          fillOpacity={0.7}
-        />
+        <circle key={i} cx={x(d)} cy={y(p)} r={1.5 + 2.5 * Math.sqrt(a / maxAmt)} fill={color} fillOpacity={0.8} />
       ))}
     </svg>
   );
@@ -300,7 +314,7 @@ export function TimelineWidget({ m, theme, locale }: WidgetProps) {
                   title={t('dash.timeline.open', { symbol: r.symbol })}
                 >
                   <span className="truncate text-sm font-medium">{r.symbol}</span>
-                  <Sparkline row={r} theme={theme} />
+                  <Sparkline row={r} color={colorOf(m.colors, theme, r.symbol)} theme={theme} />
                   <span className="num text-xs text-muted-foreground">{r.buys.length}×</span>
                 </Link>
               </li>

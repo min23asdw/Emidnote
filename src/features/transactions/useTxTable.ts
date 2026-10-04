@@ -19,7 +19,7 @@ import {
 } from '@tanstack/react-table';
 import { TX_COLUMNS } from '@/export/columns';
 import type { TxRow } from '@/export/txRows';
-import { globalMatch, isEmptyFilter, matchesFilter, sortKey, sumCounted, type FilterValue } from './filters';
+import { globalMatch, groupSum, isEmptyFilter, matchesFilter, sortKey, type FilterValue } from './filters';
 import { useTablePrefs } from './tablePrefs';
 import { canvasMeasure, fitWidths } from './autoWidth';
 import { usePrefs } from '@/app/prefs';
@@ -29,7 +29,7 @@ filterFn.autoRemove = (v: FilterValue | undefined) => isEmptyFilter(v);
 
 const numericSort: SortingFn<TxRow> = (a, b, id) => sortKey(a.getValue(id)) - sortKey(b.getValue(id));
 
-/** Columns whose group rows show a Σ (spec §8: Σ units, Σ THB). */
+/** Columns whose group rows show a Σ (spec §8: Σ units, Σ THB): net of buys − sells, fees and tax added up. */
 export const SUMMED = new Set(['units', 'grossThb', 'feeThb', 'whtThb', 'totalThb']);
 
 const COLUMNS: ColumnDef<TxRow>[] = TX_COLUMNS.map((c) => ({
@@ -43,7 +43,7 @@ const COLUMNS: ColumnDef<TxRow>[] = TX_COLUMNS.map((c) => ({
   ...(SUMMED.has(c.key)
     ? {
         aggregationFn: (id: string, leafRows: Row<TxRow>[]) =>
-          sumCounted(
+          groupSum(
             leafRows.map((r) => r.original),
             id as keyof TxRow,
           ),

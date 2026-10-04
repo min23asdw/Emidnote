@@ -162,7 +162,7 @@ test(`dashboard with ${ROWS} rows: load and filter timings`, async ({ page }) =>
     await page.mouse.wheel(0, 700);
     await page.waitForTimeout(60);
   }
-  await expect(page.locator('[data-testid^=chart-]:has(canvas)')).toHaveCount(13, { timeout: 60_000 });
+  await expect(page.locator('[data-testid^=chart-]:has(canvas)')).toHaveCount(14, { timeout: 60_000 });
   const charts = Date.now() - t0;
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(500);
@@ -193,6 +193,18 @@ test(`dashboard with ${ROWS} rows: load and filter timings`, async ({ page }) =>
   await page.waitForTimeout(500);
   const presetLong = await longTasks(page);
 
+  // A colour edit in Settings must not make the worker re-read the ledger (only the colour store).
+  const before = await page.evaluate(() => (window as unknown as { __dashMs: unknown[] }).__dashMs.length);
+  await page.getByRole('link', { name: 'ตั้งค่า' }).first().click();
+  await page.getByTestId('color-T00A').fill('#ff0000');
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __dashMs: unknown[] }).__dashMs.length))
+    .toBeGreaterThan(before);
+  const colourOnly = await page.evaluate(
+    () => (window as unknown as { __dashMs: { read: number }[] }).__dashMs.at(-1)!.read,
+  );
+
   const sum = (xs: { duration: number }[]) => xs.reduce((s, x) => s + x.duration, 0);
   const max = (xs: { duration: number }[]) => Math.max(0, ...xs.map((x) => x.duration));
   const heap = await page.evaluate(
@@ -218,6 +230,7 @@ test(`dashboard with ${ROWS} rows: load and filter timings`, async ({ page }) =>
         maxMs: Math.round(max(presetLong)),
       },
       heapMB: Math.round(heap / 1e6),
+      colourEditWorkerReadMs: colourOnly,
       worker: await page.evaluate(() => (window as unknown as { __dashMs: unknown[] }).__dashMs),
     }),
   );
@@ -227,5 +240,6 @@ test(`dashboard with ${ROWS} rows: load and filter timings`, async ({ page }) =>
     expect(max(toggleLong)).toBeLessThan(50);
     expect(max(presetLong)).toBeLessThan(100);
     expect(toggle).toBeLessThan(500);
+    expect(colourOnly).toBeLessThan(15); // the colour store only, not every document and transaction
   }
 });

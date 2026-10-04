@@ -5,6 +5,8 @@ import { buildDashboard, type DashboardModel } from '@/features/dashboard/model'
 import { sampleTransactions } from '@/features/dashboard/sample';
 import { buildReviewItems, countBySeverity } from '@/review/items';
 import { hashString } from '@/lib/hash';
+import { ensureColors, readColorStore, sectorOverrides, tickersOf } from '@/features/colors/colorStore';
+import { assignColors, EMPTY_STORE, resolveColors, type SectorKey } from '@/features/colors/tickerColors';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from './dashboardProtocol';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -22,17 +24,32 @@ interface Snapshot {
   docs: SourceDocument[];
   cancellations: InvoiceCancellation[];
   stats: LedgerStats;
+  /** Ticker colours (new tickers were given theirs and stored while reading). */
+  colors: Record<string, string>;
+  /** Ticker sectors, the user's choices included. */
+  sectors: Record<string, SectorKey>;
 }
 let snapshot: Promise<Snapshot> | null = null;
 let snapshotVersion = '';
-let sample: { today: string; txs: Transaction[] } | null = null;
+let sample: { today: string; txs: Transaction[]; colors: Record<string, string> } | null = null;
 /** Currency-independent results per data set (see buildDashboard's memo); dropped when the data changes. */
 const memos = new Map<string, Map<string, unknown>>();
 
-/** The database as of `version`; read once per version, shared by concurrent requests. */
+/**
+ * The database as of `version` ("<data>|<colour revision>"); read once per version, shared by concurrent requests.
+ * When only the colours changed (a Settings edit) the ledger is reused and only the colour store is re-read.
+ */
 function load(version: string): Promise<Snapshot> {
-  if (!snapshot || snapshotVersion !== version) {
-    snapshotVersion = version;
+  if (snapshot && snapshotVersion === version) return snapshot;
+  const sameData = snapshot && snapshotVersion.split('|')[0] === version.split('|')[0];
+  snapshotVersion = version;
+  if (sameData) {
+    const previous = snapshot!;
+    snapshot = previous.then(async (s) => {
+      const store = await readColorStore(db);
+      return { ...s, version, colors: resolveColors(store), sectors: sectorOverrides(store) };
+    });
+  } else {
     memos.delete('db');
     snapshot = read(version);
   }
@@ -46,8 +63,11 @@ async function read(version: string): Promise<Snapshot> {
     db.cancellations.toArray(),
   ]);
   const counted = transactions.filter((t) => !t.excludedReason);
+  const store = await ensureColors(db, transactions);
   return {
     version,
+    colors: resolveColors(store),
+    sectors: sectorOverrides(store),
     transactions,
     docs,
     cancellations,
@@ -93,14 +113,23 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
     let txs = snap.transactions;
     if (msg.sample) {
       if (sample?.today !== msg.today) {
-        sample = { today: msg.today, txs: sampleTransactions(msg.today) };
+        const txs = sampleTransactions(msg.today);
+        sample = { today: msg.today, txs, colors: resolveColors(assignColors(EMPTY_STORE, tickersOf(txs))) };
         memos.delete('sample');
       }
       txs = sample.txs;
     }
     const memoKey = msg.sample ? 'sample' : 'db';
     if (!memos.has(memoKey)) memos.set(memoKey, new Map());
-    const model = buildDashboard(txs, msg.sample ? [] : snap.docs, msg.filters, msg.today, memos.get(memoKey));
+    const built = buildDashboard(
+      txs,
+      msg.sample ? [] : snap.docs,
+      msg.filters,
+      msg.today,
+      memos.get(memoKey),
+      msg.sample ? {} : snap.sectors,
+    );
+    const model = { ...built, colors: msg.sample ? sample!.colors : snap.colors };
     post({
       type: 'model',
       id: msg.id,

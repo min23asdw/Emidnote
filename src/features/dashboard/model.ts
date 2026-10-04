@@ -33,6 +33,12 @@ export interface DashFilters {
   currency: DashCurrency;
 }
 
+export interface MonthlyBars {
+  months: string[];
+  series: { name: string; data: number[] }[];
+  cumulative: number[];
+}
+
 export interface DashboardModel {
   /** No counted trade in this market at all (the page shows its empty state). */
   empty: boolean;
@@ -53,7 +59,9 @@ export interface DashboardModel {
     streakMax: number;
   };
   heatmap: { years: number[]; days: [ISODate, number][] };
-  monthly: { months: string[]; series: { name: string; data: number[] }[]; cumulative: number[] };
+  monthly: MonthlyBars;
+  /** Sales per month (net received), by ticker, same months as `monthly`. */
+  monthlySells: MonthlyBars;
   timeline: { symbol: string; invested: number; buys: [ISODate, number, number][]; avg: [ISODate, number][] }[];
   concentration: Concentration | null;
   dbi: { overall: number | null; tickers: DipBuyTicker[]; points: DipBuyPoint[] };
@@ -68,6 +76,8 @@ export interface DashboardModel {
   weekdays: number[];
   sankey: { nodes: { name: string }[]; links: { source: string; target: string; value: number }[] };
   insights: Insight[];
+  /** Ticker → colour, the same in every chart (filled by the dashboard worker from the stored colours). */
+  colors: Record<string, string>;
 }
 
 const TOP_MONTHLY = 8;
@@ -94,8 +104,8 @@ function monthsBetween(first: string, last: string): string[] {
   return out;
 }
 
-/** Monthly bought amount per ticker: the top 8 by total, the rest folded into "other" (spec §6.2 #3). */
-function monthlyByTicker(buys: Transaction[], amount: (t: Transaction) => number, months: string[]) {
+/** Monthly amount per ticker (bought or sold): the top 8 by total, the rest folded into "other" (spec §6.2 #3). */
+function monthlyByTicker(buys: Transaction[], amount: (t: Transaction) => number, months: string[]): MonthlyBars {
   const totals = new Map<string, number>();
   for (const t of buys) totals.set(t.symbol, (totals.get(t.symbol) ?? 0) + amount(t));
   const top = [...totals]
@@ -172,6 +182,8 @@ export function buildDashboard(
    * the same data. Switching THB/USD then only re-sums amounts. The caller clears it when the data changes.
    */
   memo?: Map<string, unknown>,
+  /** The user's sector per ticker (Settings); the bundled table fills the rest. */
+  sectorFor: Readonly<Record<string, Sector | 'Unknown'>> = {},
 ): DashboardModel {
   const scope = JSON.stringify([f.from, f.to, f.symbols, f.market, today]);
   const once = <T>(name: string, compute: () => T): T => {
@@ -216,7 +228,7 @@ export function buildDashboard(
   for (const t of buys) {
     const mic = t.exchangeMic ?? (t.instrument === 'OPTION' ? 'OPTION' : t.market);
     exchanges.set(mic, (exchanges.get(mic) ?? 0) + amount(t));
-    const sector = sectorOf(t.symbol, t.option?.underlying) ?? 'Unknown';
+    const sector = sectorFor[t.symbol] ?? sectorOf(t.symbol, t.option?.underlying) ?? 'Unknown';
     sectors.set(sector, (sectors.get(sector) ?? 0) + amount(t));
   }
 
@@ -245,7 +257,7 @@ export function buildDashboard(
   const dbi = once('dbi', () => dipBuyIndex(trades));
   const dca = once('dca', () => dcaConsistency(trades));
 
-  const model: Omit<DashboardModel, 'insights'> = {
+  const model: Omit<DashboardModel, 'insights' | 'colors'> = {
     empty: inMarket.length === 0,
     tradeCount: trades.length,
     currency,
@@ -267,6 +279,11 @@ export function buildDashboard(
       days: [...days].sort((a, b) => a[0].localeCompare(b[0])),
     },
     monthly: monthlyByTicker(buys, amount, months),
+    monthlySells: monthlyByTicker(
+      trades.filter((t) => t.type === 'SEL'),
+      amount,
+      months,
+    ),
     timeline: timelines(trades, amount),
     concentration: conc,
     dbi,
@@ -292,5 +309,5 @@ export function buildDashboard(
     weekdays: once('weekdays', () => buysByWeekday(trades)),
     sankey: { nodes: nodeNames.map((name) => ({ name })), links },
   };
-  return { ...model, insights: buildInsights(model, trades, today) };
+  return { ...model, insights: buildInsights(model, trades, today), colors: {} };
 }

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { dumpStorage, fixture, freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
+import { dupCopy, dupOriginal } from '../fixtures/cases';
+import { dumpStorage, fixture, freshApp, pdfFixtures, reviewFixture, submitPassword, E2E_PASSWORD } from './helpers';
 
 test.beforeEach(async ({ page }) => freshApp(page));
 
@@ -86,4 +87,33 @@ test('mobile layout has no horizontal scroll @mobile', async ({ page }) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('when an import finishes the result is on screen with one obvious next step', async ({ page }) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  const done = page.getByTestId('import-summary');
+  await expect(done).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'นำเข้าเสร็จแล้ว' })).toBeFocused();
+  // the per-file list is folded away; nothing to decide → the next step is the Dashboard
+  await expect(page.getByTestId('import-details')).not.toHaveAttribute('open', '');
+  await page.getByTestId('next-dashboard').click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByTestId('kpi-strip')).toBeVisible();
+});
+
+test('when something needs deciding, Review is the next step', async ({ page }) => {
+  await page.goto('/import');
+  await page
+    .getByTestId('file-input')
+    .setInputFiles([
+      reviewFixture(`Dime_offshore_confirmationNote_${dupOriginal.taxInvoiceNo}.pdf`),
+      reviewFixture(`Dime_offshore_confirmationNote_${dupCopy.taxInvoiceNo}.pdf`),
+    ]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('decide-banner')).toBeInViewport();
+  await expect(page.getByTestId('next-dashboard')).toHaveCount(0);
+  await page.getByTestId('next-review').click();
+  await expect(page).toHaveURL(/\/review$/);
 });

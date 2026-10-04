@@ -225,6 +225,7 @@ const TxBody = memo(function TxBody({
 }: TxBodyProps) {
   const { t } = useTranslation();
   const cols = colKey.split(',').map((k) => ({ id: k.replace('*', ''), pinned: k.endsWith('*') }));
+  const groupHint = t('tx.groupNet');
   const activeClass =
     'group-focus-visible/scroll:outline-2 group-focus-visible/scroll:-outline-offset-2 group-focus-visible/scroll:outline-ring';
   return (
@@ -276,7 +277,11 @@ const TxBody = memo(function TxBody({
                   );
                 }
                 return (
-                  <td key={c.id} className={cn(base, 'num text-right font-medium')}>
+                  <td
+                    key={c.id}
+                    className={cn(base, 'num text-right font-medium')}
+                    title={SUMMED.has(c.id) ? groupHint : undefined}
+                  >
                     {SUMMED.has(c.id) ? formatDec(row.getValue<string>(c.id), spec.places) : null}
                   </td>
                 );

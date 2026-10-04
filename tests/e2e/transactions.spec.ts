@@ -26,7 +26,14 @@ test.beforeEach(async ({ page }) => freshApp(page));
 test('search, filters, multi-sort, grouping with sums, columns and the excluded toggle', async ({ page }) => {
   await importAll(page);
   const total = await rowCount(page);
-  expect(total).toBe(6); // single (1) + threeRows (3) + the mbox's kept invoice (2)
+  expect(total).toBe(6);
+  // the header splits money in and out; net = bought − sold (never the two added together)
+  const sums = (await page.getByTestId('tx-sum').innerText())
+    .match(/[\d,]+\.\d{2}/g)!
+    .map((x) => Number(x.replace(/,/g, '')));
+  expect(sums).toHaveLength(3);
+  expect(sums[2]).toBeCloseTo(sums[0]! - sums[1]!, 2);
+  expect(sums[1]).toBeGreaterThan(0); // the fixtures include a sale // single (1) + threeRows (3) + the mbox's kept invoice (2)
   // the cancelled duplicate is hidden by default and shown struck through on demand
   await expect(page.locator('[data-testid=tx-row][data-excluded]')).toHaveCount(0);
   await page.getByTestId('show-excluded').check();

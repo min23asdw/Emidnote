@@ -11,7 +11,7 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { TX_COLUMNS } from '@/export/columns';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
 import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
-import { sumCounted } from './filters';
+import { flowSums } from './filters';
 import { useTablePrefs, type GroupBy } from './tablePrefs';
 import { useTxData } from './useTxData';
 import { useTxTable } from './useTxTable';
@@ -50,7 +50,7 @@ export function TransactionsPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const prompt = usePasswordPrompt();
 
-  const totalThb = useMemo(() => sumCounted(leaves, 'totalThb'), [leaves]);
+  const flow = useMemo(() => flowSums(leaves, 'totalThb'), [leaves]);
   // Rows the excluded toggle lets in, before search and filters.
   const inScope = prefs.showExcluded ? rows.length : rows.filter((r) => !r.excludedReason).length;
   const open = openId ? rows.find((r) => r.id === openId) : undefined;
@@ -125,8 +125,8 @@ export function TransactionsPage() {
           <p className="text-sm text-muted-foreground" data-testid="tx-count" data-rows={leaves.length}>
             {t('tx.showing', { shown: leaves.length, total: inScope })}
             {' · '}
-            <span className="num" data-testid="tx-sum">
-              Σ {formatDec(totalThb)} THB
+            <span className="num" data-testid="tx-sum" title={t('tx.flowHint')}>
+              {t('tx.flow', { bought: formatDec(flow.bought), sold: formatDec(flow.sold), net: formatDec(flow.net) })}
             </span>
           </p>
         </div>

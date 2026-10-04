@@ -22,6 +22,12 @@ const SHARE_DP = 20;
  */
 export const DUST_UNITS = '0.000001';
 const DUST = new D(DUST_UNITS);
+/**
+ * …and only when the crumb is under 1% of the units sold: selling 1.4274768 and leaving 0.0000001 is rounding,
+ * selling 0.0000001 out of 0.0000002 is a real partial sale (fast-check found this case).
+ */
+const DUST_SHARE = new D('0.01');
+const isCrumb = (crumb: Dec, sold: Dec): boolean => crumb.gt(0) && crumb.lte(DUST) && crumb.lt(sold.mul(DUST_SHARE));
 const share = (whole: Dec, part: Dec, of: Dec): Dec => whole.mul(part).div(of).toDecimalPlaces(SHARE_DP);
 
 export type Market = Transaction['market'];
@@ -374,12 +380,12 @@ export function runLedger(input: LedgerInput): LedgerResult {
           dust: kind,
         });
       };
-      if (left.gt(0) && left.lte(DUST)) {
+      if (isCrumb(left, sellUnits)) {
         crumb('SHORT', left);
         left = ZERO;
       }
       const rest = method === 'AVERAGE' ? b.pool.units : b.lots.reduce((s, l) => s.plus(l.units), ZERO);
-      if (left.lte(0) && rest.gt(0) && rest.lte(DUST)) {
+      if (left.lte(0) && isCrumb(rest, sellUnits)) {
         crumb('SWEPT', rest);
         if (method === 'AVERAGE') {
           const p = b.pool;
