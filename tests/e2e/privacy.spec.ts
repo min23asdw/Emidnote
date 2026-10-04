@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
 
 // Spec §9.1: zero egress. Every request must be a same-origin asset, and none may happen after load except
-// the app's own worker scripts when an import starts.
+// the app's own code chunks (lazy pages, workers).
 test('makes no request outside its own origin, before or after load', async ({ page, context, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   const requests: string[] = [];
@@ -26,7 +26,8 @@ test('makes no request outside its own origin, before or after load', async ({ p
   expect(foreign).toEqual([]);
   expect(violations).toEqual([]);
   const later = requests.slice(afterLoad).map((u) => new URL(u).pathname);
-  expect(later.every((p) => /\/assets\/(parse|email)\.worker-[\w-]+\.js$/.test(p))).toBe(true);
+  // After load only the app's own built files may be fetched: lazily loaded pages and workers (code-split chunks).
+  expect(later.filter((p) => !/^\/assets\/[\w.-]+\.(js|css)$/.test(p))).toEqual([]);
 });
 
 test('ships a CSP that blocks network connections', async ({ page }) => {

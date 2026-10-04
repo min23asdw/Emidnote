@@ -37,6 +37,7 @@ test('empty dashboard offers import and sample data; every widget renders with a
   await expect(page.getByTestId('insights')).toBeVisible();
   for (const id of WIDGETS) {
     const w = page.getByTestId(`widget-${id}`);
+    await w.scrollIntoViewIfNeeded(); // charts are drawn when they come near the viewport
     await expect(w).toBeVisible();
     // a drawn chart (canvas) or, for the timeline, its SVG rows
     await expect(w.locator(id === 'timeline' ? '[data-testid=timeline-rows] li' : 'canvas').first()).toBeVisible();
@@ -84,6 +85,7 @@ test('real imports: KPIs match the ledger; drill-downs open the filtered Transac
   // few trades: widgets that need more data say so instead of drawing nothing
   await expect(page.getByTestId('empty-dca')).toBeVisible();
 
+  await page.getByTestId('widget-monthly').scrollIntoViewIfNeeded();
   const [png] = await Promise.all([
     page.waitForEvent('download'),
     page.getByTestId('widget-monthly').getByRole('button', { name: 'ดาวน์โหลดเป็นรูป PNG' }).click(),

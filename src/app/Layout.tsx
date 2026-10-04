@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
-import { useDecideCount } from '@/features/review/useReviewData';
+import { useDecideCount } from '@/features/review/useDecideCount';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },

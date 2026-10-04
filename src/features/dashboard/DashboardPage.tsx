@@ -1,18 +1,16 @@
-import { lazy, Suspense, useMemo, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { FileUp, FlaskConical, ShieldCheck, X } from 'lucide-react';
-import { getDb } from '@/db/dexie';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
-import { formatDate } from '@/lib/format';
+import { formatDate } from '@/lib/formatDate';
 import { fileDate } from '@/export/download';
 import { usePrefs } from '@/app/prefs';
-import { useDecideCount } from '@/features/review/useReviewData';
+import { useDecideCount } from '@/features/review/useDecideCount';
 import { setPendingFiles } from '@/features/import/pendingFiles';
-import { buildDashboard, type DashFilters } from './model';
-import { sampleTransactions } from './sample';
+import type { DashFilters } from './model';
+import { useDashboardModel } from './dashboardClient';
 import { Filters, type Preset } from './Filters';
 import { Insights, KpiStrip } from './Summary';
 
@@ -60,36 +58,9 @@ export function DashboardPage() {
   const [dragging, setDragging] = useState(false);
   const today = fileDate();
 
-  const data = useLiveQuery(async () => {
-    const db = getDb();
-    const [documents, transactions, needsReview] = await Promise.all([
-      db.documents.toArray(),
-      db.transactions.toArray(),
-      db.documents.where('parseStatus').equals('needs_review').count(),
-    ]);
-    const counted = transactions.filter((x) => !x.excludedReason);
-    return {
-      transactions,
-      docs: documents.map((d) => ({
-        ...(d.fxNote ? { fxNote: d.fxNote } : {}),
-        ...(d.effectiveDate ? { effectiveDate: d.effectiveDate } : {}),
-        ...(d.voidedBy ? { voidedBy: d.voidedBy } : {}),
-      })),
-      stats: {
-        documents: documents.length,
-        counted: counted.length,
-        needsReview,
-        lastTrade: counted.reduce<string | undefined>((m, x) => (!m || x.tradeDate > m ? x.tradeDate : m), undefined),
-      },
-    };
-  });
-  const sampleTx = useMemo(() => (sample ? sampleTransactions(today) : null), [sample, today]);
-  const txs = sampleTx ?? data?.transactions;
-  const model = useMemo(
-    () => (txs ? buildDashboard(txs, sampleTx ? [] : (data?.docs ?? []), filters, today) : null),
-    [txs, sampleTx, data?.docs, filters, today],
-  );
-  const hasThai = useMemo(() => (txs ?? []).some((x) => x.market === 'TH' && !x.excludedReason), [txs]);
+  // Everything heavy (IndexedDB reads, cost lots, metrics) happens in the dashboard worker.
+  const state = useDashboardModel(filters, sample, today);
+  const model = state?.model ?? null;
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
@@ -98,9 +69,9 @@ export function DashboardPage() {
     navigate('/import');
   };
 
-  if (!data) return null;
+  if (!state) return null;
 
-  if (!sample && data.stats.documents === 0) {
+  if (!sample && state.stats.documents === 0) {
     return (
       <div
         className={cn(
@@ -142,7 +113,7 @@ export function DashboardPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
-        {!sample && <LedgerFacts stats={data.stats} locale={locale} />}
+        {!sample && <LedgerFacts stats={state.stats} locale={locale} />}
       </div>
       {sample && (
         <div
@@ -177,7 +148,7 @@ export function DashboardPage() {
           value={filters}
           preset={preset}
           symbols={model.allSymbols}
-          hasThai={hasThai}
+          hasThai={state.hasThai}
           today={today}
           onChange={(f, p) => {
             setFilters(f);

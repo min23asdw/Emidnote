@@ -3,23 +3,30 @@ import type { ChartTheme } from './charts/theme';
 type Locale = 'th' | 'en';
 const tag = (l: Locale) => (l === 'th' ? 'th-TH' : 'en-GB');
 
+/** Intl formatters are costly to create; one per (locale, options) is kept. */
+const formatters = new Map<string, Intl.NumberFormat>();
+function nf(l: Locale, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${l}|${JSON.stringify(options)}`;
+  let f = formatters.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(tag(l), options);
+    formatters.set(key, f);
+  }
+  return f;
+}
+
 /** 1,234.56 (2 places). */
 export const money = (v: number, l: Locale, places = 2) =>
-  new Intl.NumberFormat(tag(l), { minimumFractionDigits: places, maximumFractionDigits: places }).format(v);
+  nf(l, { minimumFractionDigits: places, maximumFractionDigits: places }).format(v);
 
 /** 12.3K / 1.2M for axes. */
-export const compact = (v: number, l: Locale) =>
-  new Intl.NumberFormat(tag(l), { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+export const compact = (v: number, l: Locale) => nf(l, { notation: 'compact', maximumFractionDigits: 1 }).format(v);
 
 /** 0.1234 → "12.3%". */
 export const pct = (v: number | null, l: Locale, places = 1) =>
   v === null
     ? '–'
-    : new Intl.NumberFormat(tag(l), {
-        style: 'percent',
-        maximumFractionDigits: places,
-        minimumFractionDigits: places,
-      }).format(v);
+    : nf(l, { style: 'percent', maximumFractionDigits: places, minimumFractionDigits: places }).format(v);
 
 /** "2026-03" → "มี.ค. 69" / "Mar 26". */
 export function monthLabel(m: string, l: Locale): string {

@@ -56,10 +56,10 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
           </span>
         )
       }
-      table={{
+      table={() => ({
         columns: [t('dash.col.symbol'), t('dash.col.costTHB'), t('dash.col.weight')],
         rows: (c?.weights ?? []).map((w) => [w.symbol, money(Number(w.costBasisTHB), locale), pct(w.weight, locale)]),
-      }}
+      })}
     >
       {(ref) => (
         <EChart
@@ -126,10 +126,10 @@ export function SankeyWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.sankey.info')}
       empty={m.sankey.links.length === 0 ? t('dash.empty.noHoldings') : null}
       className="col-span-full"
-      table={{
+      table={() => ({
         columns: [t('dash.sankey.from'), t('dash.sankey.to'), t('dash.col.costTHB')],
         rows: m.sankey.links.map((l) => [label(l.source), label(l.target), money(l.value, locale)]),
-      }}
+      })}
     >
       {(ref) => (
         <>
@@ -199,13 +199,13 @@ export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.breakdown.info')}
       empty={m.exchanges.length === 0 ? t('dash.empty.noBuys') : null}
       className="col-span-full lg:col-span-6"
-      table={{
+      table={() => ({
         columns: [t('dash.breakdown.group'), t('dash.col.name'), t('dash.col.amount', { ccy: m.currency })],
         rows: [
           ...m.exchanges.map((x) => [t('dash.breakdown.exchange'), x.name, money(x.value, locale)]),
           ...m.sectors.map((x) => [t('dash.breakdown.sector'), sectorName(x.name), money(x.value, locale)]),
         ],
-      }}
+      })}
     >
       {(ref) => (
         <EChart
@@ -274,7 +274,7 @@ export function TimelineWidget({ m, theme, locale }: WidgetProps) {
       info={t('dash.timeline.info')}
       empty={m.timeline.length === 0 ? t('dash.empty.noBuys') : null}
       className="col-span-full lg:col-span-4"
-      table={{
+      table={() => ({
         columns: [
           t('dash.col.symbol'),
           t('dash.col.buys'),
@@ -287,7 +287,7 @@ export function TimelineWidget({ m, theme, locale }: WidgetProps) {
           money(r.invested, locale),
           r.avg.at(-1) ? money(r.avg.at(-1)![1], locale, 4) : '–',
         ]),
-      }}
+      })}
     >
       {() => (
         <div>

@@ -81,12 +81,25 @@ describe('dashboard model (spec §6.2)', () => {
 
   it('fees, FX, capital, DBI and DCA are present', () => {
     expect(m.fees.months.length).toBe(m.fees.fee.length);
-    expect(m.fx.buys.length).toBe(buys.length);
+    expect(m.fx.days.length).toBe(new Set(buys.map((t) => t.tradeDate)).size);
+    expect(m.fx.days.reduce((s, [, , n]) => s + n, 0)).toBe(buys.length);
     expect(m.capital.thb.at(-1)).toBeCloseTo(m.kpis.invested, 4);
     expect(m.dbi.overall).not.toBeNull();
     expect(m.dbi.points.length).toBeGreaterThan(10);
     expect(m.dca.scores.length).toBeGreaterThan(3);
     expect(m.concentration?.weights.length).toBeGreaterThan(3);
+  });
+
+  it('a memo makes switching currency reuse the ledger and metrics, with identical results', () => {
+    const memo = new Map<string, unknown>();
+    const first = buildDashboard(sample, [], { ...ALL, currency: 'USD' }, TODAY, memo);
+    const size = memo.size;
+    const thb = buildDashboard(sample, [], ALL, TODAY, memo);
+    expect(memo.size).toBe(size); // nothing recomputed
+    expect(thb).toEqual(m);
+    expect(first.dbi).toBe(thb.dbi); // the very same objects
+    buildDashboard(sample, [], { ...ALL, from: '2026-01-01' }, TODAY, memo);
+    expect(memo.size).toBeGreaterThan(size); // a new period is computed afresh
   });
 
   it('USD view shows trade-currency amounts; THB value becomes the secondary figure', () => {

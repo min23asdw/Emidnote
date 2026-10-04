@@ -528,7 +528,7 @@ async function dashboardChecks(db: EmidDB): Promise<[string, boolean, string][]>
     finite(m.dbi.points.flatMap((p) => [p.belowAvg, p.amountTHB])) &&
     finite(m.capital.thb) &&
     finite(m.fees.fee) &&
-    finite(m.fx.buys.map((b) => b[1])) &&
+    finite(m.fx.days.map((d) => d[1])) &&
     finite(m.timeline.flatMap((r) => r.avg.map((a) => a[1])));
   return [
     [

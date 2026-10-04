@@ -60,10 +60,10 @@ export function HeatmapWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.heatmap.info')}
       empty={years.length === 0 ? t('dash.empty.noBuys') : null}
       className="col-span-full"
-      table={{
+      table={() => ({
         columns: [t('dash.col.date'), t('dash.col.amount', { ccy: m.currency })],
         rows: days.map(([d, v]) => [d, money(v, locale)]),
-      }}
+      })}
       extra={
         years.length > 1 && (
           <select
@@ -152,14 +152,14 @@ export function MonthlyWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.monthly.info')}
       empty={m.monthly.series.length === 0 ? t('dash.empty.noBuys') : null}
       className="col-span-full lg:col-span-8"
-      table={{
+      table={() => ({
         columns: [t('dash.col.month'), ...m.monthly.series.map((s) => name(s.name)), t('dash.monthly.cumulative')],
         rows: m.monthly.months.map((mo, i) => [
           monthLabel(mo, locale),
           ...m.monthly.series.map((s) => money(s.data[i]!, locale)),
           money(m.monthly.cumulative[i]!, locale),
         ]),
-      }}
+      })}
     >
       {(ref) => (
         <EChart
@@ -239,14 +239,14 @@ export function CapitalWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.capital.info')}
       empty={m.capital.dates.length === 0 ? t('dash.empty.noTrades') : null}
       className="col-span-full lg:col-span-6"
-      table={{
+      table={() => ({
         columns: [t('dash.col.date'), 'THB', ...(offshore ? ['USD'] : [])],
         rows: m.capital.dates.map((d, i) => [
           d,
           money(m.capital.thb[i]!, locale),
           ...(offshore ? [money(m.capital.ccy[i]!, locale)] : []),
         ]),
-      }}
+      })}
     >
       {(ref) => (
         <EChart
@@ -326,14 +326,14 @@ export function FeesWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.fees.info')}
       empty={m.fees.months.length === 0 ? t('dash.empty.noTrades') : null}
       className="col-span-full lg:col-span-6"
-      table={{
+      table={() => ({
         columns: [t('dash.col.month'), t('dash.fees.fee'), t('dash.fees.pct')],
         rows: m.fees.months.map((mo, i) => [
           monthLabel(mo, locale),
           money(m.fees.fee[i]!, locale),
           pct(m.fees.pct[i]!, locale, 3),
         ]),
-      }}
+      })}
     >
       {(ref) => (
         <EChart
@@ -369,7 +369,7 @@ export function FxWidget({ m, theme, phone }: WidgetProps) {
           name: t('dash.fx.paid'),
           type: 'scatter',
           symbolSize: 5,
-          data: m.fx.buys.map(([d, v, s]) => ({ value: [d, v], name: s })),
+          data: m.fx.days.map(([d, v, n]) => ({ value: [d, v], name: String(n) })),
           itemStyle: { color: theme.info, opacity: 0.7 },
         },
         {
@@ -390,12 +390,12 @@ export function FxWidget({ m, theme, phone }: WidgetProps) {
       id="fx"
       title={t('dash.fx.title')}
       info={t('dash.fx.info')}
-      empty={m.fx.buys.length === 0 ? t('dash.empty.noFx') : null}
+      empty={m.fx.days.length === 0 ? t('dash.empty.noFx') : null}
       className="col-span-full lg:col-span-6"
-      table={{
-        columns: [t('dash.col.date'), t('dash.col.symbol'), t('dash.fx.paid')],
-        rows: m.fx.buys.map(([d, v, s]) => [d, s, v.toFixed(4)]),
-      }}
+      table={() => ({
+        columns: [t('dash.col.date'), t('dash.col.buys'), t('dash.fx.paid')],
+        rows: m.fx.days.map(([d, v, n]) => [d, n, v.toFixed(4)]),
+      })}
     >
       {(ref) => (
         <EChart

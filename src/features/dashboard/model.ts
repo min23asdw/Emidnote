@@ -59,7 +59,8 @@ export interface DashboardModel {
   dbi: { overall: number | null; tickers: DipBuyTicker[]; points: DipBuyPoint[] };
   dca: { scores: DcaScore[]; gapMonths: string[] };
   fees: { months: string[]; fee: number[]; gross: number[]; pct: (number | null)[] };
-  fx: { buys: [ISODate, number, string][]; bot: [ISODate, number][] };
+  /** Effective FX paid per trade day (THB ÷ USD over that day's buys), with the number of buys; BOT notes. */
+  fx: { days: [ISODate, number, number][]; bot: [ISODate, number][] };
   capital: { dates: ISODate[]; thb: number[]; ccy: number[] };
   exchanges: { name: string; value: number }[];
   sectors: { name: Sector | 'Unknown'; value: number }[];
@@ -116,6 +117,19 @@ function monthlyByTicker(buys: Transaction[], amount: (t: Transaction) => number
   };
 }
 
+/** Effective FX per trade day: Σ gross.thb / Σ gross.ccy of that day's offshore buys (≤ one point per day). */
+function fxPerDay(buys: Transaction[]): [ISODate, number, number][] {
+  const days = new Map<ISODate, { thb: number; ccy: number; n: number }>();
+  for (const t of buys) {
+    if (t.market !== 'OFFSHORE' || t.gross.thb === null || num(t.gross.ccy) === 0) continue;
+    const d = days.get(t.tradeDate) ?? { thb: 0, ccy: 0, n: 0 };
+    days.set(t.tradeDate, { thb: d.thb + num(t.gross.thb), ccy: d.ccy + num(t.gross.ccy), n: d.n + 1 });
+  }
+  return [...days]
+    .map(([date, d]) => [date, d.thb / d.ccy, d.n] as [ISODate, number, number])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 /** Each ticker's buys (date, own price, amount) and its moving average cost (spec §6.2 #4). */
 function timelines(trades: Transaction[], amount: (t: Transaction) => number) {
   const bySymbol = new Map<string, Transaction[]>();
@@ -153,7 +167,19 @@ export function buildDashboard(
   docs: readonly Pick<SourceDocument, 'fxNote' | 'effectiveDate' | 'voidedBy'>[],
   f: DashFilters,
   today: ISODate,
+  /**
+   * Results that don't depend on the display currency (cost lots, metrics), kept by the caller between calls with
+   * the same data. Switching THB/USD then only re-sums amounts. The caller clears it when the data changes.
+   */
+  memo?: Map<string, unknown>,
 ): DashboardModel {
+  const scope = JSON.stringify([f.from, f.to, f.symbols, f.market, today]);
+  const once = <T>(name: string, compute: () => T): T => {
+    if (!memo) return compute();
+    const key = `${name}|${scope}`;
+    if (!memo.has(key)) memo.set(key, compute());
+    return memo.get(key) as T;
+  };
   const currency: DashCurrency = f.market === 'TH' ? 'THB' : f.currency;
   const amount = (t: Transaction) => (currency === 'THB' ? num(t.total.thb) : num(t.total.ccy));
   const inMarket = all.filter((t) => !t.excludedReason && t.market === f.market);
@@ -166,18 +192,18 @@ export function buildDashboard(
   const range = dates.length ? { first: dates[0]!, last: dates.at(-1)! } : null;
 
   // Holdings as of the end of the range: the ledger runs over all history up to `to`.
-  const ledger = runLedger({ transactions: upTo, method: 'FIFO' });
-  const conc = concentration(ledger.positions);
+  const ledger = once('ledger', () => runLedger({ transactions: upTo, method: 'FIFO' }));
+  const conc = once('concentration', () => concentration(ledger.positions));
 
-  const fees = feeStats(trades);
+  const fees = once('fees', () => feeStats(trades));
   const fxTotals = buys.reduce(
     (a, t) => (t.gross.thb === null ? a : { thb: a.thb + num(t.gross.thb), ccy: a.ccy + num(t.gross.ccy) }),
     { thb: 0, ccy: 0 },
   );
-  const series = investedSeries(upTo);
+  const series = once('series', () => investedSeries(upTo));
   const shown = series.filter((p) => !f.from || p.date >= f.from);
   const last = series.at(-1);
-  const streak = streaks(trades, today);
+  const streak = once('streaks', () => streaks(trades, today));
   const months = range ? monthsBetween(month(range.first), month(range.last)) : [];
   const boughtMonths = new Set(buys.map((t) => month(t.tradeDate)));
   const buyMonths = buys.length ? monthsBetween(month(buys[0]!.tradeDate), month(buys.at(-1)!.tradeDate)) : [];
@@ -216,8 +242,8 @@ export function buildDashboard(
     .map((d) => [d.effectiveDate!, Number(d.fxNote!.rate)] as [ISODate, number])
     .sort((a, b) => a[0].localeCompare(b[0]));
 
-  const dbi = dipBuyIndex(trades);
-  const dca = dcaConsistency(trades);
+  const dbi = once('dbi', () => dipBuyIndex(trades));
+  const dca = once('dca', () => dcaConsistency(trades));
 
   const model: Omit<DashboardModel, 'insights'> = {
     empty: inMarket.length === 0,
@@ -252,9 +278,7 @@ export function buildDashboard(
       pct: fees.byMonth.map((x) => x.pct),
     },
     fx: {
-      buys: buys
-        .filter((t) => t.impliedFx && t.market === 'OFFSHORE')
-        .map((t) => [t.tradeDate, Number(t.impliedFx), t.symbol] as [ISODate, number, string]),
+      days: once('fxDays', () => fxPerDay(buys)),
       bot: fxBot,
     },
     capital: {
@@ -264,8 +288,8 @@ export function buildDashboard(
     },
     exchanges: [...exchanges].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
     sectors: [...sectors].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
-    sizes: tradeSizeHistogram(trades),
-    weekdays: buysByWeekday(trades),
+    sizes: once('sizes', () => tradeSizeHistogram(trades)),
+    weekdays: once('weekdays', () => buysByWeekday(trades)),
     sankey: { nodes: nodeNames.map((name) => ({ name })), links },
   };
   return { ...model, insights: buildInsights(model, trades, today) };

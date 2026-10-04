@@ -1,0 +1,35 @@
+import type { ISODate } from '@/domain/types';
+import type { DashboardModel, DashFilters } from '@/features/dashboard/model';
+
+/** Ledger facts shown above the Dashboard (and used by tests). */
+export interface LedgerStats {
+  documents: number;
+  counted: number;
+  needsReview: number;
+  lastTrade?: ISODate;
+}
+
+/**
+ * `version` is a cheap signature of the database (row counts) computed on the main thread by a live query; the
+ * worker re-reads IndexedDB only when it changes.
+ */
+export type DashToWorker =
+  | { type: 'model'; id: number; version: string; filters: DashFilters; today: ISODate; sample: boolean }
+  | { type: 'decide'; id: number; version: string };
+
+export type ModelSection = Exclude<keyof DashboardModel, 'empty' | 'tradeCount' | 'currency'>;
+
+export type DashFromWorker =
+  | {
+      type: 'model';
+      id: number;
+      model: DashboardModel;
+      /** Hash of each section, so the page can keep unchanged sections (and their charts) as they are. */
+      hashes: Partial<Record<ModelSection, string>>;
+      stats: LedgerStats;
+      hasThai: boolean;
+      /** Where the time went, for the performance test. */
+      ms: { read: number; build: number };
+    }
+  | { type: 'decide'; id: number; count: number }
+  | { type: 'error'; id: number; message: string };

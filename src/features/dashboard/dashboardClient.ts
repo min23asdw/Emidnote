@@ -1,0 +1,89 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { getDb } from '@/db/dexie';
+import type { ISODate } from '@/domain/types';
+import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from '@/workers/dashboardProtocol';
+import type { DashboardModel, DashFilters } from './model';
+
+type Request = DashToWorker extends infer M ? (M extends { id: number } ? Omit<M, 'id'> : never) : never;
+
+let worker: Worker | null = null;
+let nextId = 0;
+const pending = new Map<number, (m: DashFromWorker) => void>();
+
+function getWorker(): Worker {
+  if (!worker) {
+    worker = new Worker(new URL('../../workers/dashboard.worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e: MessageEvent<DashFromWorker>) => {
+      pending.get(e.data.id)?.(e.data);
+      pending.delete(e.data.id);
+    };
+  }
+  return worker;
+}
+
+/** One request to the shared dashboard worker. */
+export function ask(req: Request): Promise<DashFromWorker> {
+  const id = ++nextId;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    getWorker().postMessage({ ...req, id } as DashToWorker);
+  });
+}
+
+/**
+ * A cheap live signature of the database: row counts, plus the audit log (every Review decision and edit adds an
+ * entry). When it changes the worker re-reads IndexedDB; otherwise it reuses what it read last time.
+ */
+export function useDbVersion(): string | undefined {
+  return useLiveQuery(async () => {
+    const db = getDb();
+    const counts = await Promise.all([
+      db.documents.count(),
+      db.documents.where('parseStatus').equals('needs_review').count(),
+      db.transactions.count(),
+      db.cancellations.count(),
+      db.audit.count(),
+    ]);
+    return counts.join(':');
+  });
+}
+
+export interface DashboardState {
+  model: DashboardModel;
+  stats: LedgerStats;
+  hasThai: boolean;
+}
+
+/**
+ * The Dashboard model, computed in the worker. Sections whose hash did not change keep their previous object, so
+ * the charts drawing them are not redrawn (e.g. switching THB/USD leaves the FX, fee and DCA charts alone).
+ */
+export function useDashboardModel(filters: DashFilters, sample: boolean, today: ISODate): DashboardState | null {
+  const version = useDbVersion();
+  const [state, setState] = useState<DashboardState | null>(null);
+  const prev = useRef<{ model: DashboardModel; hashes: Partial<Record<ModelSection, string>> } | null>(null);
+
+  useEffect(() => {
+    if (version === undefined) return;
+    let current = true;
+    void ask({ type: 'model', version, filters, today, sample }).then((r) => {
+      if (!current || r.type !== 'model') return;
+      const old = prev.current;
+      const model = { ...r.model } as Record<string, unknown>;
+      if (old) {
+        for (const [k, h] of Object.entries(r.hashes)) {
+          if (old.hashes[k as ModelSection] === h) model[k] = old.model[k as keyof DashboardModel];
+        }
+      }
+      prev.current = { model: model as unknown as DashboardModel, hashes: r.hashes };
+      (globalThis as { __dashMs?: unknown[] }).__dashMs?.push(r.ms);
+      setState({ model: model as unknown as DashboardModel, stats: r.stats, hasThai: r.hasThai });
+    });
+    return () => {
+      current = false;
+    };
+  }, [version, filters, sample, today]);
+
+  return state;
+}

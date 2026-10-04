@@ -41,21 +41,35 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
     }),
     [overall, theme, t],
   );
-  const scatter = useMemo(
-    () => ({
+  const scatter = useMemo(() => {
+    // x = how the buy price compared with the average cost before it: left = cheaper, right = dearer.
+    const vsAvg = (p: (typeof points)[number]) => -p.belowAvg;
+    const side = (v: number) =>
+      Math.abs(v) < 0.0005
+        ? t('dash.dbi.atAvg')
+        : t(v < 0 ? 'dash.dbi.lower' : 'dash.dbi.higher', { pct: pct(Math.abs(v), locale, Math.abs(v) < 0.1 ? 1 : 0) });
+    const dot = (p: (typeof points)[number]) => ({ value: [vsAvg(p), p.amountTHB], name: p.symbol, date: p.date });
+    return {
+      legend: { top: 0, textStyle: { color: theme.muted } },
       tooltip: {
         ...tooltipStyle(theme),
         formatter: (p: { data: { value: [number, number]; name: string; date: string } }) =>
-          `${p.data.name} · ${p.data.date}<br/>${t('dash.dbi.belowAvg')}: ${pct(p.data.value[0], locale)}<br/>฿${money(p.data.value[1], locale)}`,
+          `${p.data.name} · ${p.data.date}<br/>${t('dash.dbi.bought')} ${side(p.data.value[0])}<br/>฿${money(p.data.value[1], locale)}`,
       },
-      grid: { left: 8, right: 16, top: 16, bottom: 28, containLabel: true },
+      grid: { left: 8, right: 16, top: 32, bottom: 28, containLabel: true },
       xAxis: {
         type: 'value',
-        name: t('dash.dbi.belowAvg'),
+        name: t('dash.dbi.axis'),
         nameLocation: 'middle',
         nameGap: 24,
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
+        axisLabel: {
+          ...axisStyle(theme).axisLabel,
+          formatter: (v: number) =>
+            v === 0
+              ? t('dash.dbi.atAvgShort')
+              : t(v < 0 ? 'dash.dbi.lowerShort' : 'dash.dbi.higherShort', { pct: pct(Math.abs(v), locale, 0) }),
+        },
       },
       yAxis: {
         type: 'value',
@@ -64,26 +78,33 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
       },
       series: [
         {
+          name: t('dash.dbi.legendLower'),
           type: 'scatter',
-          symbolSize: 6,
-          data: points.map((p) => ({
-            value: [p.belowAvg, p.amountTHB],
-            name: p.symbol,
-            date: p.date,
-            itemStyle: { color: p.belowAvg > 0 ? theme.positive : theme.muted },
-          })),
+          symbolSize: 7,
+          large: true, // thousands of buys: draw them in one batch
+          largeThreshold: 2000,
+          itemStyle: { color: theme.positive },
+          data: points.filter((p) => vsAvg(p) < 0).map(dot),
           markLine: {
             symbol: 'none',
             silent: true,
-            lineStyle: { color: theme.border },
+            lineStyle: { color: theme.muted, type: 'dashed' },
             data: [{ xAxis: 0 }],
             label: { show: false },
           },
         },
+        {
+          name: t('dash.dbi.legendHigher'),
+          type: 'scatter',
+          symbolSize: 7,
+          large: true, // thousands of buys: draw them in one batch
+          largeThreshold: 2000,
+          itemStyle: { color: theme.negative },
+          data: points.filter((p) => vsAvg(p) >= 0).map(dot),
+        },
       ],
-    }),
-    [points, theme, locale, t],
-  );
+    };
+  }, [points, theme, locale, t]);
   const leaders = tickers.filter((x) => x.dbi !== null).slice(0, 5);
   return (
     <ChartCard
@@ -92,7 +113,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.dbi.info')}
       empty={overall === null ? t('dash.empty.dbi') : null}
       className="col-span-full"
-      table={{
+      table={() => ({
         columns: [
           t('dash.col.symbol'),
           t('dash.col.buys'),
@@ -109,7 +130,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
           x.dbi === null ? '–' : x.dbi.toFixed(0),
           pct(x.avgDownDepth, locale),
         ]),
-      }}
+      })}
     >
       {(ref) => (
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
@@ -178,7 +199,7 @@ export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.dca.info')}
       empty={scores.length === 0 ? t('dash.empty.dca') : null}
       className="col-span-full lg:col-span-6"
-      table={{
+      table={() => ({
         columns: [
           t('dash.col.symbol'),
           t('dash.dca.days'),
@@ -193,7 +214,7 @@ export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
           s.cvAmount.toFixed(2),
           s.score.toFixed(0),
         ]),
-      }}
+      })}
     >
       {(ref) => (
         <>
@@ -247,7 +268,7 @@ export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
       info={t('dash.sizes.info')}
       empty={m.kpis.buys === 0 ? t('dash.empty.noBuys') : null}
       className="col-span-full lg:col-span-6"
-      table={{ columns: [t('dash.sizes.bin'), t('dash.col.buys')], rows: bins.map((b) => [label(b), b.count]) }}
+      table={() => ({ columns: [t('dash.sizes.bin'), t('dash.col.buys')], rows: bins.map((b) => [label(b), b.count]) })}
     >
       {(ref) => (
         <EChart
@@ -284,10 +305,10 @@ export function WeekdayWidget({ m, theme, phone }: WidgetProps) {
       info={t('dash.weekday.info')}
       empty={m.kpis.buys === 0 ? t('dash.empty.noBuys') : null}
       className="col-span-full lg:col-span-6"
-      table={{
+      table={() => ({
         columns: [t('dash.weekday.day'), t('dash.col.buys')],
         rows: days.map((d, i) => [d, m.weekdays[i] ?? 0]),
-      }}
+      })}
     >
       {(ref) => (
         <EChart

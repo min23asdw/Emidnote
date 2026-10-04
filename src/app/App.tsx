@@ -1,10 +1,22 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { ImportPage } from '@/features/import/ImportPage';
-import { TransactionsPage } from '@/features/transactions/TransactionsPage';
-import { ReviewPage } from '@/features/review/ReviewPage';
-import { SettingsPage } from '@/features/settings/SettingsPage';
+
+/**
+ * Routes other than the Dashboard load on first visit, so the first paint doesn't parse the table, review, import
+ * and backup code (TanStack Table, zod, …). Everything is precached by the service worker, so it works offline.
+ */
+const ImportPage = lazy(() => import('@/features/import/ImportPage').then((m) => ({ default: m.ImportPage })));
+const TransactionsPage = lazy(() =>
+  import('@/features/transactions/TransactionsPage').then((m) => ({ default: m.TransactionsPage })),
+);
+const ReviewPage = lazy(() => import('@/features/review/ReviewPage').then((m) => ({ default: m.ReviewPage })));
+const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+
+const page = (node: ReactNode) => (
+  <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />}>{node}</Suspense>
+);
 
 // Spec §10.1 information architecture.
 const router = createBrowserRouter([
@@ -13,10 +25,10 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <DashboardPage /> },
-      { path: 'import', element: <ImportPage /> },
-      { path: 'transactions', element: <TransactionsPage /> },
-      { path: 'review', element: <ReviewPage /> },
-      { path: 'settings', element: <SettingsPage /> },
+      { path: 'import', element: page(<ImportPage />) },
+      { path: 'transactions', element: page(<TransactionsPage />) },
+      { path: 'review', element: page(<ReviewPage />) },
+      { path: 'settings', element: page(<SettingsPage />) },
     ],
   },
 ]);

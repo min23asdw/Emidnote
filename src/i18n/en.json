@@ -710,7 +710,17 @@
       "vsAvg": "Below average cost",
       "depth": "Average dip depth",
       "offline": "Measured against prices you traded at, not the market (the app fetches no prices).",
-      "info": "DBI = 100 × (½ share of buys more than 2% below your previous trade price + ½ share of buys below your average cost), weighted by money invested per ticker. Each dot is a buy; right of zero = below your average cost."
+      "info": "DBI = 100 × (½ share of buys more than 2% below your previous trade price + ½ share of buys below your average cost), weighted by money invested per ticker. Scatter: each dot is a buy. Green on the left = below your average cost (a dip buy); red on the right = above it. The further from the middle line, the bigger the gap; height is the amount bought.",
+      "axis": "Buy price vs your average cost at the time",
+      "bought": "Bought",
+      "atAvg": "at your average cost",
+      "lower": "{{pct}} below your average cost",
+      "higher": "{{pct}} above your average cost",
+      "atAvgShort": "at cost",
+      "lowerShort": "{{pct}} lower",
+      "higherShort": "{{pct}} higher",
+      "legendLower": "Bought below cost (dip)",
+      "legendHigher": "Bought above cost"
     },
     "dca": {
       "title": "DCA consistency",

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, Download, Info, Table2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -18,7 +18,8 @@ interface ChartCardProps {
   info: string;
   /** Message when there is not enough data; the chart and table are not shown. */
   empty?: string | null;
-  table: TableData;
+  /** Built only when the user opens the table view (formatting every row up front was a measurable cost). */
+  table: () => TableData;
   className?: string;
   /** Badges or controls shown next to the title. */
   extra?: ReactNode;
@@ -30,11 +31,34 @@ interface ChartCardProps {
  * Spec §10.4 ChartCard: title + info, "view as table" (accessible fallback, spec §10.4), PNG export and an empty
  * state for every widget (spec §13 M5).
  */
+/**
+ * Charts mount when their card comes within 400px of the viewport, so opening the Dashboard draws only what is on
+ * screen (13 ECharts instances at once was the largest cost of the first paint). Once drawn, a chart stays.
+ */
+function useNearViewport(): [observe: (el: HTMLElement | null) => void, seen: boolean] {
+  const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  const observe = useCallback((el: HTMLElement | null) => {
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    io.observe(el);
+  }, []);
+  return [observe, seen];
+}
+
 export function ChartCard({ id, title, info, empty, table, className, extra, children }: ChartCardProps) {
   const { t } = useTranslation();
   const [asTable, setAsTable] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [chart, setChart] = useState<EChartHandle | null>(null);
+  const [observe, seen] = useNearViewport();
 
   const png = () => {
     const url = chart?.toPng();
@@ -44,6 +68,7 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
 
   return (
     <section
+      ref={observe}
       className={cn('min-w-0 rounded-card border bg-card p-4 shadow-sm', className)}
       aria-labelledby={`w-${id}`}
       data-testid={`widget-${id}`}
@@ -99,33 +124,41 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
           {empty}
         </p>
       ) : asTable ? (
-        <div className="max-h-96 overflow-auto rounded-lg border" data-testid={`table-${id}`}>
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
-              <tr>
-                {table.columns.map((c, i) => (
-                  <th key={c} scope="col" className={cn('px-3 py-2 font-medium', i === 0 ? 'text-left' : 'text-right')}>
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {table.rows.map((r, i) => (
-                <tr key={i}>
-                  {r.map((v, j) => (
-                    <td key={j} className={cn('px-3 py-1.5', j === 0 ? 'text-left' : 'num text-right')}>
-                      {v}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
+        <TableView id={id} data={table()} />
+      ) : seen ? (
         children(setChart)
+      ) : (
+        <div className="h-60 animate-pulse rounded-lg bg-muted/60" aria-hidden />
       )}
     </section>
+  );
+}
+
+function TableView({ id, data }: { id: string; data: TableData }) {
+  return (
+    <div className="max-h-96 overflow-auto rounded-lg border" data-testid={`table-${id}`}>
+      <table className="w-full text-sm">
+        <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
+          <tr>
+            {data.columns.map((c, i) => (
+              <th key={c} scope="col" className={cn('px-3 py-2 font-medium', i === 0 ? 'text-left' : 'text-right')}>
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y">
+          {data.rows.map((r, i) => (
+            <tr key={i}>
+              {r.map((v, j) => (
+                <td key={j} className={cn('px-3 py-1.5', j === 0 ? 'text-left' : 'num text-right')}>
+                  {v}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

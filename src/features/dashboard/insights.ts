@@ -64,7 +64,7 @@ export function buildInsights(
     out.push({ key: 'streakRecord', months: m.kpis.streak });
 
   // 5. The month with the cheapest effective FX paid.
-  if (m.kpis.avgFx && m.fx.buys.length >= 6) {
+  if (m.kpis.avgFx && m.fx.days.length >= 6) {
     const perMonth = new Map<string, { thb: number; ccy: number }>();
     for (const t of buys) {
       if (!t.gross.thb || t.market !== 'OFFSHORE') continue;
