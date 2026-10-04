@@ -190,7 +190,7 @@ describe('buildTaxModel', () => {
   });
 
   it('reports what the planner needs', () => {
-    eq(model.recentIncomeUSD(2025), '0');
+    eq(model.recentIncomeUSD[2025], '0');
     expect(new Decimal(model.unrealizedLossTHB).gte(0)).toBe(true);
     expect(model.hasOptionGains).toBe(false);
     expect(model.hasZeroCostRewardSales).toBe(false);
@@ -235,7 +235,7 @@ describe('buildTaxModel', () => {
     expect(m.allocation.allocations[0]).toMatchObject({ fx: '33', fxSource: 'TABLE' });
     // principal (estimated from the purchases) or the simulated draft rule: nothing here is taxable
     expect(m.allocation.allocations[0]!.parts.every((p) => !p.taxable)).toBe(true);
-    eq(m.recentIncomeUSD(2025), '12'); // the 5 USD sent home came out of principal, so all 12 of income is still abroad
+    eq(m.recentIncomeUSD[2025], '12'); // the 5 USD sent home came out of principal, so all 12 of income is still abroad
     expect(m.years[0]!.resident).toBeNull();
   });
 });

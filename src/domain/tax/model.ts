@@ -67,8 +67,13 @@ export interface TaxModel {
   years: TaxYearResult[];
   /** Pool balances now, by kind (USD). */
   balances: Record<PoolKind, DecStr>;
-  /** Income of `year` and `year − 1` still held abroad (USD), for the draft-rule scenario. */
-  recentIncomeUSD: (year: number) => DecStr;
+  /**
+   * Per listed year: income of that year and the one before still held abroad (USD), for the draft-rule scenario.
+   * Plain data (not a function) so the model can come back from the tax worker.
+   */
+  recentIncomeUSD: Record<number, DecStr>;
+  /** THB per USD of the latest offshore trade: the planner's default rate when nothing has been sent home. */
+  lastTradeFx: DecStr | null;
   /** Unrealized losses of offshore holdings at the last own trade price (THB, positive). */
   unrealizedLossTHB: DecStr;
   /** Offshore option sales: income class to check (spec §7.1). */
@@ -114,9 +119,18 @@ function yearsOf(input: TaxModelInput, allocation: AllocatorResult, saleDates: r
   return [...ys].filter((y) => y >= 2024).sort((a, b) => a - b);
 }
 
-export function buildTaxModel(input: TaxModelInput): TaxModel {
+/**
+ * `memo` (optional) keeps the FIFO/average ledger between calls for the same transactions: it depends only on them
+ * and the cost method, and it is the largest cost (performance audit: 379 ms of 617 at 20,000 rows). The caller
+ * must drop the memo when the transactions change.
+ */
+export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>): TaxModel {
   const offshore = input.transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE');
-  const ledger = runLedger({ transactions: offshore, method: input.settings.costMethod });
+  const ledgerKey = `ledger:${input.settings.costMethod}`;
+  const ledger =
+    (memo?.get(ledgerKey) as LedgerResult | undefined) ??
+    runLedger({ transactions: offshore, method: input.settings.costMethod });
+  memo?.set(ledgerKey, ledger);
   const fromStatements = dividendsFromStatements(input.statements ?? [], input.dividends);
   const dividends = [...input.dividends, ...fromStatements.estimates].sort((a, b) =>
     a.payDate.localeCompare(b.payDate),
@@ -178,12 +192,19 @@ export function buildTaxModel(input: TaxModelInput): TaxModel {
 
   const balances = { PRE2024: ZERO, PRINCIPAL: ZERO, GAIN: ZERO, DIV: ZERO, INTEREST: ZERO };
   for (const p of allocation.pools) balances[p.kind] = balances[p.kind].plus(p.balanceUSD);
-  const recentIncomeUSD = (year: number) =>
-    str(
-      allocation.pools
-        .filter((p) => p.kind !== 'PRE2024' && p.kind !== 'PRINCIPAL' && p.year !== null && p.year >= year - 1)
-        .reduce((s, p) => s.plus(p.balanceUSD), ZERO),
-    );
+  const recentIncomeUSD = Object.fromEntries(
+    years.map((y) => [
+      y.year,
+      str(
+        allocation.pools
+          .filter((p) => p.kind !== 'PRE2024' && p.kind !== 'PRINCIPAL' && p.year !== null && p.year >= y.year - 1)
+          .reduce((s, p) => s.plus(p.balanceUSD), ZERO),
+      ),
+    ]),
+  );
+  const lastTrade = offshore
+    .filter((t) => t.impliedFx)
+    .reduce<Transaction | null>((b, t) => (!b || t.tradeDate >= b.tradeDate ? t : b), null);
 
   const loss = unrealized(ledger.positions).reduce(
     (s, u) => (new D(u.unrealizedTHB).lt(0) ? s.plus(new D(u.unrealizedTHB).neg()) : s),
@@ -207,6 +228,7 @@ export function buildTaxModel(input: TaxModelInput): TaxModel {
     years,
     balances: Object.fromEntries(Object.entries(balances).map(([k, v]) => [k, str(v)])) as Record<PoolKind, DecStr>,
     recentIncomeUSD,
+    lastTradeFx: lastTrade?.impliedFx ?? null,
     unrealizedLossTHB: str(loss),
     hasOptionGains: offshore.some((t) => t.instrument === 'OPTION' && (t.type === 'SEL' || t.type === 'EXP')),
     hasZeroCostRewardSales: ledger.lots.some((l) => l.zeroCostReward && sold.has(l.id)),

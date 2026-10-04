@@ -435,6 +435,7 @@
     "fxPartCol": "From the exchange rate (THB)",
     "sellInvoice": "Sale invoice",
     "note": "Note",
-    "minus": "sold {{proceeds}} − cost {{cost}}"
+    "minus": "sold {{proceeds}} − cost {{cost}}",
+    "more": "Show {{count}} more ({{left}} left)"
   }
 }

@@ -1,69 +1,90 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
-import type { DecStr, ISODate, Transaction } from '@/domain/types';
-import { buildTaxModel, type TaxModel } from '@/domain/tax/model';
+import type { DecStr, ISODate } from '@/domain/types';
 import { todayBangkok } from '@/domain/tax/w8ben';
-import type { StatementPoint } from '@/domain/tax/statementDividends';
 import type { CashMovement, Dividend, TaxSettings, TaxYear } from '@/domain/tax/types';
+import type { TaxFromWorker, TaxToWorker, TaxView } from '@/workers/taxProtocol';
 import { readFxByDate, readTaxRecords, readTaxSettings } from './taxStore';
 import { useTaxSession } from './taxSession';
 
+/** The user's own tax records: small, read on the main thread. Transactions and statements stay in the worker. */
 export interface TaxRaw {
-  transactions: Transaction[];
   movements: CashMovement[];
   dividends: Dividend[];
   taxYears: TaxYear[];
   settings: TaxSettings;
   fx: Map<ISODate, DecStr>;
-  /** Monthly statement summaries (dividends to date), from the documents table. */
-  statements: StatementPoint[];
   /** Stored rows that failed validation and were left out. */
   rejected: number;
 }
 
 export interface TaxData {
   raw: TaxRaw;
-  model: TaxModel;
+  model: TaxView;
   today: ISODate;
 }
 
+let worker: Worker | null = null;
+let nextId = 0;
+const pending = new Map<number, (m: TaxFromWorker) => void>();
+
+function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
+  worker ??= (() => {
+    const w = new Worker(new URL('../../workers/tax.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<TaxFromWorker>) => {
+      pending.get(e.data.id)?.(e.data);
+      pending.delete(e.data.id);
+    };
+    return w;
+  })();
+  const id = ++nextId;
+  return new Promise((resolve) => {
+    pending.set(id, resolve);
+    worker!.postMessage({ ...req, id } satisfies TaxToWorker);
+  });
+}
+
 /**
- * Everything the Tax page needs. The engine runs on the main thread: it reads only the transaction table (no PDFs)
- * and the ledger at real size takes a few milliseconds (DECISIONS.md, M6).
+ * Everything the Tax page needs. The engine runs in a worker (performance audit): the page reads its small records
+ * plus a cheap signature of the ledger tables, and the worker re-reads transactions only when that signature changes.
+ * While a new model is on its way the previous one stays on screen, so a save never blanks the page.
  */
 export function useTaxData(): TaxData | undefined {
-  const raw = useLiveQuery(async (): Promise<TaxRaw> => {
+  const raw = useLiveQuery(async () => {
     const db = getDb();
-    const [transactions, records, settings, fx, statementDocs] = await Promise.all([
-      db.transactions.toArray(),
+    const [records, settings, fx, counts] = await Promise.all([
       readTaxRecords(db),
       readTaxSettings(db),
       readFxByDate(db),
-      db.documents.where('docType').equals('OFFSHORE_MONTHLY_STATEMENT').toArray(),
+      // Every import, Review decision and edit changes one of these.
+      Promise.all([db.transactions.count(), db.documents.count(), db.audit.count(), db.cancellations.count()]),
     ]);
-    const statements = statementDocs
-      .filter((d) => d.statement && !d.ignoredAt)
-      .map((d): StatementPoint => ({ ...d.statement!, documentId: d.id }));
-    return { transactions, ...records, settings, fx, statements };
+    return { raw: { ...records, settings, fx } satisfies TaxRaw, version: counts.join(':') };
   });
   const draftTwoYear = useTaxSession((s) => s.draftTwoYear);
   const today = todayBangkok();
-  const model = useMemo(
-    () =>
-      raw &&
-      buildTaxModel({
-        transactions: raw.transactions,
-        movements: raw.movements,
-        dividends: raw.dividends,
-        taxYears: raw.taxYears,
-        settings: raw.settings,
-        draftTwoYear,
-        fxByDate: raw.fx,
-        statements: raw.statements,
-        today,
-      }),
-    [raw, draftTwoYear, today],
-  );
-  return raw && model ? { raw, model, today } : undefined;
+  const [state, setState] = useState<{ raw: TaxRaw; model: TaxView } | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!raw) return;
+    let current = true;
+    const { movements, dividends, taxYears, settings, fx } = raw.raw;
+    void ask({
+      version: raw.version,
+      input: { movements, dividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
+    }).then((r) => {
+      if (!current) return;
+      if (r.type === 'model') setState({ raw: raw.raw, model: r.model });
+      else setFailure(r.message);
+    });
+    return () => {
+      current = false;
+    };
+  }, [raw, draftTwoYear, today]);
+
+  // Thrown during render so TaxErrorBoundary shows its recovery card (a rejected promise would go unseen).
+  if (failure) throw new Error(`tax engine: ${failure}`);
+  return state ? { raw: state.raw, model: state.model, today } : undefined;
 }

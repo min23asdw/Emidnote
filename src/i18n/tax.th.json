@@ -431,6 +431,7 @@
     "fxPartCol": "ส่วนที่มาจากค่าเงิน (บาท)",
     "sellInvoice": "เลขใบกำกับตอนขาย",
     "note": "หมายเหตุ",
-    "minus": "ขาย {{proceeds}} − ทุน {{cost}}"
+    "minus": "ขาย {{proceeds}} − ทุน {{cost}}",
+    "more": "แสดงอีก {{count}} รายการ (เหลือ {{left}})"
   }
 }

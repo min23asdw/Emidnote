@@ -185,4 +185,18 @@ describe('the tax model uses the estimate only without recorded transfers', () =
     });
     expect(m.principal).toMatchObject({ source: 'RECORDED', totalUSD: '500', totalTHB: '17500' });
   });
+
+  it('reuses the ledger from the memo for the same transactions, per cost method (performance audit)', () => {
+    const memo = new Map<string, unknown>();
+    const input = { ...base, transactions: trades, movements: [] };
+    const a = buildTaxModel(input, memo);
+    const b = buildTaxModel(
+      { ...input, taxYears: [{ year: 2025, otherIncome: [], deductions: [], residentDays: 200 }] },
+      memo,
+    );
+    expect(b.ledger).toBe(a.ledger);
+    const c = buildTaxModel({ ...input, settings: { ...DEFAULT_TAX_SETTINGS, costMethod: 'AVERAGE' } }, memo);
+    expect(c.ledger).not.toBe(a.ledger);
+    expect(c.ledger.method).toBe('AVERAGE');
+  });
 });

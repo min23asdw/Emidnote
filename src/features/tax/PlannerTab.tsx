@@ -19,11 +19,7 @@ const NUM = /^\d+(\.\d+)?$/;
 function defaultFx(data: TaxData): string {
   const a = [...data.model.allocation.allocations].reverse().find((x) => new Decimal(x.fx).gt(0));
   if (a) return new Decimal(a.fx).toFixed(2);
-  const last = [...data.raw.transactions]
-    .filter((t) => t.market === 'OFFSHORE' && t.impliedFx && !t.excludedReason)
-    .sort((x, y) => x.tradeDate.localeCompare(y.tradeDate))
-    .pop();
-  return last?.impliedFx ? new Decimal(last.impliedFx).toFixed(2) : '';
+  return data.model.lastTradeFx ? new Decimal(data.model.lastTradeFx).toFixed(2) : '';
 }
 
 /**
@@ -80,7 +76,7 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
             needNowTHB: NUM.test(needNow) ? needNow : '0',
             exemptUSD,
             incomeUSD,
-            recentIncomeUSD: model.recentIncomeUSD(result.year),
+            recentIncomeUSD: model.recentIncomeUSD[result.year] ?? '0',
             unrealizedLossTHB: model.unrealizedLossTHB,
           })
         : null,

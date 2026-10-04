@@ -14,6 +14,7 @@ import type { TaxData } from './useTaxData';
 import { Note, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const fx = (v: string | null) => (v ? formatDec(v, 4) : '–');
+const PAGE = 50;
 
 /**
  * "What did I invest, what did I sell, at what rates?" (user feedback; spec §7.6 item 6). The yearly picture first,
@@ -25,6 +26,14 @@ export function SalesTab({ data, result }: { data: TaxData; result: TaxYearResul
   const { sales, principal } = data.model;
   const rows = sales.rows.filter((r) => r.sellDate.startsWith(String(result.year)));
   const [busy, setBusy] = useState(false);
+  // A busy year has thousands of sales; draw a page at a time (performance audit: drawing them all froze the page
+  // for about a second on every year switch). The Excel file always has every sale.
+  const [shown, setShown] = useState(PAGE);
+  const [shownYear, setShownYear] = useState(result.year);
+  if (shownYear !== result.year) {
+    setShownYear(result.year);
+    setShown(PAGE);
+  }
   const year = yearLabel(result.year, locale);
   const method = t(`tax.settings.${data.raw.settings.costMethod === 'AVERAGE' ? 'average' : 'fifo'}`);
 
@@ -89,10 +98,15 @@ export function SalesTab({ data, result }: { data: TaxData; result: TaxYearResul
           <p className="text-sm text-muted-foreground">{t('tax.sales.noneYear', { year })}</p>
         ) : (
           <ul className="space-y-2">
-            {rows.map((r) => (
+            {rows.slice(0, shown).map((r) => (
               <SaleItem key={r.txId} r={r} locale={locale} />
             ))}
           </ul>
+        )}
+        {rows.length > shown && (
+          <Button variant="secondary" size="sm" onClick={() => setShown((n) => n + PAGE)} data-testid="sales-more">
+            {t('tax.sales.more', { count: Math.min(PAGE, rows.length - shown), left: rows.length - shown })}
+          </Button>
         )}
         <Note>{t('tax.sales.howToUse')}</Note>
       </Card>
