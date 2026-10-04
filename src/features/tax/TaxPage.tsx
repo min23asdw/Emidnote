@@ -1,10 +1,8 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { FileUp } from 'lucide-react';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { usePrefs } from '@/app/prefs';
-import { useHasDocuments } from '@/app/useHasDocuments';
 import { Card } from '@/components/ui/card';
 import { useTaxData } from './useTaxData';
 import { useTaxSession } from './taxSession';
@@ -45,7 +43,6 @@ export function TaxPage() {
 
   const go = (next: TaxTool) => setParams({ tool: next }, { replace: true, preventScrollReset: true });
   const result = data?.model.years.find((y) => y.year === year) ?? data?.model.years[data.model.years.length - 1];
-  const hasDocuments = useHasDocuments();
   // Keyboard tab changes move focus after the new panel has rendered.
   const focusTab = useRef<TaxTool | null>(null);
   useEffect(() => {
@@ -58,25 +55,6 @@ export function TaxPage() {
   useEffect(() => {
     if (ready && requested && location.hash === '#tools') document.getElementById('tools')?.scrollIntoView();
   }, [ready, requested]);
-
-  // Opened by URL before anything was imported: the nav item is disabled, and so is the page.
-  if (hasDocuments === false) {
-    return (
-      <div className="mx-auto max-w-4xl space-y-4">
-        <h1 className="text-2xl font-semibold">{t('tax.title')}</h1>
-        <TaxDisclaimer />
-        <Card className="space-y-3 text-center" data-testid="tax-gate">
-          <p>{t('nav.taxDisabled')}</p>
-          <Link
-            to="/import"
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 font-medium text-primary-foreground"
-          >
-            <FileUp className="size-4" aria-hidden /> {t('nav.import')}
-          </Link>
-        </Card>
-      </div>
-    );
-  }
 
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = TOOLS.indexOf(tool);

@@ -14,13 +14,15 @@ test('makes no request outside its own origin, before or after load', async ({ p
   await page.waitForLoadState('networkidle');
   const afterLoad = requests.length;
 
-  for (const name of ['รายการ', 'ตรวจทาน', 'ตั้งค่า', 'ภาพรวม']) {
-    await page.getByRole('link', { name }).first().click();
-  }
-  await page.getByRole('link', { name: 'นำเข้า' }).first().click();
+  const nav = page.getByRole('navigation', { name: 'main' });
+  await nav.getByRole('link', { name: 'นำเข้า', exact: true }).click();
   await page.getByTestId('file-input').setInputFiles(pdfFixtures());
   await submitPassword(page, E2E_PASSWORD);
   await expect(page.getByTestId('import-summary')).toBeVisible();
+  // Every page, once there is data (Transactions, Review and Tax are disabled before an import).
+  for (const name of ['รายการ', 'ตรวจทาน', 'ภาษี', 'ตั้งค่า', 'ภาพรวม']) {
+    await nav.getByRole('link', { name, exact: true }).click();
+  }
 
   const foreign = requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'));
   expect(foreign).toEqual([]);

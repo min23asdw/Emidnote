@@ -36,6 +36,8 @@ export interface ImportCallbacks {
   onState(key: string, state: FileState): void;
   onMailProgress(p: { bytesRead: number; totalBytes: number } & EmailStats): void;
   askPassword(req: PasswordRequest): Promise<string | null>;
+  /** Aborted when the user leaves the Import page: no new file starts; saved files stay; the ledger is reconciled. */
+  signal?: AbortSignal;
 }
 
 export interface ImportReport {
@@ -129,7 +131,8 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
       items.push({ key, fileName: pdf.fileName, size: blob.size, read: () => blob.arrayBuffer() });
     });
   }
-  const result = await processItems(db, items, metaByKey, importBatchId, cb);
+  // Left during the e-mail step: notices are saved, the PDFs are not started (importing again later is safe).
+  const result = await processItems(db, cb.signal?.aborted ? [] : items, metaByKey, importBatchId, cb);
   return { ...result, rejected, ...(mail ? { mail } : {}) };
 }
 
@@ -166,7 +169,9 @@ async function processItems(
       await saveDocument(db, toFailedDocument(id, reason, meta));
     },
   });
-  const summary = await coordinator.run(items);
+  const stop = () => coordinator.stop();
+  cb.signal?.addEventListener('abort', stop, { once: true });
+  const summary = await coordinator.run(items).finally(() => cb.signal?.removeEventListener('abort', stop));
   const { counted } = await reconcileLedger(db);
   const needsReview = await db.documents
     .where('importBatchId')

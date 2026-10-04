@@ -176,3 +176,40 @@ describe('ImportCoordinator (spec §4.1 batch password strategy)', () => {
     expect(workers[1]!.seenPasswords[0]).toBeUndefined();
   });
 });
+
+describe('stop (the user left the Import page)', () => {
+  it('finishes files in progress, skips the rest, and still ends the batch', async () => {
+    const { coordinator, parsed } = setup([], [], 1);
+    const states: Record<string, string> = {};
+    const c = coordinator as unknown as { setState(k: string, s: string): void };
+    const original = c.setState.bind(coordinator);
+    c.setState = (k, st) => {
+      states[k] = st;
+      original(k, st);
+    };
+    const run = coordinator.run([item('a'), item('b'), item('c'), item('d')]);
+    coordinator.stop();
+    const summary = await run;
+    // one worker: the file it had started is saved, the rest never start
+    expect(parsed.length).toBeLessThanOrEqual(1);
+    expect(Object.values(states).filter((s) => s === 'skipped').length).toBeGreaterThanOrEqual(3);
+    expect(summary).toBeDefined();
+  });
+
+  it('skips files deferred for another password instead of asking for them', async () => {
+    const asked: PasswordRequest[] = [];
+    const coordinator: ImportCoordinator = new ImportCoordinator({
+      createWorker: () => new FakeWorker(),
+      poolSize: 1,
+      isKnownId: () => false,
+      askPassword: async (req) => {
+        asked.push(req);
+        coordinator.stop(); // the user leaves while the first prompt is open
+        return 'right';
+      },
+      onParsed: async () => 'ok',
+    });
+    await coordinator.run([item('a', 'right'), item('b', 'other')]);
+    expect(asked.length).toBe(1);
+  });
+});

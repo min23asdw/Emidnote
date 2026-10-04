@@ -18,7 +18,9 @@ import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { useDecideCount } from '@/features/review/useDecideCount';
-import { useHasDocuments } from './useHasDocuments';
+import { useImportState } from './useHasDocuments';
+import { useImportBusy } from '@/features/import/importBusy';
+import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -39,7 +41,8 @@ export function Layout() {
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
-  const hasDocuments = useHasDocuments();
+  const imports = useImportState();
+  const importing = useImportBusy((s) => s.busy);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -51,10 +54,21 @@ export function Layout() {
       </a>
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2">
-          <NavLink to="/" className="flex items-center gap-2 font-semibold">
-            <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
-            {t('app.name')}
-          </NavLink>
+          {importing ? (
+            <span
+              className="flex cursor-not-allowed items-center gap-2 font-semibold opacity-60"
+              aria-disabled="true"
+              title={t('nav.importing')}
+            >
+              <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
+              {t('app.name')}
+            </span>
+          ) : (
+            <NavLink to="/" className="flex items-center gap-2 font-semibold">
+              <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
+              {t('app.name')}
+            </NavLink>
+          )}
           <span className="hidden items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary sm:inline-flex">
             <Lock className="size-3" aria-hidden /> {t('app.localOnly')}
           </span>
@@ -79,18 +93,24 @@ export function Layout() {
         </div>
         <nav aria-label="main" className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2">
           {NAV.map(({ to, key, icon: Icon }) =>
-            key === 'tax' && hasDocuments === false ? (
-              // Tax needs imported trades; until then the item is shown but can't be used (it says why).
+            importing || (NEEDS_DOCUMENTS.has(key) && pageReady(key, imports) === false) ? (
+              // Locked while an import runs (leaving would stop it), or until there is something to show.
               <span
                 key={to}
                 role="link"
                 aria-disabled="true"
-                title={t('nav.taxDisabled')}
-                className="relative flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap text-muted-foreground/60"
-                data-testid="nav-tax-disabled"
+                aria-current={importing && key === 'import' ? 'page' : undefined}
+                title={importing ? t('nav.importing') : t('nav.needsImport', { page: t(`nav.${key}`) })}
+                className={cn(
+                  'relative flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap',
+                  importing && key === 'import' ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground/60',
+                )}
+                data-testid={`nav-${key}-disabled`}
               >
                 <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
-                <span className="sr-only">({t('nav.taxDisabled')})</span>
+                <span className="sr-only">
+                  ({importing ? t('nav.importing') : t('nav.needsImport', { page: t(`nav.${key}`) })})
+                </span>
               </span>
             ) : (
               <NavLink

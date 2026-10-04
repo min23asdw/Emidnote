@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
+import { NeedsDocuments } from './NeedsDocuments';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 
 /**
@@ -28,14 +29,30 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'import', element: page(<ImportPage />) },
-      { path: 'transactions', element: page(<TransactionsPage />) },
-      { path: 'review', element: page(<ReviewPage />) },
+      {
+        path: 'transactions',
+        element: page(
+          <NeedsDocuments page="transactions">
+            <TransactionsPage />
+          </NeedsDocuments>,
+        ),
+      },
+      {
+        path: 'review',
+        element: page(
+          <NeedsDocuments page="review">
+            <ReviewPage />
+          </NeedsDocuments>,
+        ),
+      },
       {
         path: 'tax',
         element: page(
-          <TaxErrorBoundary>
-            <TaxPage />
-          </TaxErrorBoundary>,
+          <NeedsDocuments page="tax">
+            <TaxErrorBoundary>
+              <TaxPage />
+            </TaxErrorBoundary>
+          </NeedsDocuments>,
         ),
       },
       { path: 'settings', element: page(<SettingsPage />) },

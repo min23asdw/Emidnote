@@ -13,7 +13,8 @@
     "review": "Review",
     "tax": "Tax",
     "settings": "Settings",
-    "taxDisabled": "Import your Dime documents first to use Tax"
+    "needsImport": "Import your Dime documents first to use {{page}}",
+    "importing": "Importing — wait until it finishes"
   },
   "theme": {
     "light": "Light",
@@ -73,7 +74,8 @@
     "decideHint": "decide these first so the totals are right",
     "checkHint": "Your data is ready. {{count}} files are worth a look when convenient.",
     "allGood": "Your data is ready. Go see your portfolio.",
-    "details": "Details per file ({{count}})"
+    "details": "Details per file ({{count}})",
+    "leaveConfirm": "Files are being imported. Leaving now stops the import (files already saved stay; you can import the rest later without duplicates). Leave anyway?"
   },
   "password": {
     "title": "Enter the PDF password",

@@ -52,7 +52,6 @@ test('Tax is disabled until documents are imported, then opens on the summary an
   await expect(page.getByTestId('nav-tax-disabled')).toHaveAttribute('aria-disabled', 'true');
   await page.goto('/tax');
   await expect(page.getByTestId('tax-gate')).toBeVisible();
-  await expect(page.getByTestId('tax-disclaimer')).toBeVisible();
   await importNotes(page);
   await expect(page.getByTestId('nav-tax-disabled')).toHaveCount(0);
   await page.getByRole('link', { name: 'ภาษี' }).click();

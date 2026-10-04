@@ -81,6 +81,17 @@ export class ImportCoordinator {
   /** Jobs parked on INCORRECT while peers with the same password finish. */
   private readonly parked = new Set<number>();
   private wakers: (() => void)[] = [];
+  /** Set by stop(): no new file is started, and files not started yet end as 'skipped'. */
+  private stopped = false;
+
+  /**
+   * Stop the batch (the user left the Import page): files in progress finish and are saved, the rest are skipped.
+   * Importing them again later is safe, because files already stored are recognised by their hash.
+   */
+  stop(): void {
+    this.stopped = true;
+    this.wake();
+  }
 
   private wake(): void {
     const w = this.wakers;
@@ -118,10 +129,19 @@ export class ImportCoordinator {
       const queue = [...items];
       await Promise.all(
         workers.map(async (w) => {
-          for (let item = queue.shift(); item; item = queue.shift()) await this.process(w, item, 'batch');
+          // Check for stop() before taking a file, so a stopped batch never drops one unmarked.
+          while (!this.stopped) {
+            const item = queue.shift();
+            if (!item) break;
+            await this.process(w, item, 'batch');
+          }
         }),
       );
-      await this.retryDeferred(workers[0]!);
+      if (this.stopped) {
+        for (const item of [...queue, ...this.deferred.splice(0)]) this.setState(item.key, 'skipped');
+      } else {
+        await this.retryDeferred(workers[0]!);
+      }
       await this.persistChain;
     } finally {
       workers.forEach((w) => w.terminate());

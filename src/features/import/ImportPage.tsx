@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, useEffectEvent } from 'react';
+import { useBlocker } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen, Upload } from 'lucide-react';
 import { getDb } from '@/db/dexie';
@@ -8,6 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import type { FileState, PasswordRequest } from '@/import/coordinator';
 import type { EmailStats } from '@/workers/emailProtocol';
 import { runImport, type ImportReport, type QueueEntry } from './importService';
+import { useImportBusy } from './importBusy';
 import { takePendingFiles } from './pendingFiles';
 import { ImportDone } from './ImportDone';
 import { PasswordDialog } from './PasswordDialog';
@@ -54,15 +56,20 @@ export function ImportPage() {
   const [request, setRequest] = useState<PasswordRequest | null>(null);
   const [dragging, setDragging] = useState(false);
   const answerRef = useRef<((pw: string | null) => void) | null>(null);
+  const controller = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
 
   const askPassword = useCallback(
     (req: PasswordRequest) =>
-      new Promise<string | null>((resolve) => {
-        answerRef.current = resolve;
-        setRequest(req);
-      }),
+      // After the user left (import stopped) there is no dialog to answer: skip at once, or the batch would wait
+      // forever for a second file's prompt (found by the import-lock e2e test).
+      controller.current?.signal.aborted
+        ? Promise.resolve(null)
+        : new Promise<string | null>((resolve) => {
+            answerRef.current = resolve;
+            setRequest(req);
+          }),
     [],
   );
   const answer = (pw: string | null) => {
@@ -72,9 +79,14 @@ export function ImportPage() {
   };
 
   const running = useRef(false); // state is stale between two quick drops; a ref is not
+  const busy = useImportBusy((s) => s.busy);
+  const setBusy = useImportBusy((s) => s.setBusy);
   const start = async (files: File[]) => {
-    if (files.length === 0 || running.current) return;
+    // A previous import may still be finishing in the background after the user left and came back.
+    if (files.length === 0 || running.current || useImportBusy.getState().busy) return;
     running.current = true;
+    controller.current = new AbortController();
+    setBusy(true);
     resetStates();
     setQueue([]);
     setMail(null);
@@ -86,6 +98,7 @@ export function ImportPage() {
         onState: setFileState,
         onMailProgress: setMail,
         askPassword,
+        signal: controller.current.signal,
       });
       flushStates();
       setReport(r);
@@ -97,8 +110,35 @@ export function ImportPage() {
       setPhase('error');
     } finally {
       running.current = false;
+      setBusy(false);
     }
   };
+
+  // Leaving while importing (after confirming): stop the batch and skip any open password prompt, so nothing waits
+  // for a dialog that is gone. Files already saved stay; importing again later skips them.
+  useEffect(
+    () => () => {
+      controller.current?.abort();
+      answerRef.current?.(null);
+      answerRef.current = null;
+    },
+    [],
+  );
+
+  // Browser Back / any in-app navigation while importing asks first; closing or reloading the tab gets the browser's
+  // own confirmation.
+  const blocker = useBlocker(busy);
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return;
+    if (window.confirm(t('import.leaveConfirm'))) blocker.proceed();
+    else blocker.reset();
+  }, [blocker, t]);
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [busy]);
 
   // Reset the input so choosing the same files again still fires a change event.
   const pick = (input: HTMLInputElement) => {
