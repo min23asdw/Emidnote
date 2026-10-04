@@ -36,7 +36,7 @@ export function Layout() {
         {t('app.skip')}
       </a>
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2">
           <NavLink to="/" className="flex items-center gap-2 font-semibold">
             <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
             {t('app.name')}
@@ -63,7 +63,7 @@ export function Layout() {
             </Button>
           </div>
         </div>
-        <nav aria-label="main" className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-2 pb-2">
+        <nav aria-label="main" className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2">
           {NAV.map(({ to, key, icon: Icon }) => (
             <NavLink
               key={to}
@@ -98,7 +98,7 @@ export function Layout() {
           </button>
         </div>
       )}
-      <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6">
         <Outlet />
       </main>
       <footer className="border-t px-4 py-4 text-center text-xs text-muted-foreground">{t('app.disclaimer')}</footer>

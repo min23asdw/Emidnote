@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, useEffectEvent } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FolderOpen, Upload } from 'lucide-react';
@@ -9,6 +9,7 @@ import { Progress } from '@/components/ui/progress';
 import type { FileState, PasswordRequest } from '@/import/coordinator';
 import type { EmailStats } from '@/workers/emailProtocol';
 import { runImport, type ImportReport, type QueueEntry } from './importService';
+import { takePendingFiles } from './pendingFiles';
 import { PasswordDialog } from './PasswordDialog';
 import { FileQueue } from './FileQueue';
 
@@ -105,6 +106,17 @@ export function ImportPage() {
     input.value = '';
     void start(files);
   };
+
+  // Files dropped on the Dashboard's empty state start importing as soon as this page opens.
+  const startPending = useEffectEvent(() => {
+    const files = takePendingFiles();
+    if (files.length) void start(files);
+  });
+  useEffect(() => {
+    // A task, not the effect body: the import sets state as it runs. StrictMode's second mount re-schedules it.
+    const id = setTimeout(startPending);
+    return () => clearTimeout(id);
+  }, []);
 
   const onDrop = (e: DragEvent) => {
     e.preventDefault();

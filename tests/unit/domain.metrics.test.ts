@@ -245,6 +245,11 @@ describe('dashboard metrics (spec §5.4), hand-calculated', () => {
     const ko = tickers.find((t) => t.symbol === 'KO')!;
     expect(ko).toMatchObject({ buys: 1, dipVsLast: null, dipVsAvg: null, dbi: null });
     expect(overall).toBeCloseTo(50, 10); // only AAPL has a score
+    const pts = dipBuyIndex(M).points.filter((x) => x.symbol === 'AAPL');
+    expect(pts.map((x) => x.date)).toEqual(['2025-02-05', '2025-03-07', '2025-04-04']); // the first buy has no average yet
+    expect(pts[0]!.belowAvg).toBeCloseTo((100.1 - 90) / 100.1, 10);
+    expect(pts[2]!.belowAvg).toBeLessThan(0); // bought above the average
+    expect(pts[0]!.amountTHB).toBeCloseTo(3153.5, 10);
     expect(dipBuyIndex([]).overall).toBeNull();
   });
 
@@ -266,6 +271,16 @@ describe('dashboard metrics (spec §5.4), hand-calculated', () => {
 });
 
 describe('metric edge cases', () => {
+  it('DBI: a position of only free reward shares has no average cost (no ÷ 0)', () => {
+    const txs = [
+      tx({ date: '2025-01-01', type: 'REW', symbol: 'R', units: '0.1', gross: ['0.00', '0.00'] }),
+      tx({ date: '2025-01-02', type: 'BUY', symbol: 'R', units: '1', gross: ['50.00', '1700.00'] }),
+    ];
+    const { tickers, points } = dipBuyIndex(txs);
+    expect(points).toEqual([]);
+    expect(tickers[0]).toMatchObject({ dipVsAvg: null, dbi: null });
+  });
+
   it('missing THB counts as 0; a month with no USD gross has no FX; zero amounts do not divide by zero', () => {
     const free = [0, 1, 2].map((i) =>
       tx({

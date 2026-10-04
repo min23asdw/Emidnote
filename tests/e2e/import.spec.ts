@@ -55,7 +55,8 @@ test('an mbox with a cancellation notice voids the duplicate invoice', async ({ 
   await expect(page.getByTestId('tx-count')).toContainText('2 รายการ'); // 4 parsed, 2 voided
   await page.getByLabel('แสดงรายการที่ไม่นับ').check();
   await expect(page.getByTestId('tx-count')).toContainText('4 รายการ');
-  await expect(page.getByText('ยกเลิกแล้ว').first()).toBeVisible();
+  // the table shows an icon whose accessible name says why the row doesn't count
+  await expect(page.getByRole('link', { name: /ยกเลิกแล้ว/ }).first()).toBeVisible();
 
   await page
     .getByRole('link', { name: /ตรวจทาน/ })

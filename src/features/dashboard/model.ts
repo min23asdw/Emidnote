@@ -1,0 +1,272 @@
+import Decimal from 'decimal.js';
+import type { ISODate, SourceDocument, Transaction } from '@/domain/types';
+import { runLedger } from '@/domain/lots';
+import {
+  concentration,
+  dcaConsistency,
+  dipBuyIndex,
+  feeStats,
+  investedSeries,
+  streaks,
+  tradeSizeHistogram,
+  buysByWeekday,
+  type Concentration,
+  type DcaScore,
+  type DipBuyPoint,
+  type DipBuyTicker,
+} from '@/domain/metrics';
+import { sectorOf, type Sector } from '@/config/sectors';
+import { buildInsights, type Insight } from './insights';
+
+/**
+ * Everything the Dashboard draws (spec §6.2), built in one pure pass from the ledger. Chart values are plain numbers
+ * (they are only drawn); the sums behind them are Decimal in the domain functions.
+ */
+
+export type DashCurrency = 'THB' | 'USD';
+export interface DashFilters {
+  from?: ISODate;
+  to?: ISODate;
+  /** Empty = all tickers. */
+  symbols: string[];
+  market: Transaction['market'];
+  currency: DashCurrency;
+}
+
+export interface DashboardModel {
+  /** No counted trade in this market at all (the page shows its empty state). */
+  empty: boolean;
+  /** Trades inside the filters. */
+  tradeCount: number;
+  currency: DashCurrency;
+  range: { first: ISODate; last: ISODate } | null;
+  allSymbols: string[];
+  kpis: {
+    invested: number;
+    investedOther: number | null;
+    buys: number;
+    tickers: number;
+    feeTHB: number;
+    feePct: number | null;
+    avgFx: number | null;
+    streak: number;
+    streakMax: number;
+  };
+  heatmap: { years: number[]; days: [ISODate, number][] };
+  monthly: { months: string[]; series: { name: string; data: number[] }[]; cumulative: number[] };
+  timeline: { symbol: string; invested: number; buys: [ISODate, number, number][]; avg: [ISODate, number][] }[];
+  concentration: Concentration | null;
+  dbi: { overall: number | null; tickers: DipBuyTicker[]; points: DipBuyPoint[] };
+  dca: { scores: DcaScore[]; gapMonths: string[] };
+  fees: { months: string[]; fee: number[]; gross: number[]; pct: (number | null)[] };
+  fx: { buys: [ISODate, number, string][]; bot: [ISODate, number][] };
+  capital: { dates: ISODate[]; thb: number[]; ccy: number[] };
+  exchanges: { name: string; value: number }[];
+  sectors: { name: Sector | 'Unknown'; value: number }[];
+  sizes: { from: number; to: number | null; count: number }[];
+  weekdays: number[];
+  sankey: { nodes: { name: string }[]; links: { source: string; target: string; value: number }[] };
+  insights: Insight[];
+}
+
+const TOP_MONTHLY = 8;
+export const OTHER = '__other__';
+export const SANKEY_IN = '__invested__';
+export const SANKEY_SOLD = '__sold__';
+export const SANKEY_HELD = '__held__';
+
+const num = (v: string | null | undefined): number => (v ? Number(v) : 0);
+const month = (d: ISODate) => d.slice(0, 7);
+
+function monthsBetween(first: string, last: string): string[] {
+  const out: string[] = [];
+  let [y, m] = first.split('-').map(Number) as [number, number];
+  const [ly, lm] = last.split('-').map(Number) as [number, number];
+  while (y < ly || (y === ly && m <= lm)) {
+    out.push(`${y}-${String(m).padStart(2, '0')}`);
+    m++;
+    if (m === 13) {
+      y++;
+      m = 1;
+    }
+  }
+  return out;
+}
+
+/** Monthly bought amount per ticker: the top 8 by total, the rest folded into "other" (spec §6.2 #3). */
+function monthlyByTicker(buys: Transaction[], amount: (t: Transaction) => number, months: string[]) {
+  const totals = new Map<string, number>();
+  for (const t of buys) totals.set(t.symbol, (totals.get(t.symbol) ?? 0) + amount(t));
+  const top = [...totals]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, TOP_MONTHLY)
+    .map(([s]) => s);
+  const index = new Map(months.map((m, i) => [m, i]));
+  const series = new Map<string, number[]>([...top, OTHER].map((s) => [s, months.map(() => 0)]));
+  for (const t of buys) {
+    const key = top.includes(t.symbol) ? t.symbol : OTHER;
+    series.get(key)![index.get(month(t.tradeDate))!]! += amount(t);
+  }
+  let run = 0;
+  const perMonth = months.map((_, i) => [...series.values()].reduce((s, d) => s + d[i]!, 0));
+  return {
+    months,
+    series: [...series].filter(([, d]) => d.some((v) => v > 0)).map(([name, data]) => ({ name, data })),
+    cumulative: perMonth.map((v) => (run += v)),
+  };
+}
+
+/** Each ticker's buys (date, own price, amount) and its moving average cost (spec §6.2 #4). */
+function timelines(trades: Transaction[], amount: (t: Transaction) => number) {
+  const bySymbol = new Map<string, Transaction[]>();
+  for (const t of trades) bySymbol.set(t.symbol, [...(bySymbol.get(t.symbol) ?? []), t]);
+  return [...bySymbol]
+    .map(([symbol, xs]) => {
+      let units = new Decimal(0);
+      let cost = new Decimal(0);
+      const buys: [ISODate, number, number][] = [];
+      const avg: [ISODate, number][] = [];
+      let invested = 0;
+      for (const t of xs.sort((a, b) => a.tradeDate.localeCompare(b.tradeDate) || a.id.localeCompare(b.id))) {
+        if (t.type === 'BUY' || t.type === 'REW') {
+          units = units.plus(t.units);
+          cost = cost.plus(t.gross.ccy).plus(t.feeInclVat.ccy);
+          if (t.type === 'BUY') {
+            buys.push([t.tradeDate, Number(t.effectivePrice), amount(t)]);
+            invested += amount(t);
+          }
+        } else if (t.type === 'SEL' && units.gt(0)) {
+          const sold = Decimal.min(units, t.units);
+          cost = cost.minus(cost.mul(sold).div(units));
+          units = units.minus(sold);
+        }
+        if (units.gt(0)) avg.push([t.tradeDate, cost.div(units).toNumber()]);
+      }
+      return { symbol, invested, buys, avg };
+    })
+    .filter((x) => x.buys.length > 0)
+    .sort((a, b) => b.invested - a.invested || a.symbol.localeCompare(b.symbol));
+}
+
+export function buildDashboard(
+  all: readonly Transaction[],
+  docs: readonly Pick<SourceDocument, 'fxNote' | 'effectiveDate' | 'voidedBy'>[],
+  f: DashFilters,
+  today: ISODate,
+): DashboardModel {
+  const currency: DashCurrency = f.market === 'TH' ? 'THB' : f.currency;
+  const amount = (t: Transaction) => (currency === 'THB' ? num(t.total.thb) : num(t.total.ccy));
+  const inMarket = all.filter((t) => !t.excludedReason && t.market === f.market);
+  const allSymbols = [...new Set(inMarket.map((t) => t.symbol))].sort();
+  const bySymbol = f.symbols.length ? inMarket.filter((t) => f.symbols.includes(t.symbol)) : inMarket;
+  const upTo = f.to ? bySymbol.filter((t) => t.tradeDate <= f.to!) : bySymbol;
+  const trades = upTo.filter((t) => !f.from || t.tradeDate >= f.from);
+  const buys = trades.filter((t) => t.type === 'BUY');
+  const dates = trades.map((t) => t.tradeDate).sort();
+  const range = dates.length ? { first: dates[0]!, last: dates.at(-1)! } : null;
+
+  // Holdings as of the end of the range: the ledger runs over all history up to `to`.
+  const ledger = runLedger({ transactions: upTo, method: 'FIFO' });
+  const conc = concentration(ledger.positions);
+
+  const fees = feeStats(trades);
+  const fxTotals = buys.reduce(
+    (a, t) => (t.gross.thb === null ? a : { thb: a.thb + num(t.gross.thb), ccy: a.ccy + num(t.gross.ccy) }),
+    { thb: 0, ccy: 0 },
+  );
+  const series = investedSeries(upTo);
+  const shown = series.filter((p) => !f.from || p.date >= f.from);
+  const last = series.at(-1);
+  const streak = streaks(trades, today);
+  const months = range ? monthsBetween(month(range.first), month(range.last)) : [];
+  const boughtMonths = new Set(buys.map((t) => month(t.tradeDate)));
+  const buyMonths = buys.length ? monthsBetween(month(buys[0]!.tradeDate), month(buys.at(-1)!.tradeDate)) : [];
+
+  const days = new Map<ISODate, number>();
+  for (const t of buys) days.set(t.tradeDate, (days.get(t.tradeDate) ?? 0) + amount(t));
+
+  const exchanges = new Map<string, number>();
+  const sectors = new Map<Sector | 'Unknown', number>();
+  for (const t of buys) {
+    const mic = t.exchangeMic ?? (t.instrument === 'OPTION' ? 'OPTION' : t.market);
+    exchanges.set(mic, (exchanges.get(mic) ?? 0) + amount(t));
+    const sector = sectorOf(t.symbol, t.option?.underlying) ?? 'Unknown';
+    sectors.set(sector, (sectors.get(sector) ?? 0) + amount(t));
+  }
+
+  // Money flow (spec §6.2 #13), cost basis in THB: invested → each ticker → sold / still held.
+  const links: DashboardModel['sankey']['links'] = [];
+  const costIn = new Map<string, Decimal>();
+  const soldCost = new Map<string, Decimal>();
+  for (const l of ledger.lots) costIn.set(l.symbol, (costIn.get(l.symbol) ?? new Decimal(0)).plus(l.costTHB));
+  for (const m of ledger.matches) soldCost.set(m.symbol, (soldCost.get(m.symbol) ?? new Decimal(0)).plus(m.costTHB));
+  for (const [symbol, cost] of costIn) {
+    if (cost.lte(0)) continue;
+    const sold = soldCost.get(symbol) ?? new Decimal(0);
+    links.push({ source: SANKEY_IN, target: symbol, value: cost.toNumber() });
+    if (sold.gt(0)) links.push({ source: symbol, target: SANKEY_SOLD, value: sold.toNumber() });
+    const held = cost.minus(sold);
+    if (held.gt(0)) links.push({ source: symbol, target: SANKEY_HELD, value: held.toNumber() });
+  }
+  const nodeNames = [...new Set(links.flatMap((l) => [l.source, l.target]))];
+
+  const fxBot = docs
+    .filter((d) => !d.voidedBy && d.fxNote?.rate && d.effectiveDate)
+    .filter((d) => (!f.from || d.effectiveDate! >= f.from) && (!f.to || d.effectiveDate! <= f.to))
+    .map((d) => [d.effectiveDate!, Number(d.fxNote!.rate)] as [ISODate, number])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+
+  const dbi = dipBuyIndex(trades);
+  const dca = dcaConsistency(trades);
+
+  const model: Omit<DashboardModel, 'insights'> = {
+    empty: inMarket.length === 0,
+    tradeCount: trades.length,
+    currency,
+    range,
+    allSymbols,
+    kpis: {
+      invested: currency === 'THB' ? num(last?.investedTHB) : num(last?.investedCcy),
+      investedOther: f.market === 'TH' ? null : currency === 'THB' ? num(last?.investedCcy) : num(last?.investedTHB),
+      buys: buys.length,
+      tickers: new Set(buys.map((t) => t.symbol)).size,
+      feeTHB: num(fees.total.feeTHB),
+      feePct: fees.total.pct,
+      avgFx: f.market === 'TH' || fxTotals.ccy === 0 ? null : fxTotals.thb / fxTotals.ccy,
+      streak: streak.monthly.current,
+      streakMax: streak.monthly.max,
+    },
+    heatmap: {
+      years: [...new Set(buys.map((t) => Number(t.tradeDate.slice(0, 4))))].sort(),
+      days: [...days].sort((a, b) => a[0].localeCompare(b[0])),
+    },
+    monthly: monthlyByTicker(buys, amount, months),
+    timeline: timelines(trades, amount),
+    concentration: conc,
+    dbi,
+    dca: { scores: dca, gapMonths: buyMonths.filter((m) => !boughtMonths.has(m)) },
+    fees: {
+      months: fees.byMonth.map((x) => x.key),
+      fee: fees.byMonth.map((x) => Number(x.feeTHB)),
+      gross: fees.byMonth.map((x) => Number(x.grossTHB)),
+      pct: fees.byMonth.map((x) => x.pct),
+    },
+    fx: {
+      buys: buys
+        .filter((t) => t.impliedFx && t.market === 'OFFSHORE')
+        .map((t) => [t.tradeDate, Number(t.impliedFx), t.symbol] as [ISODate, number, string]),
+      bot: fxBot,
+    },
+    capital: {
+      dates: shown.map((p) => p.date),
+      thb: shown.map((p) => Number(p.investedTHB)),
+      ccy: shown.map((p) => Number(p.investedCcy)),
+    },
+    exchanges: [...exchanges].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+    sectors: [...sectors].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value),
+    sizes: tradeSizeHistogram(trades),
+    weekdays: buysByWeekday(trades),
+    sankey: { nodes: nodeNames.map((name) => ({ name })), links },
+  };
+  return { ...model, insights: buildInsights(model, trades, today) };
+}

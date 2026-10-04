@@ -1,0 +1,33 @@
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useChartTheme } from './charts/theme';
+import type { DashboardModel } from './model';
+import { CapitalWidget, FeesWidget, FxWidget, HeatmapWidget, MonthlyWidget } from './widgets/flow';
+import { BreakdownWidget, SankeyWidget, TimelineWidget, TreemapWidget } from './widgets/portfolio';
+import { DbiWidget, DcaWidget, SizesWidget, WeekdayWidget } from './widgets/behaviour';
+
+/**
+ * The chart grid (spec §6.2 #2–#13, in that order): 12 columns from 1024px, one column below (spec §6.1).
+ * Loaded lazily so ECharts never blocks the first paint of the KPI strip.
+ */
+export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th' | 'en' }) {
+  const theme = useChartTheme();
+  const phone = useMediaQuery('(max-width: 767px)');
+  const p = { m, theme, locale, phone };
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12" data-testid="widgets">
+      <HeatmapWidget {...p} />
+      <MonthlyWidget {...p} />
+      <TimelineWidget {...p} />
+      <TreemapWidget {...p} />
+      <BreakdownWidget {...p} />
+      <DbiWidget {...p} />
+      <DcaWidget {...p} />
+      <FeesWidget {...p} />
+      <FxWidget {...p} />
+      <CapitalWidget {...p} />
+      <SizesWidget {...p} />
+      <WeekdayWidget {...p} />
+      <SankeyWidget {...p} />
+    </div>
+  );
+}

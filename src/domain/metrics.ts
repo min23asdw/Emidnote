@@ -233,6 +233,16 @@ export function streaks(
 
 // ---------- Dip-Buy Index ----------
 
+/** One buy made while already holding: how far below (+) or above (−) the average cost it was, and its size. */
+export interface DipBuyPoint {
+  txId: string;
+  symbol: string;
+  date: ISODate;
+  /** (avg − p) / avg: 0.1 = 10% below the average cost before the buy. */
+  belowAvg: number;
+  amountTHB: number;
+}
+
 export interface DipBuyTicker {
   symbol: string;
   buys: number;
@@ -256,8 +266,9 @@ const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 
 export function dipBuyIndex(
   txs: readonly Transaction[],
   theta = 0.02,
-): { tickers: DipBuyTicker[]; overall: number | null } {
+): { tickers: DipBuyTicker[]; overall: number | null; points: DipBuyPoint[] } {
   const tickers: DipBuyTicker[] = [];
+  const points: DipBuyPoint[] = [];
   for (const [symbol, xs] of groupBy(
     counted(txs).filter((x) => ['BUY', 'SEL', 'REW'].includes(x.type)),
     (x) => `${x.market}|${x.symbol}`,
@@ -277,9 +288,17 @@ export function dipBuyIndex(
         n++;
         invested = invested.plus(thb(t.total.thb));
         if (prev !== null) vsLast.push(p < prev * (1 - theta) ? 1 : 0);
-        if (units.gt(0)) {
+        // A position made only of free reward shares has no average cost to compare with (it would be ÷ 0).
+        if (units.gt(0) && cost.gt(0)) {
           const avg = cost.div(units).toNumber();
           const below = p < avg;
+          points.push({
+            txId: t.id,
+            symbol: t.symbol,
+            date: t.tradeDate,
+            belowAvg: (avg - p) / avg,
+            amountTHB: thb(t.total.thb).toNumber(),
+          });
           vsAvg.push(below ? 1 : 0);
           if (below) depth.push((avg - p) / avg);
         }
@@ -316,6 +335,7 @@ export function dipBuyIndex(
   return {
     tickers: tickers.sort((a, b) => (b.dbi ?? -1) - (a.dbi ?? -1) || a.symbol.localeCompare(b.symbol)),
     overall,
+    points,
   };
 }
 

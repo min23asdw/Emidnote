@@ -40,8 +40,13 @@ export interface ReconcileResult {
 const LEDGER_RULES = new Set(['V7', 'V9', 'V10']);
 export const isLedgerIssue = (i: ValidationIssue): boolean => LEDGER_RULES.has(i.rule);
 
+/**
+ * Which of two documents came later. Dime's invoice numbers are a running sequence, so they break ties before the
+ * import time does: files dropped together are saved in whatever order parallel workers finish.
+ */
 const chronological = (a: LedgerDoc, b: LedgerDoc): number =>
   (a.emailDate ?? '').localeCompare(b.emailDate ?? '') ||
+  (a.taxInvoiceNo ?? '').localeCompare(b.taxInvoiceNo ?? '') ||
   a.importedAt.localeCompare(b.importedAt) ||
   a.id.localeCompare(b.id);
 

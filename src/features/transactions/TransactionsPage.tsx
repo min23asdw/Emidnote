@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Columns3, Filter, Rows3, Rows4, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -31,9 +32,21 @@ export function TransactionsPage() {
   const prefs = useTablePrefs();
   const data = useTxData();
   const rows = useMemo(() => data?.rows ?? [], [data]);
-  const { table, leaves, search, setSearch, filters, setFilters, base } = useTxTable(rows);
+  const [params] = useSearchParams();
+  // Dashboard drill-downs: ?date=YYYY-MM-DD (heatmap day) and ?q=TICKER (timeline row). Read once, on entry.
+  const [init] = useState(() => {
+    const date = params.get('date');
+    const q = params.get('q');
+    return {
+      ...(q ? { search: q } : {}),
+      ...(date && /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? { filters: [{ id: 'tradeDate', value: { kind: 'date', from: date, to: date } }] }
+        : {}),
+    };
+  });
+  const { table, leaves, search, setSearch, filters, setFilters, base } = useTxTable(rows, init);
+  const [panel, setPanel] = useState<'filters' | 'columns' | null>(init.filters ? 'filters' : null);
   const phone = useMediaQuery('(max-width: 767px)');
-  const [panel, setPanel] = useState<'filters' | 'columns' | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const prompt = usePasswordPrompt();
 

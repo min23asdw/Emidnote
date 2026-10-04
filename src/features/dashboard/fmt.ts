@@ -1,0 +1,56 @@
+import type { ChartTheme } from './charts/theme';
+
+type Locale = 'th' | 'en';
+const tag = (l: Locale) => (l === 'th' ? 'th-TH' : 'en-GB');
+
+/** 1,234.56 (2 places). */
+export const money = (v: number, l: Locale, places = 2) =>
+  new Intl.NumberFormat(tag(l), { minimumFractionDigits: places, maximumFractionDigits: places }).format(v);
+
+/** 12.3K / 1.2M for axes. */
+export const compact = (v: number, l: Locale) =>
+  new Intl.NumberFormat(tag(l), { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+
+/** 0.1234 → "12.3%". */
+export const pct = (v: number | null, l: Locale, places = 1) =>
+  v === null
+    ? '–'
+    : new Intl.NumberFormat(tag(l), {
+        style: 'percent',
+        maximumFractionDigits: places,
+        minimumFractionDigits: places,
+      }).format(v);
+
+/** "2026-03" → "มี.ค. 69" / "Mar 26". */
+export function monthLabel(m: string, l: Locale): string {
+  const d = new Date(`${m}-01T00:00:00Z`);
+  return new Intl.DateTimeFormat(l === 'th' ? 'th-TH-u-ca-buddhist' : 'en-GB', {
+    month: 'short',
+    year: '2-digit',
+    timeZone: 'UTC',
+  }).format(d);
+}
+
+export const currencySymbol = (c: 'THB' | 'USD') => (c === 'THB' ? '฿' : '$');
+
+/** Axis and tooltip styling shared by every chart. */
+export function axisStyle(theme: ChartTheme) {
+  return {
+    axisLine: { lineStyle: { color: theme.border } },
+    axisTick: { show: false },
+    axisLabel: { color: theme.muted, fontSize: 11 },
+    splitLine: { lineStyle: { color: theme.border, type: 'dashed' as const } },
+  };
+}
+
+export function tooltipStyle(theme: ChartTheme) {
+  return {
+    backgroundColor: theme.card,
+    borderColor: theme.border,
+    textStyle: { color: theme.fg, fontSize: 12 },
+    confine: true,
+  };
+}
+
+/** Chart heights: shorter on phones (spec §6.1: 220–280px on mobile). */
+export const chartHeight = (phone: boolean, desktop = 320) => (phone ? 240 : desktop);

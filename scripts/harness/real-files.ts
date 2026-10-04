@@ -30,6 +30,7 @@ import { buildWorkbook } from '@/export/excel';
 import { EXPORT_COLUMNS } from '@/export/columns';
 import { toCsv } from '@/export/csv';
 import { runLedger } from '@/domain/lots';
+import { buildDashboard, SANKEY_IN } from '@/features/dashboard/model';
 import type { Transaction } from '@/domain/types';
 import { reconcileLedger, saveCancellations, saveDocument, toSourceDocument } from '@/db/repository';
 import { buildReviewItems, countBySeverity, type ReviewItem } from '@/review/items';
@@ -290,7 +291,10 @@ async function reviewChecks(
     const m4 = await ledgerChecks(db);
     console.log('\nM4 domain engine (lots / P&L on real data; counts only)');
     for (const [name, ok, detail] of m4) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
-    return [...m2, ...m3, ...m4];
+    const m5 = await dashboardChecks(db);
+    console.log('\nM5 dashboard model on real data (counts only)');
+    for (const [name, ok, detail] of m5) console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name.padEnd(30)} ${detail}`);
+    return [...m2, ...m3, ...m4, ...m5];
   } finally {
     await db.delete();
   }
@@ -490,6 +494,56 @@ async function ledgerChecks(db: EmidDB): Promise<[string, boolean, string][]> {
     ]);
   }
   return out;
+}
+
+/**
+ * Spec §13 M5 on real data: the Dashboard model builds, its widgets agree with each other (heatmap = monthly =
+ * cumulative = Σ buys, sankey balanced per ticker) and every number it draws is finite. Amounts are not printed.
+ */
+async function dashboardChecks(db: EmidDB): Promise<[string, boolean, string][]> {
+  const txs = await db.transactions.toArray();
+  const docs = await db.documents.toArray();
+  const t0 = performance.now();
+  const m = buildDashboard(
+    txs,
+    docs,
+    { symbols: [], market: 'OFFSHORE', currency: 'THB' },
+    new Date().toISOString().slice(0, 10),
+  );
+  const ms = performance.now() - t0;
+  const close = (a: number, b: number) => Math.abs(a - b) < 0.01;
+  const buys = txs.filter((t) => !t.excludedReason && t.market === 'OFFSHORE' && t.type === 'BUY');
+  const buyTHB = buys.reduce((s, t) => s + Number(t.total.thb ?? 0), 0);
+  const heat = m.heatmap.days.reduce((s, [, v]) => s + v, 0);
+  const monthly = m.monthly.series.reduce((s, x) => s + x.data.reduce((a, b) => a + b, 0), 0);
+  const into = new Map<string, number>();
+  const out = new Map<string, number>();
+  for (const l of m.sankey.links) {
+    if (l.source === SANKEY_IN) into.set(l.target, l.value);
+    else out.set(l.source, (out.get(l.source) ?? 0) + l.value);
+  }
+  const balanced = [...into].every(([k, v]) => Math.abs((out.get(k) ?? 0) - v) < 0.01);
+  const finite = (xs: number[]) => xs.every(Number.isFinite);
+  const allFinite =
+    finite(m.dbi.points.flatMap((p) => [p.belowAvg, p.amountTHB])) &&
+    finite(m.capital.thb) &&
+    finite(m.fees.fee) &&
+    finite(m.fx.buys.map((b) => b[1])) &&
+    finite(m.timeline.flatMap((r) => r.avg.map((a) => a[1])));
+  return [
+    [
+      'model builds',
+      !m.empty && m.kpis.buys === buys.length,
+      `${m.kpis.buys} buys, ${m.kpis.tickers} tickers, ${ms.toFixed(0)}ms`,
+    ],
+    [
+      'widgets agree with Σ buys',
+      close(heat, buyTHB) && close(monthly, buyTHB) && close(m.monthly.cumulative.at(-1) ?? 0, buyTHB),
+      'heatmap = monthly = cumulative',
+    ],
+    ['sankey balanced', balanced, `${into.size} tickers`],
+    ['every drawn number finite', allFinite, `${m.dbi.points.length} DBI points, ${m.insights.length} insights`],
+  ];
 }
 
 function count(xs: readonly string[]): Record<string, number> {

@@ -32,8 +32,7 @@
     "transactions": "Counted transactions",
     "needsReview": "Needs review",
     "lastTrade": "Latest trade",
-    "excluded": "Not counted (cancelled/duplicate)",
-    "comingSoon": "Charts and portfolio summary arrive in M5"
+    "excluded": "Not counted (cancelled/duplicate)"
   },
   "import": {
     "title": "Import documents",
@@ -601,6 +600,188 @@
       "fx": "FX rates",
       "lots": "Cost lots",
       "taxYears": "Tax years"
+    }
+  },
+  "dash": {
+    "emptyTitle": "No data yet",
+    "emptyCta": "Drop Dime! PDFs here, or choose files",
+    "trySample": "Try with sample data",
+    "localOnly": "Your data stays on this device and is never sent anywhere.",
+    "sampleBanner": "Viewing sample data (generated, not real, not saved)",
+    "sampleExit": "Leave sample data",
+    "noTrades": "No counted trades in this market yet",
+    "filteredEmpty": "No trades in the selected range or tickers",
+    "info": "How it is calculated",
+    "viewTable": "View as table",
+    "viewChart": "View as chart",
+    "png": "Download as PNG",
+    "other": "Other",
+    "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    "filters": {
+      "range": "Period",
+      "all": "All",
+      "ytd": "This year",
+      "12m": "12 months",
+      "lastYear": "Last year",
+      "custom": "Custom",
+      "from": "From",
+      "to": "To",
+      "allTickers": "All tickers",
+      "tickers": "{{count}} tickers",
+      "search": "Search ticker",
+      "clear": "Clear",
+      "done": "Done",
+      "remove": "Remove {{symbol}}",
+      "market": "Market",
+      "OFFSHORE": "Offshore",
+      "TH": "Thai stocks",
+      "currency": "Currency shown"
+    },
+    "kpi": {
+      "invested": "Net invested",
+      "buys": "Buys",
+      "tickers": "Tickers",
+      "fees": "Total fees",
+      "fx": "Average FX paid",
+      "streak": "Buying streak",
+      "months": "{{count}} months",
+      "streakMax": "best {{count}} months"
+    },
+    "col": {
+      "date": "Date",
+      "month": "Month",
+      "symbol": "Ticker",
+      "amount": "Amount ({{ccy}})",
+      "buys": "Buys",
+      "costTHB": "Cost (THB)",
+      "weight": "Weight",
+      "name": "Name"
+    },
+    "empty": {
+      "noBuys": "No buys in this period",
+      "noTrades": "No trades in this period",
+      "noHoldings": "Nothing held at the end of the period",
+      "noFx": "No offshore buys in this period",
+      "dbi": "Buy the same ticker at least twice to measure dip buying",
+      "dca": "Needs a ticker bought on at least 3 different days"
+    },
+    "heatmap": {
+      "title": "Buying calendar",
+      "year": "Year",
+      "info": "Each cell is a day, darker for more bought that day. Click a day to see its trades."
+    },
+    "monthly": {
+      "title": "Bought per month ({{ccy}})",
+      "cumulative": "Cumulative",
+      "info": "Amount bought (fees included) per month for your top 8 tickers; the rest is \"Other\". The line is the running total (right axis)."
+    },
+    "timeline": {
+      "title": "Buys per ticker",
+      "lastAvg": "Latest average cost",
+      "open": "Show {{symbol}} trades",
+      "legend": "Dots = your buy prices (bigger = larger amount) · line = your average cost",
+      "all": "Show all ({{count}})",
+      "fewer": "Show fewer",
+      "info": "The price you actually paid on each buy (gross ÷ units, not the rounded printed price) against your average cost at the time."
+    },
+    "treemap": {
+      "title": "Concentration",
+      "level": {
+        "DIVERSIFIED": "diversified",
+        "MODERATE": "moderate",
+        "CONCENTRATED": "concentrated"
+      },
+      "info": "Boxes sized by the cost of what you still hold (THB, FIFO). HHI = Σ weight² × 10,000: < 1,500 diversified, 1,500–2,500 moderate, > 2,500 concentrated. N≈ is the equivalent number of equally weighted holdings."
+    },
+    "breakdown": {
+      "title": "Where you bought ({{ccy}})",
+      "exchange": "Exchange",
+      "sector": "Sector",
+      "group": "By",
+      "info": "Amount bought by the exchange printed on the documents (MIC) and by sector from a table bundled with the app; tickers not in it show as \"Unknown\"."
+    },
+    "dbi": {
+      "title": "Dip-Buy Index",
+      "gaugeName": "out of 100",
+      "scatter": "Buys vs average cost",
+      "belowAvg": "Below average cost",
+      "leaders": "Most frequent dip buys",
+      "vsLast": "Cheaper than last trade",
+      "vsAvg": "Below average cost",
+      "depth": "Average dip depth",
+      "offline": "Measured against prices you traded at, not the market (the app fetches no prices).",
+      "info": "DBI = 100 × (½ share of buys more than 2% below your previous trade price + ½ share of buys below your average cost), weighted by money invested per ticker. Each dot is a buy; right of zero = below your average cost."
+    },
+    "dca": {
+      "title": "DCA consistency",
+      "days": "Buy days",
+      "cvGap": "CV of gaps",
+      "cvAmt": "CV of amounts",
+      "score": "Score",
+      "noGaps": "You bought every month in this period.",
+      "gaps": "Months without a buy: {{months}}",
+      "info": "For tickers bought on ≥ 3 days: score = 100 × (1 − average of the CV of days between buys and the CV of amounts). 100 = perfectly regular."
+    },
+    "fees": {
+      "title": "Fees over time",
+      "fee": "Fees (THB)",
+      "pct": "% of traded value",
+      "policy": "0.01 USD/share (18 Sep 2023)",
+      "info": "Fees incl. VAT per month, and as a share of traded value (BUY + SEL)."
+    },
+    "fx": {
+      "title": "FX actually paid",
+      "paid": "You paid (THB/USD)",
+      "bot": "BOT rate in documents",
+      "info": "Dots = THB ÷ USD of each buy. Line = the Bank of Thailand average buying TT rate printed on the documents."
+    },
+    "capital": {
+      "title": "Invested over time: THB vs USD",
+      "info": "Running total bought minus sold, in baht and in dollars (two axes). A widening gap means the exchange rate moved your baht cost."
+    },
+    "sizes": {
+      "title": "Size of each buy",
+      "bin": "Amount (THB)",
+      "info": "Number of buys by THB amount (log-scale bins)."
+    },
+    "weekday": {
+      "title": "Buys by weekday",
+      "day": "Day",
+      "info": "Buys counted by weekday of the effective date (documents carry no time of day)."
+    },
+    "sankey": {
+      "title": "Where the money went",
+      "in": "Invested (cost)",
+      "sold": "Sold",
+      "held": "Still held",
+      "from": "From",
+      "to": "To",
+      "note": "Deposits, withdrawals and remittances to Thailand will appear once cash statements are supported (M9).",
+      "info": "THB cost (FIFO) put into each ticker, split into what has been sold and what is still held."
+    },
+    "insight": {
+      "title": "Insights",
+      "busyMonth": "In {{month}} you bought {{symbol}} {{count}} times, {{ratio}}× your usual month.",
+      "dipBuyer": "{{pct}} of your {{symbol}} buys ({{buys}}) were below your average cost.",
+      "concentrated": "{{symbol}} is {{pct}} of your portfolio cost.",
+      "streakRecord": "You have bought {{count}} months in a row — your longest streak.",
+      "cheapestFx": "Your best exchange rate was in {{month}}: {{fx}} THB/USD (period average {{avg}}).",
+      "feeDrop": "Fees over the last 3 months were {{recent}} of traded value, down from {{earlier}}."
+    },
+    "sector": {
+      "Technology": "Technology",
+      "Communication": "Communication",
+      "ConsumerDiscretionary": "Consumer discretionary",
+      "ConsumerStaples": "Consumer staples",
+      "Energy": "Energy",
+      "Financials": "Financials",
+      "HealthCare": "Health care",
+      "Industrials": "Industrials",
+      "Materials": "Materials",
+      "RealEstate": "Real estate",
+      "Utilities": "Utilities",
+      "Fund": "Funds/ETFs",
+      "Unknown": "Unknown"
     }
   }
 }

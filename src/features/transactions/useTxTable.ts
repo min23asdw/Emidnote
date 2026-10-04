@@ -80,10 +80,16 @@ export interface TxTableState {
   setFilters(f: ColumnFiltersState): void;
 }
 
-export function useTxTable(rows: readonly TxRow[]): TxTableState {
+/** Where the view starts, e.g. a Dashboard drill-down (`/transactions?date=…` or `?q=…`). */
+export interface TxTableInit {
+  search?: string;
+  filters?: ColumnFiltersState;
+}
+
+export function useTxTable(rows: readonly TxRow[], init: TxTableInit = {}): TxTableState {
   const prefs = useTablePrefs();
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState<ColumnFiltersState>([]);
+  const [search, setSearch] = useState(init.search ?? '');
+  const [filters, setFilters] = useState<ColumnFiltersState>(init.filters ?? []);
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
   // Search and the excluded toggle run before TanStack: its global filter would call the matcher once per column.

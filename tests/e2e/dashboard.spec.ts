@@ -1,0 +1,148 @@
+import fs from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { fixture, freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
+
+/** Every chart widget of spec §6.2 (#2–#13); KPIs (#1) and insights (#14) are checked separately. */
+const WIDGETS = [
+  'heatmap',
+  'monthly',
+  'timeline',
+  'treemap',
+  'breakdown',
+  'dbi',
+  'dca',
+  'fees',
+  'fx',
+  'capital',
+  'sizes',
+  'weekday',
+  'sankey',
+];
+
+function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 160)));
+  page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+  return errors;
+}
+
+test.beforeEach(async ({ page }) => freshApp(page));
+
+test('empty dashboard offers import and sample data; every widget renders with a table fallback', async ({ page }) => {
+  const errors = watchErrors(page);
+  await expect(page.getByTestId('dashboard-empty')).toBeVisible();
+  await page.getByTestId('try-sample').click();
+  await expect(page.getByTestId('sample-banner')).toBeVisible();
+  await expect(page.getByTestId('kpi-strip')).toBeVisible();
+  await expect(page.getByTestId('insights')).toBeVisible();
+  for (const id of WIDGETS) {
+    const w = page.getByTestId(`widget-${id}`);
+    await expect(w).toBeVisible();
+    // a drawn chart (canvas) or, for the timeline, its SVG rows
+    await expect(w.locator(id === 'timeline' ? '[data-testid=timeline-rows] li' : 'canvas').first()).toBeVisible();
+    await w.getByTestId(`toggle-table-${id}`).click();
+    await expect(w.getByTestId(`table-${id}`).locator('tbody tr').first()).toBeVisible();
+    await w.getByTestId(`toggle-table-${id}`).click();
+  }
+  // sample data is never stored
+  await page.getByRole('button', { name: /ออกจากข้อมูลตัวอย่าง/ }).click();
+  await expect(page.getByTestId('dashboard-empty')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('filters: currency, period and ticker; widgets show their empty states', async ({ page }) => {
+  await page.goto('/?sample=1');
+  const invested = page.getByTestId('kpi-invested');
+  await expect(invested).toContainText('฿');
+  await page.getByTestId('currency-USD').click();
+  await expect(invested).toContainText('$');
+
+  await page.getByTestId('ticker-picker').click();
+  await page.getByRole('button', { name: 'KO', exact: true }).click();
+  await page.getByRole('button', { name: 'เสร็จ' }).click();
+  await expect(page.getByTestId('kpi-tickers')).toHaveText('1');
+  await expect(page.getByTestId('timeline-rows').locator('li')).toHaveCount(1);
+
+  // a custom range with no trades
+  await page.getByTestId('preset-custom').click();
+  await page.getByLabel('ตั้งแต่').fill('2000-01-01');
+  await page.getByLabel('ถึง').fill('2000-12-31');
+  await expect(page.getByTestId('dashboard-filtered-empty')).toBeVisible();
+});
+
+test('real imports: KPIs match the ledger; drill-downs open the filtered Transactions page; PNG export', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('Dime.mbox')]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await expect(page.getByTestId('kpi-counted')).toHaveText('6');
+  await expect(page.getByTestId('kpi-buys')).toHaveText('5'); // 6 counted rows: 5 buys + 1 sale
+  // few trades: widgets that need more data say so instead of drawing nothing
+  await expect(page.getByTestId('empty-dca')).toBeVisible();
+
+  const [png] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('widget-monthly').getByRole('button', { name: 'ดาวน์โหลดเป็นรูป PNG' }).click(),
+  ]);
+  expect(png.suggestedFilename()).toMatch(/^emidnote-monthly-.*\.png$/);
+  expect(
+    fs
+      .readFileSync(await png.path())
+      .subarray(1, 4)
+      .toString(),
+  ).toBe('PNG');
+
+  // timeline row → that ticker's trades
+  await page.getByTestId('timeline-rows').getByRole('link').filter({ hasText: 'TSM' }).click();
+  await expect(page).toHaveURL(/\/transactions\?q=TSM/);
+  await expect(page.getByTestId('tx-search')).toHaveValue('TSM');
+  await expect(page.getByTestId('tx-count')).toHaveAttribute('data-rows', '1');
+  // a heatmap day → that day's trades (the link the calendar click navigates to)
+  await page.goto('/transactions?date=2024-12-19');
+  await expect(page.getByTestId('tx-count')).toHaveAttribute('data-rows', '3');
+  expect(errors).toEqual([]);
+});
+
+test('PDFs dropped on the empty dashboard start an import', async ({ page }) => {
+  const files = pdfFixtures().map((p) => ({
+    name: p.split(/[\\/]/).pop()!,
+    b64: fs.readFileSync(p).toString('base64'),
+  }));
+  const dt = await page.evaluateHandle((fs) => {
+    const d = new DataTransfer();
+    for (const f of fs) {
+      const bytes = Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0));
+      d.items.add(new File([bytes], f.name, { type: 'application/pdf' }));
+    }
+    return d;
+  }, files);
+  await page.getByTestId('dashboard-empty').dispatchEvent('drop', { dataTransfer: dt });
+  await expect(page).toHaveURL(/\/import$/);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+});
+
+for (const width of [360, 768, 1280, 2560]) {
+  test(`responsive at ${width}px: no horizontal scroll, all widgets on screen, light and dark`, async ({ page }) => {
+    const errors = watchErrors(page);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/?sample=1');
+      await expect(page.getByTestId('widgets')).toBeVisible();
+      for (const id of WIDGETS) await expect(page.getByTestId(`widget-${id}`)).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      // every card fits the viewport width
+      const widest = await page.$$eval('[data-testid^=widget-]', (els) =>
+        Math.max(...els.map((e) => e.getBoundingClientRect().right)),
+      );
+      expect(widest).toBeLessThanOrEqual(width);
+    }
+    expect(errors).toEqual([]);
+  });
+}
