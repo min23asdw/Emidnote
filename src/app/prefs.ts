@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import i18n, { LOCALE_KEY, type Locale } from '@/i18n';
 import { readPref, writePref } from '@/lib/safeStorage';
+import { setNumbersMasked } from '@/lib/maskState';
 
 export type Theme = 'light' | 'dark' | 'system';
 const THEME_KEY = 'emidnote.theme';
@@ -18,6 +19,7 @@ interface PrefsState {
 }
 
 export function applyMask(mask: boolean): void {
+  setNumbersMasked(mask);
   if (typeof document === 'undefined') return;
   if (mask) document.documentElement.dataset.mask = 'on';
   else delete document.documentElement.dataset.mask;

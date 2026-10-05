@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Lightbulb } from 'lucide-react';
 import { money, monthLabel, pct } from './fmt';
+import { maskCount } from '@/lib/maskState';
 import type { DashboardModel } from './model';
 import type { Insight } from './insights';
 
@@ -30,8 +31,8 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: 'th' | 'en'
         {...(k.investedOther !== null ? { sub: `${other}${money(k.investedOther, locale)}` } : {})}
         testId="kpi-invested"
       />
-      <Kpi label={t('dash.kpi.buys')} value={k.buys.toLocaleString()} testId="kpi-buys" />
-      <Kpi label={t('dash.kpi.tickers')} value={k.tickers.toLocaleString()} testId="kpi-tickers" />
+      <Kpi label={t('dash.kpi.buys')} value={maskCount(k.buys.toLocaleString())} testId="kpi-buys" />
+      <Kpi label={t('dash.kpi.tickers')} value={maskCount(k.tickers.toLocaleString())} testId="kpi-tickers" />
       <Kpi
         label={t('dash.kpi.fees')}
         value={`฿${money(k.feeTHB, locale)}`}
@@ -54,12 +55,12 @@ function text(i: Insight, t: (k: string, o?: Record<string, unknown>) => string,
     case 'busyMonth':
       return t('dash.insight.busyMonth', {
         symbol: i.symbol,
-        count: i.count,
-        ratio: i.ratio.toFixed(1),
+        count: maskCount(i.count),
+        ratio: maskCount(i.ratio.toFixed(1)),
         month: monthLabel(i.month, locale),
       });
     case 'dipBuyer':
-      return t('dash.insight.dipBuyer', { symbol: i.symbol, pct: pct(i.pct, locale, 0), buys: i.buys });
+      return t('dash.insight.dipBuyer', { symbol: i.symbol, pct: pct(i.pct, locale, 0), buys: maskCount(i.buys) });
     case 'concentrated':
       return t('dash.insight.concentrated', { symbol: i.symbol, pct: pct(i.pct, locale, 0) });
     case 'streakRecord':

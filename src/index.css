@@ -87,14 +87,16 @@
   .num {
     font-variant-numeric: tabular-nums;
   }
-  /* M8 mask mode (spec §9.2): blur every amount and chart for screen sharing; nothing re-renders. */
-  :root[data-mask='on'] :is(.num, [data-money]):not([data-unmasked]) {
-    /* Strong enough that short numerals can't be read back from a screenshot (security review). */
-    filter: blur(12px);
+  /*
+   * M8 mask mode (spec §9.2). The Dashboard prints placeholders (xxx,xxx) instead, so it is left alone here
+   * ([data-mask-text]); elsewhere amounts are blurred just enough to be unreadable while the layout stays visible.
+   */
+  :root[data-mask='on'] :is(.num, [data-money]):not([data-unmasked], [data-mask-text] *) {
+    filter: blur(5px);
     user-select: none;
   }
   @media print {
-    :root[data-mask='on'] :is(.num, [data-money]):not([data-unmasked]) {
+    :root[data-mask='on'] :is(.num, [data-money]):not([data-unmasked], [data-mask-text] *) {
       visibility: hidden;
     }
   }

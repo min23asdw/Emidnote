@@ -91,3 +91,56 @@ test(`encryption at rest with ${ROWS} rows: switch on, unlock, pages`, async ({ 
     expect(unlockMs, 'unlock').toBeLessThan(2_000);
   }
 });
+
+test(`mask toggle on the Dashboard with ${ROWS} rows: no remount, no layout shift, no long task`, async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await freshApp(page);
+  await seed(page, ROWS);
+  await observeLongTasks(page);
+  await page.goto('/');
+  await expect(page.getByTestId('kpi-strip')).toBeVisible({ timeout: 60_000 });
+  const chart = page.getByTestId('widgets').locator('canvas').first();
+  await expect(chart).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  // Tag the first chart's canvas: a remount would replace it.
+  await chart.evaluate((el) => ((el as HTMLElement).dataset.probe = 'kept'));
+  const layout = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-testid=widgets] > *, [data-testid=kpi-strip] > *')].map((e) => {
+        const r = e.getBoundingClientRect();
+        return [Math.round(r.top), Math.round(r.height)];
+      }),
+    );
+  const before = await layout();
+  await longTasks(page);
+
+  const results: { ms: number; longest: number; shifted: boolean }[] = [];
+  for (const expected of ['฿xxx,xxx', '฿']) {
+    const t0 = Date.now();
+    await page.getByTestId('mask-toggle').click();
+    if (expected === '฿xxx,xxx') await expect(page.getByTestId('kpi-invested')).toContainText(expected);
+    else await expect(page.getByTestId('kpi-invested')).not.toContainText('xxx');
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
+    const ms = Date.now() - t0;
+    await page.waitForTimeout(300);
+    results.push({
+      ms,
+      longest: worst(await longTasks(page)),
+      shifted: JSON.stringify(await layout()) !== JSON.stringify(before),
+    });
+    const now = await layout();
+    now.forEach((v, i) => {
+      if (JSON.stringify(v) !== JSON.stringify(before[i]))
+        console.log(`SHIFT ${i}: ${JSON.stringify(before[i])} -> ${JSON.stringify(v)}`);
+    });
+  }
+  const kept = await page.locator('[data-probe=kept]').count();
+  console.log(JSON.stringify({ rows: ROWS, maskToggle: results, chartKept: kept === 1 }));
+
+  expect(kept, 'charts are not re-created').toBe(1);
+  for (const r of results) {
+    expect(r.shifted, 'layout does not move').toBe(false);
+    if (ROWS === 2_000) expect(r.longest, 'toggle: longest main-thread task').toBeLessThan(50);
+  }
+});

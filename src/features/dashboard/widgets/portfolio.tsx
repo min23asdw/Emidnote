@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import { chartHeight, money, pct, tooltipStyle } from '../fmt';
+import { maskCount } from '@/lib/maskState';
 import { SANKEY_HELD, SANKEY_IN, SANKEY_SOLD } from '../model';
 import { colorOf, type WidgetProps } from './types';
 import { sectorColor } from '@/features/colors/tickerColors';
@@ -55,7 +56,7 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
             <Badge tone={levelTone}>
               HHI {Math.round(c.hhi).toLocaleString()} · {t(`dash.treemap.level.${c.level}`)}
             </Badge>
-            <Badge>N≈{c.effectiveN.toFixed(1)}</Badge>
+            <Badge>N≈{maskCount(c.effectiveN.toFixed(1))}</Badge>
             <Badge>
               Top1 {pct(c.top1, locale, 0)} · Top3 {pct(c.top3, locale, 0)} · Top5 {pct(c.top5, locale, 0)}
             </Badge>
@@ -297,7 +298,7 @@ export function TimelineWidget({ m, theme, locale }: WidgetProps) {
         ],
         rows: m.timeline.map((r) => [
           r.symbol,
-          r.buys.length,
+          maskCount(r.buys.length),
           money(r.invested, locale),
           r.avg.at(-1) ? money(r.avg.at(-1)![1], locale, 4) : '–',
         ]),
@@ -315,7 +316,7 @@ export function TimelineWidget({ m, theme, locale }: WidgetProps) {
                 >
                   <span className="truncate text-sm font-medium">{r.symbol}</span>
                   <Sparkline row={r} color={colorOf(m.colors, theme, r.symbol)} theme={theme} />
-                  <span className="num text-xs text-muted-foreground">{r.buys.length}×</span>
+                  <span className="num text-xs text-muted-foreground">{maskCount(r.buys.length)}×</span>
                 </Link>
               </li>
             ))}

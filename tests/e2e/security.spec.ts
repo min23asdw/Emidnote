@@ -169,30 +169,30 @@ test('forgotten passphrase: everything can still be wiped from the lock screen',
   await expect(page.getByTestId('lock-screen')).toHaveCount(0);
 });
 
-test('mask mode blurs amounts and charts, and stays on after a reload', async ({ page }) => {
+test('mask mode: placeholders on the Dashboard, blur elsewhere, kept after a reload', async ({ page }) => {
   await importNotes(page);
   await page.goto('/');
-  const amount = page.locator('.num').first();
-  await expect(amount).toBeVisible();
-  const filter = () => amount.evaluate((el) => getComputedStyle(el).filter);
-  expect(await filter()).toBe('none');
+  const invested = page.getByTestId('kpi-invested');
+  await expect(invested).not.toContainText('xxx');
   await page.getByTestId('mask-toggle').click();
   await expect(page.getByTestId('mask-toggle')).toHaveAttribute('aria-pressed', 'true');
-  expect(await filter()).toContain('blur');
+  // Dashboard: fixed placeholders instead of amounts, nothing blurred, so the layout reads (user feedback).
+  await expect(invested).toContainText('฿xxx,xxx');
+  await expect(page.getByTestId('kpi-buys')).toContainText('x');
+  expect(await invested.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
   await page.reload();
-  expect(
-    await page
-      .locator('.num')
-      .first()
-      .evaluate((el) => getComputedStyle(el).filter),
-  ).toContain('blur');
+  await expect(page.getByTestId('kpi-invested')).toContainText('฿xxx,xxx');
+
+  // Other pages: amounts blurred lightly, not replaced.
+  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'รายการ', exact: true }).click();
+  const cell = page.locator('[data-testid=tx-row] .num').first();
+  await expect(cell).toBeVisible();
+  expect(await cell.evaluate((el) => getComputedStyle(el).filter)).toContain('blur(5px)');
+
   await page.getByTestId('mask-toggle').click();
-  expect(
-    await page
-      .locator('.num')
-      .first()
-      .evaluate((el) => getComputedStyle(el).filter),
-  ).toBe('none');
+  expect(await cell.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'ภาพรวม', exact: true }).click();
+  await expect(page.getByTestId('kpi-invested')).not.toContainText('xxx');
 });
 
 test('settings reports whether workers get the CSP', async ({ page }) => {

@@ -1,6 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { echarts, type ChartOption, type ECharts } from './echarts';
 import type { ChartTheme } from './theme';
+import { usePrefs } from '@/app/prefs';
+import { MASK, numbersMasked } from '@/lib/maskState';
 
 export interface EChartHandle {
   /** PNG of the chart as a data: URL (for "export PNG"). */
@@ -15,18 +17,75 @@ interface EChartProps {
   theme: ChartTheme;
   onClick?: (params: { name?: string; value?: unknown; data?: unknown; seriesName?: string }) => void;
   testId?: string;
+  /**
+   * Mask mode: blur the whole chart instead of masking its numbers. For charts whose own formatters don't go through
+   * the masked dashboard formatters (the Tax page's).
+   */
+  blurWhenMasked?: boolean;
+}
+
+type Obj = Record<string, unknown>;
+const list = (v: unknown): Obj[] => (Array.isArray(v) ? (v as Obj[]) : v && typeof v === 'object' ? [v as Obj] : []);
+const VALUE_AXES = new Set(['value', 'log', undefined]);
+
+/**
+ * Mask mode (spec §9.2) for a chart: shapes stay, every number on it becomes a placeholder. Custom formatters already
+ * print placeholders (dashboard fmt.ts); this covers what ECharts would print by itself — value-axis labels, default
+ * tooltips, visual-map ends, bar labels and mark lines.
+ */
+function maskOption(option: ChartOption): ChartOption {
+  const o = option as Obj;
+  const axes = (key: string) =>
+    list(o[key]).map((a) =>
+      VALUE_AXES.has(a['type'] as string | undefined) && a['type'] !== 'category'
+        ? { ...a, axisLabel: { ...(a['axisLabel'] as Obj | undefined), formatter: () => MASK.axis } }
+        : a,
+    );
+  const tooltip = o['tooltip'] as Obj | undefined;
+  return {
+    ...o,
+    ...(o['xAxis'] ? { xAxis: axes('xAxis') } : {}),
+    ...(o['yAxis'] ? { yAxis: axes('yAxis') } : {}),
+    ...(tooltip && !tooltip['formatter'] ? { tooltip: { ...tooltip, valueFormatter: () => MASK.money } } : {}),
+    ...(o['visualMap']
+      ? { visualMap: list(o['visualMap']).map((v) => ({ ...v, formatter: () => MASK.axis, text: undefined })) }
+      : {}),
+    series: list(o['series']).map((s) => {
+      const label = s['label'] as Obj | undefined;
+      const markLine = s['markLine'] as Obj | undefined;
+      const fmt = label?.['formatter'];
+      // A template label that prints a value ({c}, {d} percent, {@dim}) keeps just the name; a bar's default label
+      // (its value) becomes the placeholder.
+      const masked =
+        typeof fmt === 'string' && /\{[cd@]/.test(fmt)
+          ? { label: { ...label, formatter: '{b}' } }
+          : label?.['show'] && !fmt && s['type'] === 'bar'
+            ? { label: { ...label, formatter: MASK.axis } }
+            : {};
+      return {
+        ...s,
+        ...masked,
+        ...(markLine
+          ? { markLine: { ...markLine, label: { ...(markLine['label'] as Obj | undefined), formatter: MASK.axis } } }
+          : {}),
+      };
+    }),
+  } as ChartOption;
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A canvas ECharts instance that follows its container's size and the app theme. */
 export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
-  { option, height, label, theme, onClick, testId },
+  { option, height, label, theme, onClick, testId, blurWhenMasked },
   ref,
 ) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<ECharts | null>(null);
   const click = useRef(onClick);
+  // Re-drawn on toggle: formatters read the mask flag when the chart draws.
+  const mask = usePrefs((s) => s.mask);
+  const drawnMask = useRef(mask);
   useEffect(() => {
     click.current = onClick;
   });
@@ -46,18 +105,22 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
   }, []);
 
   useEffect(() => {
+    const shown = numbersMasked() && !blurWhenMasked ? maskOption(option) : option;
+    // Toggling mask mode swaps labels only: redraw in place, without replaying the entry animation (no flicker).
+    const maskToggled = drawnMask.current !== mask;
+    drawnMask.current = mask;
     chart.current?.setOption(
       {
-        animation: !reducedMotion(),
+        animation: !reducedMotion() && !maskToggled,
         aria: { enabled: true, label: { description: label } },
         color: theme.palette,
         textStyle: { color: theme.fg, fontFamily: getComputedStyle(document.body).fontFamily },
         backgroundColor: 'transparent',
-        ...option,
+        ...shown,
       },
       { notMerge: true },
     );
-  }, [option, theme, label]);
+  }, [option, theme, label, mask, blurWhenMasked]);
 
   // Stable handle (deps!): the card keeps it in state, so a new object per render would loop.
   useImperativeHandle(
@@ -76,7 +139,7 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
       role="img"
       aria-label={label}
       data-testid={testId}
-      data-money
+      data-money={blurWhenMasked ? '' : undefined}
     />
   );
 });

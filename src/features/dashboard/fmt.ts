@@ -1,4 +1,5 @@
 import type { ChartTheme } from './charts/theme';
+import { MASK, maskDigits, numbersMasked } from '@/lib/maskState';
 
 type Locale = 'th' | 'en';
 const tag = (l: Locale) => (l === 'th' ? 'th-TH' : 'en-GB');
@@ -17,16 +18,19 @@ function nf(l: Locale, options: Intl.NumberFormatOptions): Intl.NumberFormat {
 
 /** 1,234.56 (2 places). */
 export const money = (v: number, l: Locale, places = 2) =>
-  nf(l, { minimumFractionDigits: places, maximumFractionDigits: places }).format(v);
+  numbersMasked() ? MASK.money : nf(l, { minimumFractionDigits: places, maximumFractionDigits: places }).format(v);
 
 /** 12.3K / 1.2M for axes. */
-export const compact = (v: number, l: Locale) => nf(l, { notation: 'compact', maximumFractionDigits: 1 }).format(v);
+export const compact = (v: number, l: Locale) =>
+  numbersMasked() ? MASK.axis : nf(l, { notation: 'compact', maximumFractionDigits: 1 }).format(v);
 
 /** 0.1234 → "12.3%". */
 export const pct = (v: number | null, l: Locale, places = 1) =>
   v === null
     ? '–'
-    : nf(l, { style: 'percent', maximumFractionDigits: places, minimumFractionDigits: places }).format(v);
+    : (numbersMasked() ? maskDigits : (x: string) => x)(
+        nf(l, { style: 'percent', maximumFractionDigits: places, minimumFractionDigits: places }).format(v),
+      );
 
 /** "2026-03" → "มี.ค. 69" / "Mar 26". */
 export function monthLabel(m: string, l: Locale): string {

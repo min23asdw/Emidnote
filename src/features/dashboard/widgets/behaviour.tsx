@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import { axisStyle, chartHeight, compact, money, monthLabel, pct, tooltipStyle } from '../fmt';
+import { maskCount } from '@/lib/maskState';
+import { usePrefs } from '@/app/prefs';
 import { colorOf, type WidgetProps } from './types';
 
 /** #6 "ความบ้าช้อน": Dip-Buy Index gauge, buys vs average-cost scatter, and the most frequent dip-buyers. */
@@ -33,7 +35,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
             color: theme.fg,
             fontSize: 30,
             fontWeight: 600,
-            formatter: (v: number) => v.toFixed(0),
+            formatter: (v: number) => maskCount(v.toFixed(0)),
           },
           data: [{ value: overall ?? 0, name: t('dash.dbi.gaugeName') }],
         },
@@ -127,7 +129,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
           x.buys,
           pct(x.dipVsLast, locale, 0),
           pct(x.dipVsAvg, locale, 0),
-          x.dbi === null ? '–' : x.dbi.toFixed(0),
+          x.dbi === null ? '–' : maskCount(x.dbi.toFixed(0)),
           pct(x.avgDownDepth, locale),
         ]),
       })}
@@ -137,7 +139,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
           <EChart
             option={gauge}
             height={phone ? 180 : 220}
-            label={`${t('dash.dbi.title')}: ${(overall ?? 0).toFixed(0)}`}
+            label={`${t('dash.dbi.title')}: ${maskCount((overall ?? 0).toFixed(0))}`}
             theme={theme}
             testId="chart-dbi-gauge"
           />
@@ -158,7 +160,8 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
                     <span className="num text-muted-foreground">{i + 1}.</span> {x.symbol}
                   </span>
                   <span className="num">
-                    {x.dbi!.toFixed(0)} <span className="text-xs text-muted-foreground">({x.buys}×)</span>
+                    {maskCount(x.dbi!.toFixed(0))}{' '}
+                    <span className="text-xs text-muted-foreground">({maskCount(x.buys)}×)</span>
                   </span>
                 </li>
               ))}
@@ -215,7 +218,7 @@ export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
           s.buyDays,
           s.cvGap.toFixed(2),
           s.cvAmount.toFixed(2),
-          s.score.toFixed(0),
+          maskCount(s.score.toFixed(0)),
         ]),
       })}
     >
@@ -243,8 +246,14 @@ export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
 /** #12a Trade size histogram (THB, log bins). */
 export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
-  const label = (b: { from: number; to: number | null }) =>
-    b.to === null ? `≥ ${compact(b.from, locale)}` : `${compact(b.from, locale)}–${compact(b.to, locale)}`;
+  // The bin names are text baked into the option, so they (and the option) are rebuilt when mask mode changes.
+  const mask = usePrefs((s) => s.mask);
+  const label = useCallback(
+    (b: { from: number; to: number | null }) =>
+      b.to === null ? `≥ ${compact(b.from, locale)}` : `${compact(b.from, locale)}–${compact(b.to, locale)}`,
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- compact() reads the mask flag
+    [locale, mask],
+  );
   const bins = m.sizes;
   const option = useMemo(
     () => ({
@@ -252,9 +261,7 @@ export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
       grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
       xAxis: {
         type: 'category',
-        data: bins.map((b) =>
-          b.to === null ? `≥ ${compact(b.from, locale)}` : `${compact(b.from, locale)}–${compact(b.to, locale)}`,
-        ),
+        data: bins.map(label),
         ...axisStyle(theme),
       },
       yAxis: { type: 'value', minInterval: 1, ...axisStyle(theme) },
@@ -262,7 +269,7 @@ export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
         { type: 'bar', data: bins.map((b) => b.count), itemStyle: { color: theme.info, borderRadius: [4, 4, 0, 0] } },
       ],
     }),
-    [bins, theme, locale],
+    [bins, theme, label],
   );
   return (
     <ChartCard

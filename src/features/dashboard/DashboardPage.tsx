@@ -50,6 +50,9 @@ function LedgerFacts({
 export function DashboardPage() {
   const { t } = useTranslation();
   const locale = usePrefs((s) => s.locale);
+  // Mask mode prints placeholders here instead of blurring (user feedback). Subscribing re-renders the page, and its
+  // formatters read the flag; nothing is remounted, so charts keep their state and the layout doesn't move.
+  usePrefs((s) => s.mask);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const sample = params.get('sample') === '1';
@@ -74,7 +77,7 @@ export function DashboardPage() {
 
   if (!sample && state.stats.documents === 0) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-4" data-mask-text>
         <DashboardWhtBanner />
         <div
           className={cn(
@@ -114,7 +117,7 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-mask-text>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
         {!sample && <LedgerFacts stats={state.stats} locale={locale} />}
