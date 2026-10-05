@@ -47,6 +47,8 @@ export interface CashMonth {
   /** unexplained − gross dividends: should be ≤ 0 and small (US tax withheld). */
   afterDividendsUSD: DecStr;
   status: MonthStatus;
+  /** `timing` only: the neighbouring month it cancels against, and what the two leave together. */
+  pair?: { to: ISODate; afterDividendsUSD: DecStr };
 }
 
 export interface CashCheck {
@@ -121,15 +123,17 @@ export function cashCheck(input: {
   const fine = (x: Decimal, tol: Decimal, divs: Decimal) => x.lte(tol) && x.gte(divs.neg().minus(tol));
   const months = raw.map((m, i): CashMonth => {
     let status: MonthStatus = 'uncovered';
+    let pair: CashMonth['pair'];
     if (m.covered) {
       if (fine(m.after, m.tol, m.divs)) status = 'ok';
       else {
         // Money that arrives just after a month end for a trade just before it (or the other way round) shows as
         // +x in one month and −x in the next.
-        const pair = [raw[i - 1], raw[i + 1]].find(
-          (n) => n?.covered && fine(m.after.plus(n.after), m.tol.plus(n.tol), m.divs.plus(n.divs)),
+        const n = [raw[i - 1], raw[i + 1]].find(
+          (x) => x?.covered && fine(m.after.plus(x.after), m.tol.plus(x.tol), m.divs.plus(x.divs)),
         );
-        status = pair ? 'timing' : 'gap';
+        status = n ? 'timing' : 'gap';
+        if (n) pair = { to: n.b.asOf, afterDividendsUSD: m.after.plus(n.after).toFixed(2) };
       }
     }
     return {
@@ -144,6 +148,7 @@ export function cashCheck(input: {
       unexplainedUSD: m.unexplained.toFixed(2),
       afterDividendsUSD: m.after.toFixed(2),
       status,
+      ...(pair ? { pair } : {}),
     };
   });
   return {

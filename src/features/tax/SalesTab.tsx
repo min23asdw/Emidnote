@@ -11,7 +11,7 @@ import { formatDec } from '@/lib/format';
 import type { TaxYearResult } from '@/domain/tax/model';
 import type { SaleRow } from '@/domain/tax/salesReport';
 import type { TaxData } from './useTaxData';
-import { Note, SimpleTable, thb, usd, yearLabel } from './ui';
+import { Note, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const fx = (v: string | null) => (v ? formatDec(v, 4) : '–');
 const PAGE = 50;
@@ -97,16 +97,19 @@ export function SalesTab({ data, result }: { data: TaxData; result: TaxYearResul
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('tax.sales.noneYear', { year })}</p>
         ) : (
-          <ul className="space-y-2">
-            {rows.slice(0, shown).map((r) => (
-              <SaleItem key={r.txId} r={r} locale={locale} />
-            ))}
-          </ul>
-        )}
-        {rows.length > shown && (
-          <Button variant="secondary" size="sm" onClick={() => setShown((n) => n + PAGE)} data-testid="sales-more">
-            {t('tax.sales.more', { count: Math.min(PAGE, rows.length - shown), left: rows.length - shown })}
-          </Button>
+          // Scrolls in its own box; "show more" sits at its foot, where the reader already is.
+          <ScrollBox label={t('tax.sales.rowsTitle', { year, count: rows.length })} className="space-y-2 pr-1">
+            <ul className="space-y-2">
+              {rows.slice(0, shown).map((r) => (
+                <SaleItem key={r.txId} r={r} locale={locale} />
+              ))}
+            </ul>
+            {rows.length > shown && (
+              <Button variant="secondary" size="sm" onClick={() => setShown((n) => n + PAGE)} data-testid="sales-more">
+                {t('tax.sales.more', { count: Math.min(PAGE, rows.length - shown), left: rows.length - shown })}
+              </Button>
+            )}
+          </ScrollBox>
         )}
         <Note>{t('tax.sales.howToUse')}</Note>
       </Card>

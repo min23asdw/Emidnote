@@ -12,7 +12,7 @@ import type { Dividend } from '@/domain/tax/types';
 import { dividendsWithoutTreaty } from '@/domain/tax/w8ben';
 import { deleteDividend, newId, saveDividend, TaxInputError } from './taxStore';
 import type { TaxData } from './useTaxData';
-import { Field, Note, pct, SimpleTable, Stat, thb, usd, yearLabel } from './ui';
+import { Field, Note, pct, ScrollBox, SimpleTable, Stat, thb, usd, yearLabel } from './ui';
 
 const DEC = /^\d*(\.\d*)?$/;
 
@@ -114,26 +114,29 @@ export function DividendList({ data }: { data: TaxData }) {
         </p>
       ) : (
         <>
-          <ul className="space-y-2 sm:hidden" data-testid="div-cards">
-            {rows.map((d) => (
-              <li
-                key={d.id}
-                className="flex items-start justify-between gap-2 rounded-lg border bg-background p-3 text-sm"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="font-medium">{name(d)}</div>
-                  <div className="text-xs text-muted-foreground">{when(d)}</div>
-                  <div className="num text-xs">
-                    {t('tax.div.gross')} {usd(d.grossUSD)} · {t('tax.div.wht')} {usd(d.whtUSD)} · {t('tax.div.net')}{' '}
-                    {usd(d.netUSD)}
+          <ScrollBox label={t('tax.div.title')} className="sm:hidden">
+            <ul className="space-y-2" data-testid="div-cards">
+              {rows.map((d) => (
+                <li
+                  key={d.id}
+                  className="flex items-start justify-between gap-2 rounded-lg border bg-background p-3 text-sm"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="font-medium">{name(d)}</div>
+                    <div className="text-xs text-muted-foreground">{when(d)}</div>
+                    <div className="num text-xs">
+                      {t('tax.div.gross')} {usd(d.grossUSD)} · {t('tax.div.wht')} {usd(d.whtUSD)} · {t('tax.div.net')}{' '}
+                      {usd(d.netUSD)}
+                    </div>
                   </div>
-                </div>
-                {action(d)}
-              </li>
-            ))}
-          </ul>
+                  {action(d)}
+                </li>
+              ))}
+            </ul>
+          </ScrollBox>
           <SimpleTable
             className="hidden sm:block"
+            scroll={t('tax.div.title')}
             testId="div-table"
             head={[
               t('tax.div.symbol'),

@@ -85,7 +85,7 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
   ];
 
   return (
-    <Card className="space-y-4" data-testid="tax-summary">
+    <Card id="tax-summary" className="space-y-4" data-testid="tax-summary">
       <div className="space-y-1">
         <p className="text-xl font-semibold" data-testid="tax-headline" data-money>
           {headline}

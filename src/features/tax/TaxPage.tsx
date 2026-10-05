@@ -16,6 +16,7 @@ import { SummaryCard } from './SummaryCard';
 import { TaxSteps } from './Steps';
 import { TaxSettingsCard } from './TaxSettingsCard';
 import { RereadStatements } from './RereadStatements';
+import { JumpBar } from './JumpBar';
 
 const PlannerTab = lazy(() => import('./PlannerTab').then((m) => ({ default: m.PlannerTab })));
 // M9 tools, opened on demand (performance audit: they had grown the page chunk from 64 to 92 KB).
@@ -113,10 +114,11 @@ export function TaxPage() {
         <div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />
       ) : (
         <>
+          <JumpBar />
           <SummaryCard data={data} result={result} />
           <TaxSteps data={data} result={result} />
 
-          <section id="tools" className="scroll-mt-28 space-y-3" aria-labelledby="tax-tools-title">
+          <section id="tools" className="scroll-mt-40 space-y-3" aria-labelledby="tax-tools-title">
             <h2 id="tax-tools-title" className="text-lg font-semibold">
               {t('tax.tools.title')}
             </h2>

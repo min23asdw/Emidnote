@@ -22,9 +22,10 @@ export function DepositStatements({ data }: { data: TaxData }) {
   return (
     <div className="space-y-2 rounded-lg border bg-background p-3 text-sm" data-testid="deposit-card">
       <div className="font-medium">{t('tax.deposit.title')}</div>
-      <ul className="space-y-0.5 text-muted-foreground">
+      {/* One chip per statement, wrapping, instead of a line each (user feedback: step 2 was long). */}
+      <ul className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
         {r.statements.map((s) => (
-          <li key={s.documentId}>
+          <li key={s.documentId} className="rounded-full border px-2 py-0.5">
             {PRODUCT[s.product]} · {formatDate(s.from, locale)} – {formatDate(s.to, locale)}
           </li>
         ))}

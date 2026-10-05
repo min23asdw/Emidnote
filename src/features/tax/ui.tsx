@@ -159,21 +159,67 @@ export function DraftBanner({ onOff }: { onOff(): void }) {
   );
 }
 
+/**
+ * Long lists scroll inside their own box, with a sticky table header, so the next section of the page is never far
+ * below (user feedback: step 2's 88 transfers and the 26 holdings findings took several screens each).
+ */
+export const SCROLL_BOX = 'max-h-[min(60dvh,34rem)] overflow-auto overscroll-contain';
+
+/** A keyboard-focusable, named scrolling region (WCAG: a scrollable region must be reachable without a mouse). */
+export function ScrollBox({
+  label,
+  className,
+  testId,
+  children,
+}: {
+  label: string;
+  className?: string;
+  testId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      className={cn(
+        SCROLL_BOX,
+        'rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        className,
+      )}
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function SimpleTable({
   head,
   rows,
   testId,
   className,
+  scroll,
 }: {
   head: string[];
   rows: ReactNode[][];
   testId?: string;
   className?: string;
+  /** Names the table's scrolling region; given, a long table scrolls in a box under a header that stays put. */
+  scroll?: string;
 }) {
   return (
-    <div className={cn('overflow-x-auto rounded-lg border', className)} data-testid={testId}>
+    <div
+      className={cn(
+        'overflow-x-auto rounded-lg border',
+        scroll && `${SCROLL_BOX} focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`,
+        className,
+      )}
+      data-testid={testId}
+      {...(scroll ? { role: 'region', 'aria-label': scroll, tabIndex: 0 } : {})}
+    >
       <table className="w-full text-sm">
-        <thead className="bg-muted text-xs text-muted-foreground">
+        <thead className={cn('bg-muted text-xs text-muted-foreground', scroll && 'sticky top-0 z-10')}>
           <tr>
             {head.map((h, i) => (
               <th

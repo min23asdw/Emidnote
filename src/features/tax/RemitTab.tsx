@@ -17,7 +17,8 @@ import { MovementForm } from './MovementForm';
 import { listedMovements, type TaxData } from './useTaxData';
 import { DepositStatements } from './DepositStatements';
 import { DepositImport } from './DepositImport';
-import { Field, Note, SaveState, SimpleTable, thb, usd, yearLabel } from './ui';
+import { cn } from '@/lib/cn';
+import { Field, Note, SaveState, SCROLL_BOX, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const KINDS: PoolKind[] = ['PRE2024', 'PRINCIPAL', 'DIV', 'INTEREST', 'GAIN'];
 const DEC = /^\d*(\.\d*)?$/;
@@ -42,8 +43,8 @@ export function MovementSection({ data, year, broughtHome }: { data: TaxData; ye
         <NoRemittance key={year} year={year} confirmed={data.raw.settings.noRemittanceYears.includes(year)} />
       )}
       {/* M9 (user feedback): the statements are imported here, where they are used. */}
-      <DepositImport />
       <DepositStatements data={data} />
+      <DepositImport hasStatements={model.deposits.statements.length > 0} />
       {editing === null && (
         <div className="flex flex-wrap items-start gap-2">
           <Button size="sm" onClick={() => setEditing('new')} data-testid="move-add">
@@ -134,38 +135,53 @@ export function MovementTable({
     );
   return (
     <>
+      <p className="text-sm text-muted-foreground" data-testid="move-count">
+        {t('tax.move.count', { count: listed.length })}
+      </p>
       {/* Phones: one card per movement, so the actions are never scrolled off-screen (audit). */}
-      <ul className="space-y-2 sm:hidden" data-testid="move-cards">
-        {listed.map((m) => {
-          const a = byMovement.get(m.id);
-          return (
-            <li key={m.id} className="space-y-2 rounded-lg border bg-background p-3 text-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="font-medium">{t(`tax.kind.${m.kind}`)}</div>
-                  <div className="text-xs text-muted-foreground">{formatDate(m.date, locale)}</div>
+      <ScrollBox label={t('tax.move.listLabel')} className="sm:hidden">
+        <ul className="space-y-2" data-testid="move-cards">
+          {listed.map((m) => {
+            const a = byMovement.get(m.id);
+            return (
+              <li key={m.id} className="space-y-2 rounded-lg border bg-background p-3 text-sm">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-medium">{t(`tax.kind.${m.kind}`)}</div>
+                    <div className="text-xs text-muted-foreground">{formatDate(m.date, locale)}</div>
+                  </div>
+                  <div className="flex shrink-0">{actions(m)}</div>
                 </div>
-                <div className="flex shrink-0">{actions(m)}</div>
-              </div>
-              <div className="num flex flex-wrap gap-x-4 gap-y-1">
-                {m.amountUSD && <span>{usd(m.amountUSD)}</span>}
-                {m.amountTHB && <span>{thb(m.amountTHB)}</span>}
-                {(a || m.fx) && (
-                  <span className="text-muted-foreground">
-                    {t('tax.move.fxShort')} {fxText(m, a)}
-                  </span>
-                )}
-                {a?.remittance && <Badge tone="info">{t('tax.move.remittance')}</Badge>}
-              </div>
-              {a && <Parts a={a} />}
-              {a && manual && <ManualSplitEditor movementId={m.id} split={data.raw.settings.manual[m.id]} />}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="hidden overflow-x-auto rounded-lg border sm:block" data-testid="move-table">
+                <div className="num flex flex-wrap gap-x-4 gap-y-1">
+                  {m.amountUSD && <span>{usd(m.amountUSD)}</span>}
+                  {m.amountTHB && <span>{thb(m.amountTHB)}</span>}
+                  {(a || m.fx) && (
+                    <span className="text-muted-foreground">
+                      {t('tax.move.fxShort')} {fxText(m, a)}
+                    </span>
+                  )}
+                  {a?.remittance && <Badge tone="info">{t('tax.move.remittance')}</Badge>}
+                </div>
+                {a && <Parts a={a} />}
+                {a && manual && <ManualSplitEditor movementId={m.id} split={data.raw.settings.manual[m.id]} />}
+              </li>
+            );
+          })}
+        </ul>
+      </ScrollBox>
+      {/* The list scrolls in its own box under a header that stays put (user feedback: 88 rows took ~3 screens). */}
+      <div
+        role="region"
+        aria-label={t('tax.move.listLabel')}
+        tabIndex={0}
+        className={cn(
+          'hidden rounded-lg border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:block',
+          SCROLL_BOX,
+        )}
+        data-testid="move-table"
+      >
         <table className="w-full text-sm">
-          <thead className="bg-muted text-xs text-muted-foreground">
+          <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
             <tr>
               {[t('tax.move.date'), t('tax.move.kind'), 'USD', 'THB', t('tax.move.fxShort'), ''].map((h, i) => (
                 <th

@@ -34,7 +34,7 @@ async function addMovement(page: Page, m: { date: string; kind: string; usd: str
 /** Steps fold once done; open one before working in it. */
 async function openStep(page: Page, id: 'step-year' | 'step-money' | 'step-dividends') {
   const step = page.getByTestId(id);
-  if ((await step.getAttribute('open')) === null) await step.locator('summary').click();
+  if ((await step.getAttribute('open')) === null) await step.locator('summary').first().click();
 }
 
 async function addDividend(page: Page, d: { symbol: string; date: string; gross: string; wht: string }) {
@@ -275,11 +275,24 @@ test('M9: Dime! Save and FCD statements are imported in step 2 and feed the mone
   await expect(table).toContainText('฿4,999.00');
   await expect(table).toContainText('$60.00');
   await expect(table.getByText('จาก statement').first()).toBeVisible();
+  // a long list scrolls in its own named box; once statements are in, the how-to folds to one line
+  await expect(page.getByRole('region', { name: 'รายการเงินเข้าออก' })).toBeVisible();
+  expect(await table.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+  await page.reload();
+  await openStep(page, 'step-money');
+  await expect(page.getByTestId('deposit-import')).not.toHaveAttribute('open', '');
+  await expect(page.getByTestId('deposit-import')).toContainText('นำเข้ารายการเดินบัญชีเพิ่ม');
   await expect(page.getByTestId('step-money')).toContainText('รายการจริงแทนเงินต้นประมาณการ');
   // the cross-checks tool reads the same statements
   await page.goto('/tax?tool=checks');
   const checks = page.getByTestId('checks');
   await expect(checks.getByTestId('checks-continuity')).toContainText('ไม่มีช่วงที่ขาด');
+  // every check at a glance, each a jump to its section
+  const overview = checks.getByTestId('checks-overview');
+  await expect(overview.getByTestId('checks-jump-continuity')).toContainText('ตรงกัน');
+  await expect(overview.getByTestId('checks-jump-cash')).toContainText('ยังไม่มีข้อมูล');
+  await overview.getByTestId('checks-jump-topups').click();
+  await expect(checks.getByTestId('checks-topups')).toBeInViewport();
   // the fixture notes start before the statements: that span is still estimated, and says so
   await expect(checks.getByTestId('checks-uncovered')).toBeVisible();
   await expect(checks.getByTestId('checks-cash')).toContainText('ยังไม่มี Monthly statement');
@@ -344,6 +357,23 @@ test('M9: statements read by an older version are read again from the stored fil
   await expect(page.getByTestId('reread')).toHaveCount(0);
   await openStep(page, 'step-money');
   await expect(page.getByTestId('deposit-card')).toContainText('Dime! Save');
+});
+
+test('a bar under the header jumps to each part of the page and opens a folded step', async ({ page }) => {
+  await importNotes(page);
+  await page.goto('/tax');
+  await page.getByTestId('no-remittance').locator('input').check();
+  await expect(page.getByTestId('step-money').locator('summary').first()).toContainText('ไม่ได้นำเงินกลับไทย');
+  await page.reload();
+  await expect(page.getByTestId('step-money')).not.toHaveAttribute('open', '');
+  const bar = page.getByRole('navigation', { name: 'ไปยังส่วนต่าง ๆ ของหน้า' });
+  await bar.getByTestId('tax-jump-tools').click();
+  await expect(page.locator('#tools')).toBeInViewport();
+  await expect(bar).toBeInViewport();
+  await expect(bar.getByTestId('tax-jump-tools')).toHaveAttribute('aria-current', 'location');
+  await bar.getByTestId('tax-jump-step-money').click();
+  await expect(page.getByTestId('step-money')).toHaveAttribute('open', '');
+  await expect(page.getByTestId('step-money').locator('summary').first()).toBeInViewport();
 });
 
 test('W-8BEN: Dime renews it, so the only warning is a dividend withheld at about 30%', async ({ page }) => {

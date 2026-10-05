@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FileUp } from 'lucide-react';
+import { ChevronRight, FileUp } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ const countStatements = () => getDb().documents.where('docType').equals('DEPOSIT
  * the user to the Import page. The same import pipeline (password once, dedupe, the nav locked while it runs, a clean
  * stop if the page is left). Any other PDF dropped here is imported as usual and reported as such.
  */
-export function DepositImport() {
+export function DepositImport({ hasStatements }: { hasStatements: boolean }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
   const [request, setRequest] = useState<PasswordRequest | null>(null);
@@ -29,6 +29,9 @@ export function DepositImport() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState(false);
   const [dragging, setDragging] = useState(false);
+  // Once statements are in, the how-to folds to one line (user feedback: step 2 was long); the same element either
+  // way, so a running import keeps its progress and result when the first statement lands.
+  const [open, setOpen] = useState(!hasStatements);
   const busy = useImportBusy((s) => s.busy);
   const setBusy = useImportBusy((s) => s.setBusy);
 
@@ -102,69 +105,79 @@ export function DepositImport() {
   };
 
   return (
-    <div className="space-y-3 rounded-lg border bg-background p-3" data-testid="deposit-import">
-      <div className="font-medium">{t('tax.deposit.importTitle')}</div>
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>{t('tax.deposit.how1')}</li>
-        <li>{t('tax.deposit.how2')}</li>
-        <li>{t('tax.deposit.how3')}</li>
-      </ol>
-      <div
-        className={cn(
-          'flex flex-col items-center gap-2 rounded-lg border-2 border-dashed p-4 text-center text-sm',
-          dragging && 'border-primary bg-primary/5',
-        )}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onDrop}
-      >
-        <FileUp className="size-6 text-muted-foreground" aria-hidden />
-        <span className="text-muted-foreground">{t('tax.deposit.drop')}</span>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-          data-testid="deposit-pick"
-        >
-          {t('tax.deposit.pick')}
-        </Button>
-        <input
-          ref={input}
-          type="file"
-          multiple
-          accept="application/pdf,.pdf"
-          className="hidden"
-          onChange={(e) => {
-            const files = [...(e.target.files ?? [])];
-            e.target.value = '';
-            void start(files);
+    <details
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+      className="group/imp rounded-lg border bg-background"
+      data-testid="deposit-import"
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2 font-medium [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 shrink-0 transition-transform group-open/imp:rotate-90" aria-hidden />
+        {t(hasStatements ? 'tax.deposit.importMore' : 'tax.deposit.importTitle')}
+      </summary>
+      <div className="space-y-3 border-t p-3">
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+          <li>{t('tax.deposit.how1')}</li>
+          <li>{t('tax.deposit.how2')}</li>
+          <li>{t('tax.deposit.how3')}</li>
+        </ol>
+        <div
+          className={cn(
+            'flex flex-col items-center gap-2 rounded-lg border-2 border-dashed p-4 text-center text-sm',
+            dragging && 'border-primary bg-primary/5',
+          )}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
           }}
-          data-testid="deposit-file-input"
-        />
-      </div>
-      <div role="status" aria-live="polite">
-        {progress && (
-          <p className="text-sm text-muted-foreground">
-            {t('tax.deposit.reading', { done: progress.done, total: progress.total })}
-          </p>
-        )}
-        {result && (
-          <Note tone={result.statements > 0 ? 'info' : 'warn'} testId="deposit-import-result">
-            {result.statements > 0
-              ? t('tax.deposit.imported', { count: result.statements })
-              : t('tax.deposit.noneRead')}
-            {result.others > 0 && ` ${t('tax.deposit.others', { count: result.others })}`}
-            {result.duplicate > 0 && ` ${t('tax.deposit.duplicate', { count: result.duplicate })}`}
-            {result.failed > 0 && ` ${t('tax.deposit.failed', { count: result.failed })}`}
-          </Note>
-        )}
-        {error && <Note tone="danger">{t('tax.deposit.error')}</Note>}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onDrop}
+        >
+          <FileUp className="size-6 text-muted-foreground" aria-hidden />
+          <span className="text-muted-foreground">{t('tax.deposit.drop')}</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+            data-testid="deposit-pick"
+          >
+            {t('tax.deposit.pick')}
+          </Button>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])];
+              e.target.value = '';
+              void start(files);
+            }}
+            data-testid="deposit-file-input"
+          />
+        </div>
+        <div role="status" aria-live="polite">
+          {progress && (
+            <p className="text-sm text-muted-foreground">
+              {t('tax.deposit.reading', { done: progress.done, total: progress.total })}
+            </p>
+          )}
+          {result && (
+            <Note tone={result.statements > 0 ? 'info' : 'warn'} testId="deposit-import-result">
+              {result.statements > 0
+                ? t('tax.deposit.imported', { count: result.statements })
+                : t('tax.deposit.noneRead')}
+              {result.others > 0 && ` ${t('tax.deposit.others', { count: result.others })}`}
+              {result.duplicate > 0 && ` ${t('tax.deposit.duplicate', { count: result.duplicate })}`}
+              {result.failed > 0 && ` ${t('tax.deposit.failed', { count: result.failed })}`}
+            </Note>
+          )}
+          {error && <Note tone="danger">{t('tax.deposit.error')}</Note>}
+        </div>
       </div>
       <PasswordDialog request={request} onAnswer={answer} />
-    </div>
+    </details>
   );
 }

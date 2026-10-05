@@ -161,7 +161,10 @@
     "note": "Note",
     "home": "Lands in a Thai account (Dime! Save / Thai bank) = brought into Thailand",
     "remittance": "into Thailand",
-    "noHome": "Nothing was brought into Thailand in {{year}}"
+    "noHome": "Nothing was brought into Thailand in {{year}}",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries (scroll inside the box)",
+    "listLabel": "Money in and out"
   },
   "warn": {
     "SHORTFALL": "{{date}}: {{usd}} left the account beyond every pool — sources don't cover it; check for missing records.",
@@ -674,7 +677,8 @@
     "duplicate_other": "{{count}} already there.",
     "failed_one": "{{count}} could not be opened (see Review).",
     "failed_other": "{{count}} could not be opened (see Review).",
-    "error": "The import failed. Try again."
+    "error": "The import failed. Try again.",
+    "importMore": "Import more statements (another period or the FCD account)"
   },
   "checks": {
     "intro": "Compares documents that overlap: confirmation notes, monthly statements and (if you have them) Dime! Save / FCD statements. Check 1 also adjusts cost automatically; the others never change a tax figure, they point at what to look at.",
@@ -703,7 +707,14 @@
       "coveredOnly": "Only months with statements",
       "gap": "Some months are off by more than rounding: a confirmation note may be missing, or money moved outside the statements.",
       "gapFirst": "The first month with statements is off: usually money sent in before the statement's start and spent this month. Import the earlier statement if you have it.",
-      "how": "Cash is taken as \"Total Balance − all holdings at market\", because the printed Cash Balance still includes purchases of the last trading day that have not settled · \"across months\" = offset by the next or previous month (money and trade on either side of a month end) · tolerance $5 or 1% of purchases."
+      "how": "Cash is the statement's printed Cash Balance, which is as of the calendar month end (though dated the last trading day), so money in and out is counted to the calendar month end too · hover a status for what it means · tolerance $5 or 1% of purchases, plus 1.5% of top-ups converted to USD at an estimated rate.",
+      "statusHelp": {
+        "ok": "Money in and out is complete; what is left is dividend withholding and rate rounding.",
+        "timing": "A trade and the money for it fell in different months (notes use US dates, top-ups Thai dates, and sale proceeds settle a day later). Together with the next or previous month it cancels out; nothing to do.",
+        "gap": "The difference does not cancel against a neighbouring month: a confirmation note or a transfer may be missing.",
+        "uncovered": "No deposit statement covers the whole month, so money in cannot be checked."
+      },
+      "pairWith": "cancels with {{month}} · together {{v}}"
     },
     "continuity": {
       "title": "Statement continuity",
@@ -755,11 +766,27 @@
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "applied": "The splits and ticker changes found are applied to the cost calculation: lot units change, total cost stays, and the old symbol moves under the new one. The effective date is the day that reproduces the statement count. Turn off any that look wrong.",
-      "notApplied": "Shares gone from the statement, only on the statement, or with a different count are not adjusted: the statement does not say what was paid or received. Check them in the Dime app and enter a cost yourself if you sell."
+      "notApplied": "Shares gone from the statement, only on the statement, or with a different count are not adjusted: the statement does not say what was paid or received. Check them in the Dime app and enter a cost yourself if you sell.",
+      "filter": "Filter the findings",
+      "show": {
+        "all": "All {{count}}",
+        "look": "To look at {{count}}",
+        "auto": "Adjusted automatically {{count}}"
+      }
     },
     "optionalTitle": "More checks with deposit statements (optional)",
     "optionalIntro": "Checks 2–5 use the KKP Dime! Save / FCD statements. Without them, skip these; the tax figures are computed as usual.",
-    "annualTitle": "Against the yearly totals in the Dime app (typed in)"
+    "annualTitle": "Against the yearly totals in the Dime app (typed in)",
+    "overview": {
+      "label": "Checks at a glance",
+      "ok": "Matches",
+      "look_one": "{{count}} to look at",
+      "look_other": "{{count}} to look at",
+      "none": "No data yet",
+      "needDeposits": "Needs deposit statements",
+      "applied_one": "{{count}} adjusted automatically",
+      "applied_other": "{{count}} adjusted automatically"
+    }
   },
   "reread": {
     "text_one": "{{count}} statement was imported by an older version, so its cash and holdings (used to adjust cost for splits) were not read. Read it again from the stored file with one PDF password, or let the next import do it.",
@@ -767,5 +794,13 @@
     "button": "Read again",
     "busy": "Reading…",
     "done": "Read again: {{done}} · could not open: {{failed}} (what was read before is kept)"
+  },
+  "jump": {
+    "label": "Jump to a part of the page",
+    "summary": "Summary",
+    "year": "1 This year",
+    "money": "2 Money brought home",
+    "dividends": "3 Dividends",
+    "tools": "More tools"
   }
 }

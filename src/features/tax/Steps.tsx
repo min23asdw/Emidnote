@@ -40,7 +40,7 @@ function Step({ n, title, done, summary, alert, testId, children }: StepProps) {
       id={testId}
       open={open || !!alert}
       onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="group scroll-mt-28 rounded-card border bg-card shadow-sm"
+      className="group scroll-mt-40 rounded-card border bg-card shadow-sm"
       data-testid={testId}
     >
       <summary className="flex min-h-14 cursor-pointer list-none items-start gap-3 p-4 [&::-webkit-details-marker]:hidden">

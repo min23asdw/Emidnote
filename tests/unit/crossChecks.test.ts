@@ -57,6 +57,12 @@ describe('check 1: USD cash month by month', () => {
       isCovered: always,
     });
     expect(r.months.map((m) => m.status)).toEqual(['timing', 'timing', 'gap']);
+    // each timing month names the month it cancels against and what the two leave together
+    expect(r.months.map((m) => m.pair)).toEqual([
+      { to: '2025-03-31', afterDividendsUSD: '0.00' },
+      { to: '2025-02-28', afterDividendsUSD: '0.00' },
+      undefined,
+    ]);
     expect(r.coveredRemainderUSD).toBe('40.00');
   });
 
