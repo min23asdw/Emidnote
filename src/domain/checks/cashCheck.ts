@@ -1,0 +1,144 @@
+import Decimal from 'decimal.js';
+import type { DecStr, ISODate, StatementSummary, Transaction } from '../types';
+import type { CashMovement } from '../tax/types';
+
+/**
+ * M9 cross-check 1: the USD cash of the Dime offshore account, month by month.
+ *
+ * Between two monthly statements the account's cash changes by: sales − purchases (trade date) + money sent in −
+ * money taken out + dividends and anything else. The statement gives the cash at each month end; the confirmation
+ * notes give the trades; deposit statements (or the user's records) give money in and out. What is left over is
+ * "unexplained": dividends (net of US tax) if everything is complete, otherwise a missing note or transfer.
+ *
+ * Which cash: the statement's "Cash Balance" is on a settlement basis (a purchase on the month's last trading day has
+ * not left it yet), while its holdings are on a trade basis. "Total Balance − Σ market value" is the cash consistent
+ * with the trades as dated on the notes, so that is the figure used (found on the owner's statements: the two differ
+ * by exactly such end-of-month purchases).
+ */
+
+export interface StatementCash {
+  asOf: ISODate;
+  /** Trade-basis cash: total − Σ market value. */
+  cashUSD: DecStr;
+  /** The statement's own Cash Balance (settlement basis), for display. */
+  printedCashUSD: DecStr;
+  dividendsToDateUSD: DecStr;
+}
+
+export type MonthStatus = 'ok' | 'timing' | 'gap' | 'uncovered';
+
+export interface CashMonth {
+  from: ISODate;
+  to: ISODate;
+  /** Every day of the month is covered by a deposit statement (or the user's own records are complete). */
+  covered: boolean;
+  cashChangeUSD: DecStr;
+  /** Sales − purchases, by trade date. */
+  tradesUSD: DecStr;
+  moneyInUSD: DecStr;
+  moneyOutUSD: DecStr;
+  /** Rise of the statement's gross dividends to date. */
+  dividendsGrossUSD: DecStr;
+  /** cash change − trades − money in + money out. Dividends belong here. */
+  unexplainedUSD: DecStr;
+  /** unexplained − gross dividends: should be ≤ 0 and small (US tax withheld). */
+  afterDividendsUSD: DecStr;
+  status: MonthStatus;
+}
+
+export interface CashCheck {
+  months: CashMonth[];
+  /** Σ afterDividends over covered months: offsets of month-boundary timing cancel here. */
+  coveredRemainderUSD: DecStr;
+}
+
+/** A month is fine within this, or within 1% of what was bought. */
+export const CASH_TOLERANCE_USD = 5;
+
+const sum = (xs: readonly Decimal[]) => xs.reduce((s, x) => s.plus(x), new Decimal(0));
+
+export function statementCash(s: StatementSummary): StatementCash | null {
+  if (!s.totalUSD || !s.cashUSD) return null;
+  const held = sum((s.holdings ?? []).map((h) => new Decimal(h.marketValueUSD ?? 0)));
+  return {
+    asOf: s.asOf,
+    cashUSD: new Decimal(s.totalUSD).minus(held).toFixed(2),
+    printedCashUSD: s.cashUSD,
+    dividendsToDateUSD: s.dividendsToDateUSD,
+  };
+}
+
+/** Cash effect of a trade (USD): sales add their net proceeds, purchases take their total. */
+export function tradeCash(t: Transaction): Decimal {
+  if (t.type === 'BUY') return new Decimal(t.total.ccy).neg();
+  if (t.type === 'SEL') return new Decimal(t.total.ccy);
+  return new Decimal(0);
+}
+
+const isIn = (m: CashMovement) => m.kind === 'THB_TO_USD' || m.kind === 'DEPOSIT_USD' || m.kind === 'INTEREST';
+const isOut = (m: CashMovement) => m.kind === 'USD_TO_THB' || m.kind === 'WITHDRAW_USD';
+
+export function cashCheck(input: {
+  statements: readonly StatementCash[];
+  /** Offshore, counted (not excluded) trades. */
+  transactions: readonly Transaction[];
+  /** Recorded and statement-derived movements (never the principal estimate). */
+  movements: readonly CashMovement[];
+  /** Days whose money in and out is fully known. */
+  isCovered(date: ISODate): boolean;
+}): CashCheck {
+  const stmts = [...input.statements].sort((a, b) => a.asOf.localeCompare(b.asOf));
+  const raw = stmts.slice(1).map((b, i) => {
+    const a = stmts[i]!;
+    const within = (d: ISODate) => d > a.asOf && d <= b.asOf;
+    const trades = sum(input.transactions.filter((t) => within(t.tradeDate)).map(tradeCash));
+    const moves = input.movements.filter((m) => within(m.date) && m.amountUSD);
+    const moneyIn = sum(moves.filter(isIn).map((m) => new Decimal(m.amountUSD!)));
+    const moneyOut = sum(moves.filter(isOut).map((m) => new Decimal(m.amountUSD!)));
+    const change = new Decimal(b.cashUSD).minus(a.cashUSD);
+    const divs = new Decimal(b.dividendsToDateUSD).minus(a.dividendsToDateUSD);
+    const unexplained = change.minus(trades).minus(moneyIn).plus(moneyOut);
+    const covered = input.isCovered(nextDay(a.asOf)) && input.isCovered(b.asOf);
+    const bought = sum(
+      input.transactions.filter((t) => within(t.tradeDate) && t.type === 'BUY').map((t) => new Decimal(t.total.ccy)),
+    );
+    const tol = Decimal.max(CASH_TOLERANCE_USD, bought.mul(0.01));
+    return { a, b, trades, moneyIn, moneyOut, change, divs, unexplained, covered, tol, after: unexplained.minus(divs) };
+  });
+  const fine = (x: Decimal, tol: Decimal, divs: Decimal) => x.lte(tol) && x.gte(divs.neg().minus(tol));
+  const months = raw.map((m, i): CashMonth => {
+    let status: MonthStatus = 'uncovered';
+    if (m.covered) {
+      if (fine(m.after, m.tol, m.divs)) status = 'ok';
+      else {
+        // Money that arrives just after a month end for a trade just before it (or the other way round) shows as
+        // +x in one month and −x in the next.
+        const pair = [raw[i - 1], raw[i + 1]].find(
+          (n) => n?.covered && fine(m.after.plus(n.after), m.tol.plus(n.tol), m.divs.plus(n.divs)),
+        );
+        status = pair ? 'timing' : 'gap';
+      }
+    }
+    return {
+      from: nextDay(m.a.asOf),
+      to: m.b.asOf,
+      covered: m.covered,
+      cashChangeUSD: m.change.toFixed(2),
+      tradesUSD: m.trades.toFixed(2),
+      moneyInUSD: m.moneyIn.toFixed(2),
+      moneyOutUSD: m.moneyOut.toFixed(2),
+      dividendsGrossUSD: m.divs.toFixed(2),
+      unexplainedUSD: m.unexplained.toFixed(2),
+      afterDividendsUSD: m.after.toFixed(2),
+      status,
+    };
+  });
+  return {
+    months,
+    coveredRemainderUSD: sum(raw.filter((m) => m.covered).map((m) => m.after)).toFixed(2),
+  };
+}
+
+export function nextDay(d: ISODate): ISODate {
+  return new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}

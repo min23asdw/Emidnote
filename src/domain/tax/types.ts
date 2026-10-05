@@ -22,6 +22,8 @@ export interface CashMovement {
   source: 'PARSED' | 'MANUAL' | 'CSV_IMPORT' | 'ESTIMATE';
   evidenceRef?: string;
   note?: string;
+  /** M9: the CSV import this row came from, so one import can be undone as a whole. */
+  batchId?: string;
 }
 
 export interface Dividend {
@@ -37,8 +39,10 @@ export interface Dividend {
   netUSD: DecStr;
   fxAtPay?: DecStr;
   note?: string;
-  /** M6: where it came from; absent = entered by hand. STATEMENT rows are derived on read, never stored. */
-  source?: 'MANUAL' | 'STATEMENT';
+  /** M6: where it came from; absent = entered by hand. STATEMENT rows are derived on read, never stored. M9: CSV_IMPORT. */
+  source?: 'MANUAL' | 'STATEMENT' | 'CSV_IMPORT';
+  /** M9: the CSV import this row came from. */
+  batchId?: string;
   /** M6: the withholding is assumed (15%), not printed in any document. */
   estimated?: true;
   /** M6, STATEMENT rows: the statement date the period starts after (null = from the account's start). */
@@ -99,6 +103,8 @@ export interface TaxSettings {
   manual: Record<string, ManualSplit>;
   /** Cost (USD) the user supplies for sales with no matching purchase (an oversell); default 0 = all gain. */
   unmatchedCostUSD: Record<string, DecStr>;
+  /** M9: corporate actions read from the monthly statements that the user turned off (their ids). */
+  ignoredCorporateActions: string[];
 }
 
 export const DEFAULT_TAX_SETTINGS: TaxSettings = {
@@ -109,4 +115,5 @@ export const DEFAULT_TAX_SETTINGS: TaxSettings = {
   gainSection: '40(4)(ช)',
   manual: {},
   unmatchedCostUSD: {},
+  ignoredCorporateActions: [],
 };

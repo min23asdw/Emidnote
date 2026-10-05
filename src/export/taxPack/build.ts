@@ -220,6 +220,10 @@ export function packDocumentIds(model: TaxModel, transactions: readonly Transact
     const buy = txById.get(lotTx.get(m.lotId) ?? '');
     if (buy) ids.add(buy.documentId);
   }
+  // M9: deposit statements whose period touches the year (the cash-flow table cites them).
+  for (const s of model.deposits.statements) {
+    if (s.from.slice(0, 4) <= String(year) && s.to.slice(0, 4) >= String(year)) ids.add(s.documentId);
+  }
   return [...ids].sort();
 }
 

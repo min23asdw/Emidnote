@@ -125,7 +125,8 @@ export function toSourceDocument(
   }
   const r = outcome.result;
   const issues = r.issues;
-  const status = outcome.kind === 'unsupported' ? 'OK' : statusFrom(issues);
+  // M9: a deposit statement's checks (running balance, missing pages) do count.
+  const status = outcome.kind === 'unsupported' && r.docType !== 'DEPOSIT_STATEMENT' ? 'OK' : statusFrom(issues);
   return {
     ...base,
     docKey: r.header.taxInvoiceNo ?? docKeyFromFileName(meta.fileName),
@@ -138,6 +139,7 @@ export function toSourceDocument(
     ...(r.summary ? { summary: r.summary } : {}),
     ...(r.fxNote ? { fxNote: r.fxNote } : {}),
     ...(r.statement ? { statement: r.statement } : {}),
+    ...(r.deposit ? { deposit: r.deposit } : {}),
     validation: { issues },
     status,
     parsedRows: r.rows.map((row) => ({ ...row, documentId: id })),

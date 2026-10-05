@@ -4,6 +4,7 @@ import { setVaultKeys } from '@/db/vault';
 import type { Transaction } from '@/domain/types';
 import { buildTaxModel } from '@/domain/tax/model';
 import type { StatementPoint } from '@/domain/tax/statementDividends';
+import type { DepositInput } from '@/domain/tax/depositStatements';
 import type { PackDocument } from '@/export/taxPack/build';
 import type { TaxFromWorker, TaxPackRequest, TaxToWorker } from './taxProtocol';
 
@@ -18,6 +19,8 @@ const db = openDb();
 interface Loaded {
   transactions: Transaction[];
   statements: StatementPoint[];
+  /** M9: KKP deposit statements (Dime! Save / FCD). */
+  deposits: DepositInput[];
   /**
    * The ledger for these transactions, kept across saves of the user's own tax records. It travels with the data it
    * was built from: reading `cache.memo` after an await could pair old transactions with a newer version's memo
@@ -31,14 +34,18 @@ let cache: { version: string; data: Promise<Loaded> } | null = null;
 function load(version: string): Promise<Loaded> {
   if (cache?.version === version) return cache.data;
   const data = (async () => {
-    const [transactions, statementDocs] = await Promise.all([
+    const [transactions, statementDocs, depositDocs] = await Promise.all([
       db.transactions.toArray(),
       db.documents.where('docType').equals('OFFSHORE_MONTHLY_STATEMENT').toArray(),
+      db.documents.where('docType').equals('DEPOSIT_STATEMENT').toArray(),
     ]);
     const statements = statementDocs
       .filter((d) => d.statement && !d.ignoredAt)
       .map((d): StatementPoint => ({ ...d.statement!, documentId: d.id }));
-    return { transactions, statements, memo: new Map<string, unknown>() };
+    const deposits = depositDocs
+      .filter((d) => d.deposit && !d.ignoredAt)
+      .map((d): DepositInput => ({ documentId: d.id, fileName: d.fileName, deposit: d.deposit! }));
+    return { transactions, statements, deposits, memo: new Map<string, unknown>() };
   })();
   cache = { version, data };
   return data;
@@ -62,8 +69,8 @@ async function packDocuments(ids: readonly string[]): Promise<PackDocument[]> {
 
 /** M7: the tax pack, from the model the page shows (same input, same ledger memo), so its figures match the page. */
 async function buildPack(id: number, version: string, input: TaxToWorker['input'], req: TaxPackRequest) {
-  const { transactions, statements, memo } = await load(version);
-  const model = buildTaxModel({ ...input, transactions, statements }, memo);
+  const { transactions, statements, deposits, memo } = await load(version);
+  const model = buildTaxModel({ ...input, transactions, statements, depositStatements: deposits }, memo);
   const [{ buildTaxPack, packDocumentIds }, { makePackFile }] = await Promise.all([
     import('@/export/taxPack/build'),
     import('@/export/taxPack/make'),
@@ -91,10 +98,13 @@ self.onmessage = async (e: MessageEvent<TaxToWorker>) => {
       return;
     }
     const t0 = performance.now();
-    const { transactions, statements, memo } = await load(version);
+    const { transactions, statements, deposits, memo } = await load(version);
     const t1 = performance.now();
     // The page needs neither every lot nor the movements list: only the unmatched sales cross the boundary.
-    const { ledger, movements, ...model } = buildTaxModel({ ...input, transactions, statements }, memo);
+    const { ledger, movements, ...model } = buildTaxModel(
+      { ...input, transactions, statements, depositStatements: deposits },
+      memo,
+    );
     const reply: TaxFromWorker = {
       id,
       type: 'model',

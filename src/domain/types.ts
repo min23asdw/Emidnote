@@ -10,6 +10,8 @@ export type DocType =
   | 'TH_CONFIRMATION_NOTE'
   | 'OFFSHORE_MONTHLY_STATEMENT'
   | 'FCD_STATEMENT'
+  /** M9: KKP "Statement of Deposit Account" for Dime! Save (THB) or Dime! FCD (USD). */
+  | 'DEPOSIT_STATEMENT'
   | 'DIVIDEND_NOTICE'
   | 'ANNUAL_OFFSHORE_SUMMARY'
   | 'UNKNOWN';
@@ -84,6 +86,8 @@ export interface SourceDocument {
   failReason?: 'PASSWORD' | 'CORRUPT';
   /** M6: monthly statements only. */
   statement?: StatementSummary;
+  /** M9: deposit account statements only. */
+  deposit?: DepositStatement;
   rawText?: RawPage[];
 }
 
@@ -97,6 +101,62 @@ export interface StatementSummary {
   dividendsToDateTHB: DecStr;
   /** "1 USD = x THB": the BOT rate the statement uses. */
   fxBot?: DecStr;
+  /** M9 (v2): "ยอดเงินคงเหลือในบัญชี / Cash Balance" in USD at the as-of date. */
+  cashUSD?: DecStr;
+  /** M9 (v2): "มูลค่าเงินลงทุนรวม / Total Balance" in USD (holdings at market + cash). */
+  totalUSD?: DecStr;
+  /** M9 (v2): the holdings table (pages 3–6), one row per ticker. */
+  holdings?: StatementHolding[];
+}
+
+/** M9: one row of the monthly statement's holdings table. */
+export interface StatementHolding {
+  symbol: string;
+  shares: DecStr;
+  avgCostUSD: DecStr;
+  /** Absent when the statement prints none (a stock mid corporate action, found in May 2025). */
+  priceUSD?: DecStr;
+  marketValueUSD?: DecStr;
+}
+
+/** M9: the bank's words for a row, the same in the Thai and English statements. */
+export type DepositRowKind =
+  | 'TRANSFER_IN_OTHER_BANK'
+  | 'TRANSFER_IN'
+  | 'TRANSFER_OUT'
+  | 'INTEREST'
+  | 'BILL_PAYMENT'
+  | 'WITHDRAWAL_PURCHASE'
+  | 'OTHER';
+
+/** M9: one row of a deposit statement. The "Details" column is not kept (it can name other people). */
+export interface DepositRow {
+  date: ISODate;
+  kind: DepositRowKind;
+  /** The description as printed, for rows of kind OTHER. */
+  description: string;
+  /** Signed: credit > 0, debit < 0. */
+  amount: DecStr;
+  balance: DecStr;
+  /** "KKAPI", "DIME", "PROMPTPAY", "DD4400" … */
+  channel?: string;
+  page: number;
+}
+
+/**
+ * M9: a KKP deposit statement, as Dime! Save and Dime! FCD send it. Kept on the document; cash movements are derived
+ * from it on every read (never stored), like the monthly statement's dividends. The holder's name is not kept and
+ * the account number only masked.
+ */
+export interface DepositStatement {
+  product: 'SAVE' | 'FCD';
+  currency: 'THB' | 'USD';
+  accountNoMasked: string;
+  from: ISODate;
+  to: ISODate;
+  openingBalance: DecStr;
+  closingBalance: DecStr;
+  rows: DepositRow[];
 }
 
 export interface InvoiceCancellation {

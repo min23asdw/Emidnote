@@ -9,7 +9,7 @@ import type { TaxYearResult } from '@/domain/tax/model';
 import { YearForm } from './OverviewTab';
 import { MovementSection } from './RemitTab';
 import { CreditCard, DividendList } from './DividendsTab';
-import type { TaxData } from './useTaxData';
+import { listedMovements, type TaxData } from './useTaxData';
 import { Note, thb, usd, yearLabel } from './ui';
 
 interface StepProps {
@@ -73,7 +73,7 @@ function Step({ n, title, done, summary, alert, testId, children }: StepProps) {
 export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResult }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
-  const { model, raw } = data;
+  const { model } = data;
   const year = yearLabel(result.year, locale);
   const record = result.record;
 
@@ -89,13 +89,14 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
     : t('tax.step.yearTodo');
 
   // ② money moved this year
-  const thisYear = raw.movements.filter((m) => m.date.startsWith(String(result.year)));
+  const listed = listedMovements(data);
+  const thisYear = listed.filter((m) => m.date.startsWith(String(result.year)));
   const sumUSD = (kind: string) =>
     thisYear.filter((m) => m.kind === kind).reduce((s, m) => s.plus(m.amountUSD ?? 0), new Decimal(0));
   // With no recorded transfers, principal is estimated from purchases. The step still stays open until the user has
   // recorded something: transfers home are the one thing the documents can't tell.
   const estimated = model.principal.source === 'ESTIMATE';
-  const moneyDone = raw.movements.length > 0;
+  const moneyDone = listed.length > 0;
   const blocking = model.allocation.warnings.filter((w) => w.kind === 'SHORTFALL' || w.kind === 'FX_MISSING');
   const principalLine = t(estimated ? 'tax.step.principalEstimated' : 'tax.step.principalRecorded', {
     usd: usd(model.principal.totalUSD),

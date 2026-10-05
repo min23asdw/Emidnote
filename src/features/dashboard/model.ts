@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type { ISODate, SourceDocument, Transaction } from '@/domain/types';
-import { runLedger } from '@/domain/lots';
+import { runLedger, type Split } from '@/domain/lots';
 import {
   concentration,
   dcaConsistency,
@@ -184,6 +184,13 @@ export function buildDashboard(
   memo?: Map<string, unknown>,
   /** The user's sector per ticker (Settings); the bundled table fills the rest. */
   sectorFor: Readonly<Record<string, Sector | 'Unknown'>> = {},
+  /**
+   * M9: the ledger's input after the splits and ticker changes read from the monthly statements. Only holdings and
+   * cost use it; trade charts keep the symbols printed on the notes.
+   */
+  ledgerInput: (txs: readonly Transaction[]) => { transactions: readonly Transaction[]; splits?: readonly Split[] } = (
+    txs,
+  ) => ({ transactions: txs }),
 ): DashboardModel {
   const scope = JSON.stringify([f.from, f.to, f.symbols, f.market, today]);
   const once = <T>(name: string, compute: () => T): T => {
@@ -204,7 +211,7 @@ export function buildDashboard(
   const range = dates.length ? { first: dates[0]!, last: dates.at(-1)! } : null;
 
   // Holdings as of the end of the range: the ledger runs over all history up to `to`.
-  const ledger = once('ledger', () => runLedger({ transactions: upTo, method: 'FIFO' }));
+  const ledger = once('ledger', () => runLedger({ ...ledgerInput(upTo), method: 'FIFO' }));
   const conc = once('concentration', () => concentration(ledger.positions));
 
   const fees = once('fees', () => feeStats(trades));

@@ -12,6 +12,7 @@ import type { Dividend } from '@/domain/tax/types';
 import { dividendsWithoutTreaty } from '@/domain/tax/w8ben';
 import { deleteDividend, newId, saveDividend, TaxInputError } from './taxStore';
 import type { TaxData } from './useTaxData';
+import { CsvImport } from './CsvImport';
 import { Field, Note, pct, SimpleTable, Stat, thb, usd, yearLabel } from './ui';
 
 const DEC = /^\d*(\.\d*)?$/;
@@ -107,7 +108,7 @@ export function DividendList({ data }: { data: TaxData }) {
           {t('tax.div.statementDrop', { date: formatDate(w.asOf, locale), from: usd(w.fromUSD), to: usd(w.toUSD) })}
         </Note>
       ))}
-      {adding && <DividendForm onDone={() => setAdding(false)} />}
+      {adding ? <DividendForm onDone={() => setAdding(false)} /> : <CsvImport kind="dividends" />}
       {rows.length === 0 ? (
         <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
           {t('tax.div.empty')}

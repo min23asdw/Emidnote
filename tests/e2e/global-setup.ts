@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildForeignPdf, buildNote } from '../fixtures/dimeFixture';
+import { buildKkpStatement, fcdStatement, saveStatement } from '../fixtures/kkpFixture';
 import { brokenTotal, dupCopy, dupOriginal, osNote, revisedSingle, single, threeRows } from '../fixtures/cases';
 
 export const FIXTURE_DIR = path.resolve(import.meta.dirname, '.fixtures');
@@ -61,6 +62,12 @@ export default async function globalSetup(): Promise<void> {
     );
   }
   fs.writeFileSync(path.join(pdfDir, 'newsletter.pdf'), await buildForeignPdf());
+
+  // M9: KKP deposit statements (Dime! Save and FCD), password-protected like the real ones.
+  const kkpDir = path.join(FIXTURE_DIR, 'kkp');
+  fs.mkdirSync(kkpDir, { recursive: true });
+  fs.writeFileSync(path.join(kkpDir, 'KKP_STATEMENT_save.pdf'), await buildKkpStatement(saveStatement, enc));
+  fs.writeFileSync(path.join(kkpDir, 'KKP_STATEMENT_fcd.pdf'), await buildKkpStatement(fcdStatement, enc));
 
   // A Takeout-style mbox: two invoices with the same trades, and Dime's notice cancelling the second one.
   const orig = await buildNote(dupOriginal, enc);

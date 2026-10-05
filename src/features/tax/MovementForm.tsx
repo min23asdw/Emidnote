@@ -39,7 +39,7 @@ const fromMovement = (m?: CashMovement): Values => ({
   note: m?.note ?? '',
 });
 
-/** Add or edit one cash movement by hand (FCD / annual summary import is M9). */
+/** Add or edit one cash movement by hand (many at once: the CSV template, M9). */
 export function MovementForm({ movement, onDone }: { movement?: CashMovement; onDone(): void }) {
   const { t } = useTranslation();
   const [v, setV] = useState<Values>(() => fromMovement(movement));

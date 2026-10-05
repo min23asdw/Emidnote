@@ -1,7 +1,9 @@
 /// <reference lib="webworker" />
 import { openDb } from '@/db/dexie';
 import { setVaultKeys } from '@/db/vault';
-import type { InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
+import type { InvoiceCancellation, SourceDocument, StatementSummary, Transaction } from '@/domain/types';
+import { adjustForCorporateActions } from '@/domain/corporateActions';
+import { readTaxSettings } from '@/features/tax/taxStore';
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
 import { sampleTransactions } from '@/features/dashboard/sample';
 import { buildReviewItems, countBySeverity } from '@/review/items';
@@ -29,6 +31,9 @@ interface Snapshot {
   colors: Record<string, string>;
   /** Ticker sectors, the user's choices included. */
   sectors: Record<string, SectorKey>;
+  /** M9: monthly statement summaries with holdings, and the corporate actions the user turned off. */
+  statements: StatementSummary[];
+  ignoredActions: ReadonlySet<string>;
 }
 let snapshot: Promise<Snapshot> | null = null;
 let snapshotVersion = '';
@@ -58,10 +63,11 @@ function load(version: string): Promise<Snapshot> {
 }
 
 async function read(version: string): Promise<Snapshot> {
-  const [transactions, docs, cancellations] = await Promise.all([
+  const [transactions, docs, cancellations, settings] = await Promise.all([
     db.transactions.toArray(),
     db.documents.toArray(),
     db.cancellations.toArray(),
+    readTaxSettings(db),
   ]);
   const counted = transactions.filter((t) => !t.excludedReason);
   const store = await ensureColors(db, transactions);
@@ -72,6 +78,11 @@ async function read(version: string): Promise<Snapshot> {
     transactions,
     docs,
     cancellations,
+    // M9: the monthly statements' holdings, for the splits and ticker changes the ledger applies.
+    statements: docs
+      .filter((d) => d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.statement?.holdings && !d.ignoredAt)
+      .map((d) => d.statement!),
+    ignoredActions: new Set(settings.ignoredCorporateActions),
     stats: {
       documents: docs.length,
       counted: counted.length,
@@ -130,6 +141,7 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
       msg.today,
       memos.get(memoKey),
       msg.sample ? {} : snap.sectors,
+      msg.sample ? undefined : (upTo) => adjustForCorporateActions(snap.statements, upTo, snap.ignoredActions),
     );
     const model = { ...built, colors: msg.sample ? sample!.colors : snap.colors };
     post({

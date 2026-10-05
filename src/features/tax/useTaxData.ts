@@ -20,6 +20,12 @@ export interface TaxRaw {
   rejected: number;
 }
 
+/** Movements the user recorded plus those read from deposit statements (M9), by date. */
+export const listedMovements = (d: TaxData): CashMovement[] =>
+  [...d.raw.movements, ...d.model.depositMovements].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id),
+  );
+
 export interface TaxData {
   raw: TaxRaw;
   model: TaxView;

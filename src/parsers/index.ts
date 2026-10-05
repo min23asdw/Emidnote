@@ -4,10 +4,16 @@ import type { DocParser, ParseResult } from './types';
 import { offshoreConfirmationParser } from './dime/offshoreConfirmation';
 import { thConfirmationParser } from './dime/thConfirmation';
 import { monthlyStatementParser } from './dime/monthlyStatement';
+import { depositStatementParser } from './kkp/depositStatement';
 import { validateParse } from './validate';
 
 /** Spec §4.7 registry. `dime.email.cancellation@1` takes email text, so it lives in src/email. */
-export const PARSERS: readonly DocParser[] = [offshoreConfirmationParser, thConfirmationParser, monthlyStatementParser];
+export const PARSERS: readonly DocParser[] = [
+  offshoreConfirmationParser,
+  thConfirmationParser,
+  monthlyStatementParser,
+  depositStatementParser,
+];
 
 export const MIN_CONFIDENCE = 0.6;
 
@@ -30,7 +36,10 @@ export function parseDocument(rawPages: readonly RawPage[]): DocumentParse {
   const parser = selectParser(pages);
   if (!parser) return { kind: 'unknown', pageCount: pages.length };
   const parsed = parser.parse(pages);
-  if (parser.docType === 'OFFSHORE_MONTHLY_STATEMENT') return { kind: 'unsupported', result: parsed };
+  // Statements carry no trades: stored beside the ledger ('unsupported'), read by the Tax page.
+  if (parser.docType === 'OFFSHORE_MONTHLY_STATEMENT' || parser.docType === 'DEPOSIT_STATEMENT') {
+    return { kind: 'unsupported', result: parsed };
+  }
   return { kind: 'parsed', result: { ...parsed, issues: [...parsed.issues, ...validateParse(parsed)] } };
 }
 

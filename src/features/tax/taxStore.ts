@@ -21,13 +21,13 @@ const MAX_AMOUNT = new Decimal('1e12');
 const isNum = (v: string) => NUMBER.test(v) && v.length <= 24;
 
 /** A non-negative decimal string of sane size. */
-const money = z
+export const money = z
   .string()
   .trim()
   .refine(isNum, 'number')
   .refine((v) => !isNum(v) || new Decimal(v).lte(MAX_AMOUNT), 'too large');
 /** An exchange rate: > 0 and plausible for THB per USD. */
-const rate = z
+export const rate = z
   .string()
   .trim()
   .refine(isNum, 'number')
@@ -39,7 +39,7 @@ const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
  * A real calendar day (Date.parse rolls 2024-02-31 over to March, so round-trip it) from 2000 up to a year ahead.
  * Anything later is a typo, and would add a far-future year to the year picker (audit).
  */
-const date = z
+export const date = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'date')
   .refine((v) => isoDay(Date.parse(`${v}T00:00:00Z`) || 0) === v, 'date')
@@ -65,6 +65,7 @@ const movementBase = z
     source: z.enum(['PARSED', 'MANUAL', 'CSV_IMPORT']),
     evidenceRef: z.string().max(200).optional(),
     note: z.string().max(500).optional(),
+    batchId: z.string().max(80).optional(),
   })
   // Every kind that moves USD feeds the pools, which work in USD.
   .refine((m) => m.kind === 'DEPOSIT_THB' || m.kind === 'WITHDRAW_THB' || m.amountUSD !== undefined, {
@@ -90,6 +91,8 @@ const dividendSchema = z
     whtUSD: money,
     fxAtPay: rate.optional(),
     note: z.string().max(500).optional(),
+    source: z.enum(['MANUAL', 'CSV_IMPORT']).optional(),
+    batchId: z.string().max(80).optional(),
   })
   // zod 4 runs refinements even after a field failed, so only compare well-formed numbers.
   .refine((d) => !isNum(d.whtUSD) || !isNum(d.grossUSD) || new Decimal(d.whtUSD).lte(d.grossUSD), {
@@ -126,6 +129,7 @@ const settingsSchema = z.object({
   gainSection: z.enum(['40(4)(ช)', '40(8)']),
   manual: z.record(z.string(), splitSchema),
   unmatchedCostUSD: z.record(z.string(), money),
+  ignoredCorporateActions: z.array(z.string().max(200)).max(500),
 });
 
 /** Invalid input. `fields` are paths such as `amountUSD` or `otherIncome.0.amount`, for marking the right input. */
@@ -136,7 +140,35 @@ export class TaxInputError extends Error {
   }
 }
 
-function check<T>(schema: z.ZodType<T>, value: unknown): T {
+/** The fields a value would be rejected on (empty = it would save). */
+function problems(schema: z.ZodType, value: unknown): string[] {
+  const r = schema.safeParse(value);
+  return r.success ? [] : [...new Set(r.error.issues.map((i) => (i.path.length ? i.path.join('.') : i.message)))];
+}
+
+/** M9: the checks `saveMovement` / `saveDividend` run, without saving (the CSV preview). */
+export const movementProblems = (m: CashMovement): string[] => problems(movementSave, compact(m));
+export const dividendProblems = (d: Omit<Dividend, 'whtRate' | 'netUSD'>): string[] =>
+  problems(dividendSchema, compact(d));
+
+/** M9: a movement as `saveMovement` writes it. */
+export function movementRecord(m: CashMovement): CashMovement {
+  const v = check(movementSave, compact(m)) as CashMovement;
+  return { ...v, isRemittanceToThailand: v.kind === 'USD_TO_THB' && v.isRemittanceToThailand };
+}
+
+/** M9: a dividend as `saveDividend` writes it (net and rate recomputed). */
+export function dividendRecord(d: Omit<Dividend, 'whtRate' | 'netUSD'>): Dividend {
+  const v = check(dividendSchema, compact(d));
+  return {
+    ...v,
+    symbol: v.symbol.toUpperCase(),
+    whtRate: whtRateOf(v.grossUSD, v.whtUSD),
+    netUSD: new Decimal(v.grossUSD).minus(v.whtUSD).toFixed(),
+  };
+}
+
+export function check<T>(schema: z.ZodType<T>, value: unknown): T {
   const r = schema.safeParse(value);
   if (!r.success) {
     throw new TaxInputError([...new Set(r.error.issues.map((i) => (i.path.length ? i.path.join('.') : i.message)))]);
@@ -225,8 +257,7 @@ export async function readTaxRecords(db: EmidDB): Promise<{
 }
 
 export async function saveMovement(db: EmidDB, m: CashMovement): Promise<void> {
-  const v = check(movementSave, compact(m)) as CashMovement;
-  await db.cash.put({ ...v, isRemittanceToThailand: v.kind === 'USD_TO_THB' && v.isRemittanceToThailand });
+  await db.cash.put(movementRecord(m));
 }
 
 export async function deleteMovement(db: EmidDB, id: string): Promise<void> {
@@ -241,13 +272,7 @@ export async function deleteMovement(db: EmidDB, id: string): Promise<void> {
 }
 
 export async function saveDividend(db: EmidDB, d: Omit<Dividend, 'whtRate' | 'netUSD'>): Promise<void> {
-  const v = check(dividendSchema, compact(d));
-  await db.dividends.put({
-    ...v,
-    symbol: v.symbol.toUpperCase(),
-    whtRate: whtRateOf(v.grossUSD, v.whtUSD),
-    netUSD: new Decimal(v.grossUSD).minus(v.whtUSD).toFixed(),
-  });
+  await db.dividends.put(dividendRecord(d));
 }
 
 export async function deleteDividend(db: EmidDB, id: string): Promise<void> {

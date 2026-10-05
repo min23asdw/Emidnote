@@ -173,6 +173,7 @@ async function processItems(
       if ((await saveDocument(db, doc)) === 'duplicate') return 'duplicate';
       rows += doc.parsedRows?.length ?? 0;
       // M6: a statement whose summary was read is used (dividends on the Tax page), so it is a success, not "unsupported".
+      if (doc.parseStatus === 'unsupported' && doc.deposit) return doc.status === 'OK' ? 'ok' : 'warn';
       if (doc.parseStatus === 'unsupported') return doc.statement ? 'ok' : 'unsupported';
       return doc.status === 'ERROR' ? 'error' : doc.status === 'WARN' ? 'warn' : 'ok';
     },

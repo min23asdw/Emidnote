@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { E2E_PASSWORD, fixture, freshApp, pdfFixtures, submitPassword } from './helpers';
 
-const TOOLS = ['sales', 'planner', 'report', 'details', 'settings'] as const;
+const TOOLS = ['sales', 'planner', 'report', 'annual', 'checks', 'details', 'settings'] as const;
 
 test.beforeEach(async ({ page }) => {
   // Fixed "today" so the default year and date limits don't depend on when CI runs.
@@ -206,6 +206,130 @@ test('invested / sold / cost: every sale with both rates and invoices, as Excel;
   await wb.xlsx.load(new Uint8Array(fs.readFileSync(await xlsx.path())).buffer);
   expect(wb.worksheets.map((w) => w.name)).toEqual(['สรุปรายปี', 'การขาย', 'ต้นทุนที่ใช้']);
   expect(wb.getWorksheet('การขาย')!.rowCount).toBeGreaterThan(1);
+});
+
+const CRLF = '\r\n';
+
+/** A CSV as Excel saves it on a Thai Windows: BOM, Buddhist years, quoted thousands, CRLF. */
+const csvFile = (name: string, lines: string[]) => ({
+  name,
+  mimeType: 'text/csv',
+  buffer: Buffer.from(String.fromCharCode(0xfeff) + lines.join(CRLF) + CRLF, 'utf8'),
+});
+
+test('M9: the CSV template imports into cash movements, re-import adds nothing, undo removes the batch', async ({
+  page,
+}) => {
+  await importNotes(page);
+  await page.goto('/tax');
+  await openStep(page, 'step-money');
+
+  // the template downloads with the header and only comment lines
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('csv-template-movements').click(),
+  ]);
+  const lines = fs.readFileSync(await download.path(), 'utf8').split(CRLF);
+  expect(lines[0]).toBe(String.fromCharCode(0xfeff) + 'date,kind,amount_usd,amount_thb,fx,to_thailand,ref,note');
+  expect(lines.slice(1).every((l) => l === '' || l.startsWith('#') || l.startsWith('"#'))).toBe(true);
+
+  const file = csvFile('fcd.csv', [
+    'date,kind,amount_usd,amount_thb,fx,to_thailand,ref,note',
+    '15/01/2568,THB_TO_USD,"1,000.00","34,500.00",,,FCD-1,',
+    '20/03/2568,USD_TO_THB,200,"6,800",34,ใช่,,',
+    '2025-04-01,INTEREST,1.25,,,,,',
+    '02/04/2025,NOPE,1,,,,,',
+  ]);
+  await page.getByTestId('csv-file-movements').setInputFiles(file);
+  const preview = page.getByTestId('csv-preview');
+  await expect(preview.getByTestId('csv-counts')).toContainText('ใหม่ 3');
+  await expect(preview.getByTestId('csv-counts')).toContainText('ผิดพลาด 1');
+  await expect(preview.getByTestId('csv-row-5')).toHaveAttribute('data-status', 'error');
+  await expect(preview.getByTestId('csv-row-5')).toContainText('THB_TO_USD');
+  // recorded THB→USD replaces the principal estimate, and the preview says so
+  await expect(preview.getByTestId('csv-estimate')).toBeVisible();
+  await preview.getByTestId('csv-commit').click();
+  await expect(page.getByTestId('csv-done')).toContainText('นำเข้าแล้ว 3 รายการ');
+  const table = page.getByTestId('move-table');
+  await expect(table.locator('tr[data-testid^="move-row-"]')).toHaveCount(3);
+  await expect(table).toContainText('$1,000.00');
+  await expect(table).toContainText('฿34,500.00');
+  await expect(table).toContainText('นำเข้าไทย');
+
+  await page.getByTestId('csv-undo').click();
+  await expect(page.getByTestId('csv-undone')).toBeVisible();
+  await expect(page.getByTestId('move-empty')).toBeVisible();
+
+  await page.getByTestId('csv-file-movements').setInputFiles(file);
+  await page.getByTestId('csv-commit').click();
+  await expect(table.locator('tr[data-testid^="move-row-"]')).toHaveCount(3);
+  // the same file again: everything is already there
+  await page.getByTestId('csv-file-movements').setInputFiles(file);
+  await expect(page.getByTestId('csv-counts')).toContainText('มีอยู่แล้ว 3');
+  await expect(page.getByTestId('csv-commit')).toBeDisabled();
+
+  // dividends use their own template, in step 3
+  await openStep(page, 'step-dividends');
+  await page
+    .getByTestId('csv-file-dividends')
+    .setInputFiles(csvFile('div.csv', ['pay_date,symbol,gross_usd,wht_usd', '10/03/2025,aapl,2.00,0.30']));
+  await page.getByTestId('csv-dividends').getByTestId('csv-commit').click();
+  await expect(page.getByTestId('div-table')).toContainText('AAPL');
+  await expect(page.getByTestId('div-table')).toContainText('$1.70');
+
+  // the yearly totals from the Dime app are compared with the records
+  await page.goto('/tax?tool=annual');
+  const card = page.getByTestId('annual-card');
+  await card.getByTestId('annual-sentOutUSD').fill('1000');
+  await card.getByTestId('annual-broughtInUSD').fill('500');
+  await card.getByTestId('annual-save').click();
+  await expect(card.getByTestId('annual-status-sentOutUSD')).toHaveText('ตรงกัน');
+  await expect(card.getByTestId('annual-status-broughtInUSD')).toHaveText('Dime มากกว่า');
+  await expect(card.getByTestId('annual-status-sentOutTHB')).toHaveText('ยังไม่กรอก');
+  await expect(card.getByTestId('annual-hint-broughtIn')).toContainText('$300.00');
+  await page.reload();
+  await expect(page.getByTestId('annual-sentOutUSD')).toHaveValue('1000');
+});
+
+test('M9: Dime! Save and FCD statements import like notes and feed the money sent abroad', async ({ page }) => {
+  await page.goto('/import');
+  await page
+    .getByTestId('file-input')
+    .setInputFiles([
+      ...pdfFixtures(),
+      fixture('kkp', 'KKP_STATEMENT_save.pdf'),
+      fixture('kkp', 'KKP_STATEMENT_fcd.pdf'),
+    ]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+
+  await page.goto('/tax');
+  await openStep(page, 'step-money');
+  const card = page.getByTestId('deposit-card');
+  await expect(card).toContainText('Dime! Save');
+  await expect(card).toContainText('Dime! FCD');
+  // 2 KKAPI top-ups + 2 FCD → Dime transfers; the rest are not foreign investment money
+  await expect(card.getByTestId('deposit-summary')).toContainText('ใช้ 4 รายการ');
+  await expect(card.getByTestId('deposit-summary')).toContainText('แลกเงินระหว่าง Save กับ FCD 2');
+  await expect(page.getByTestId('deposit-review')).toHaveCount(0);
+  // the derived rows are listed, read-only, next to what the user records
+  const table = page.getByTestId('move-table');
+  await expect(table.locator('tr[data-testid^="move-row-dep_"]')).toHaveCount(3);
+  await expect(table).toContainText('฿4,999.00');
+  await expect(table).toContainText('$60.00');
+  await expect(table.getByText('จาก statement').first()).toBeVisible();
+  await expect(page.getByTestId('step-money')).toContainText('รายการจริงแทนเงินต้นประมาณการ');
+  // the cross-checks tool reads the same statements
+  await page.goto('/tax?tool=checks');
+  const checks = page.getByTestId('checks');
+  await expect(checks.getByTestId('checks-continuity')).toContainText('ไม่มีช่วงที่ขาด');
+  // the fixture notes start before the statements: that span is still estimated, and says so
+  await expect(checks.getByTestId('checks-uncovered')).toBeVisible();
+  await expect(checks.getByTestId('checks-cash')).toContainText('ยังไม่มี Monthly statement');
+  await expect(checks.getByTestId('checks-holdings')).toContainText('ยังไม่มี Monthly statement');
+  // a statement is not something to decide in Review
+  await page.goto('/review');
+  await expect(page.getByText('KKP_STATEMENT_save.pdf')).toHaveCount(0);
 });
 
 test('W-8BEN: Dime renews it, so the only warning is a dividend withheld at about 30%', async ({ page }) => {

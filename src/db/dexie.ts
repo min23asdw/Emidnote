@@ -18,7 +18,7 @@ export type EmidDB = Dexie & {
   holdingsSnapshots: Dexie.Table<Row, [string, string]>;
   /** M6: entered by hand on the Tax page (no dividend notice parser yet). */
   dividends: EntityTable<Dividend, 'id'>;
-  /** M6: cash movements entered by hand; FCD statement import is M9. */
+  /** M6: cash movements entered by hand; M9: or imported from the CSV template. */
   cash: EntityTable<CashMovement, 'id'>;
   fx: Dexie.Table<Row, [string, string, string]>;
   lots: Dexie.Table<Row, string>;

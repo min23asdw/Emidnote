@@ -1,6 +1,9 @@
 docs/raw_mbox/
 docs/unlock_for_agent_to_understand/
 docs/raw_pdf/
+docs/pdf_statement_unlock/
+docs/pdf_statement/
+
 tools/
 docs/review-spec-vs-real-files.md
 local-fixtures/

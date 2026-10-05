@@ -8,7 +8,7 @@ import { cn } from '@/lib/cn';
 import { taxTable } from '@/domain/tax/brackets';
 import { dividendCoveredByCredit, planScenarios, type FillYear, type Scenario } from '@/domain/tax/optimizer';
 import type { TaxYearResult } from '@/domain/tax/model';
-import type { TaxData } from './useTaxData';
+import { listedMovements, type TaxData } from './useTaxData';
 import { Field, Note, pct, Select, SimpleTable, thb, yearLabel } from './ui';
 
 const DEC = /^\d*(\.\d*)?$/;
@@ -105,7 +105,7 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
         {totalTHB === null ? (
           <Note tone="warn">{t('tax.plan.fxMissing')}</Note>
         ) : totalTHB.isZero() ? (
-          <Note>{t(data.raw.movements.length > 0 ? 'tax.plan.abroadSpent' : 'tax.plan.abroadEmpty')}</Note>
+          <Note>{t(listedMovements(data).length > 0 ? 'tax.plan.abroadSpent' : 'tax.plan.abroadEmpty')}</Note>
         ) : (
           <>
             <SplitBar exempt={exemptTHB!} taxable={incomeTHB!} />

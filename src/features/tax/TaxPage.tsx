@@ -15,6 +15,8 @@ import { SalesTab } from './SalesTab';
 import { SummaryCard } from './SummaryCard';
 import { TaxSteps } from './Steps';
 import { TaxSettingsCard } from './TaxSettingsCard';
+import { AnnualCard } from './AnnualCard';
+import { CrossChecksTab } from './CrossChecksTab';
 
 const PlannerTab = lazy(() => import('./PlannerTab').then((m) => ({ default: m.PlannerTab })));
 
@@ -22,7 +24,7 @@ const PlannerTab = lazy(() => import('./PlannerTab').then((m) => ({ default: m.P
  * The page reads top to bottom (user feedback: the five tabs were hard to use): the answer, three steps to fill in,
  * then tools for those who want more. Tools sit in WAI-ARIA tabs; the open tool is in `?tool=`.
  */
-export const TOOLS = ['sales', 'planner', 'report', 'details', 'settings'] as const;
+export const TOOLS = ['sales', 'planner', 'report', 'annual', 'checks', 'details', 'settings'] as const;
 export type TaxTool = (typeof TOOLS)[number];
 
 const isTool = (v: string | null): v is TaxTool => (TOOLS as readonly string[]).includes(v ?? '');
@@ -157,6 +159,8 @@ export function TaxPage() {
                 </Suspense>
               )}
               {tool === 'report' && <ReportTab data={data} result={result} />}
+              {tool === 'annual' && <AnnualCard data={data} year={result.year} />}
+              {tool === 'checks' && <CrossChecksTab data={data} />}
               {tool === 'details' && (
                 <div className="space-y-4">
                   <ResultCard result={result} gainSection={data.raw.settings.gainSection} />

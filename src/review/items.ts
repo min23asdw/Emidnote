@@ -312,7 +312,7 @@ function fileItems({ docs }: ReviewInput): ReviewItem[] {
     const base = { docIds: [d.id], issues: [], effect: NONE, date: d.importedAt };
     if (d.ignoredAt) return [make({ ...base, kind: 'J', variant: 'IGNORED', severity: 'info', handled: true })];
     // M6: a statement whose summary was read is in use (dividends on the Tax page), so there is nothing to tell.
-    if (d.parseStatus === 'unsupported' && d.statement) return [];
+    if (d.parseStatus === 'unsupported' && (d.statement || d.deposit)) return [];
     if (d.parseStatus === 'unsupported') {
       return [
         make({

@@ -2,6 +2,7 @@ import type { RawPage, StatementSummary } from '@/domain/types';
 import { pageText } from '../geometry';
 import type { DocParser, ParseResult } from '../types';
 import { MONTHLY_PARSER_VERSION } from '../versions';
+import { readCashAndTotal, readHoldings } from './statementHoldings';
 
 export const MONTHLY_PARSER_ID = 'dime.offshore.monthly';
 /**
@@ -68,7 +69,13 @@ export const monthlyStatementParser: DocParser = {
   detect: (pages: readonly RawPage[]) => (offshorePage(pages) ? 0.95 : 0),
   parse: (pages: readonly RawPage[]): ParseResult => {
     const page = offshorePage(pages);
-    const statement = page ? readStatementSummary(pageText([page])) : undefined;
+    const summary = page ? readStatementSummary(pageText([page])) : undefined;
+    // M9 (v2): cash, total and holdings from the offshore statement's own pages. Every page carries its section's
+    // title; December files add a mutual-fund statement and some months a Thai securities one, with their own tables.
+    const own = pages.filter((p) => TITLE.test(pageText([p])));
+    const holdings = page ? readHoldings(own) : [];
+    const statement =
+      summary && page ? { ...summary, ...readCashAndTotal(page), ...(holdings.length ? { holdings } : {}) } : summary;
     return {
       docType: 'OFFSHORE_MONTHLY_STATEMENT',
       parserId: `${MONTHLY_PARSER_ID}@${MONTHLY_PARSER_VERSION}`,

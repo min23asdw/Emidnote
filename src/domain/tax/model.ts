@@ -4,6 +4,9 @@ import { runLedger, type LedgerResult } from '../lots';
 import { unrealized } from '../pnl';
 import { estimatePrincipal, type PrincipalEstimate } from './principalEstimate';
 import { salesReport, type SalesReport } from './salesReport';
+import { runCrossChecks, type CrossChecks } from '../checks';
+import { adjustForCorporateActions, type CorporateAction } from '../corporateActions';
+import { isCovered, movementsFromDeposits, type DepositInput, type DepositReport } from './depositStatements';
 import { dividendsFromStatements, type StatementDividends, type StatementPoint } from './statementDividends';
 import { allocate, comparePolicies, RESIDENT_DAYS, type AllocatorResult, type YearForeign } from './allocator';
 import { taxTable } from './brackets';
@@ -24,6 +27,8 @@ export interface TaxModelInput {
   dividends: readonly Dividend[];
   /** M6: monthly statement summaries; their running dividend total fills in what was not entered by hand. */
   statements?: readonly StatementPoint[];
+  /** M9: KKP deposit statements (Dime! Save / FCD); their cash movements are derived here. */
+  depositStatements?: readonly DepositInput[];
   taxYears: readonly TaxYear[];
   settings: TaxSettings;
   /** Session-only simulation of the draft rule (spec §7.1); never stored. */
@@ -63,6 +68,14 @@ export interface TaxModel {
   /** M7: the movements the allocator used, estimated principal included, by date (the tax pack's cash-flow table). */
   movements: CashMovement[];
   statementDividends: StatementDividends;
+  /** M9: what the deposit statements gave, and what they left out. */
+  deposits: DepositReport;
+  /** M9: the movements derived from deposit statements (read-only rows on the page). */
+  depositMovements: CashMovement[];
+  /** M9: notes vs monthly statements vs deposit statements. */
+  crossChecks: CrossChecks;
+  /** M9: splits and ticker changes read from the monthly statements and applied to the ledger. */
+  corporateActions: CorporateAction[];
   ledger: LedgerResult;
   allocation: AllocatorResult;
   comparison: AllocatorResult[];
@@ -128,22 +141,41 @@ function yearsOf(input: TaxModelInput, allocation: AllocatorResult, saleDates: r
  */
 export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>): TaxModel {
   const offshore = input.transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE');
-  const ledgerKey = `ledger:${input.settings.costMethod}`;
+  // M9: splits and ticker changes the notes never mention, from the monthly statements (corporateActions.ts).
+  const ignored = input.settings.ignoredCorporateActions ?? [];
+  const actionsKey = `actions:${ignored.join(',')}`;
+  const adjusted =
+    (memo?.get(actionsKey) as ReturnType<typeof adjustForCorporateActions> | undefined) ??
+    adjustForCorporateActions(input.statements ?? [], offshore, new Set(ignored));
+  memo?.set(actionsKey, adjusted);
+  const ledgerKey = `ledger:${input.settings.costMethod}:${ignored.join(',')}`;
   const ledger =
     (memo?.get(ledgerKey) as LedgerResult | undefined) ??
-    runLedger({ transactions: offshore, method: input.settings.costMethod });
+    runLedger({ transactions: adjusted.transactions, splits: adjusted.splits, method: input.settings.costMethod });
   memo?.set(ledgerKey, ledger);
   const fromStatements = dividendsFromStatements(input.statements ?? [], input.dividends);
   const dividends = [...input.dividends, ...fromStatements.estimates].sort((a, b) =>
     a.payDate.localeCompare(b.payDate),
   );
+  // M9: movements read from deposit statements count like recorded ones.
+  const deposits = movementsFromDeposits(input.depositStatements ?? [], offshore);
+  const stored = [...input.movements, ...deposits.movements];
   // Principal: the user's own THB→USD transfers when there are any, else estimated from purchases (user feedback).
-  const recordedInflows = input.movements.filter((m) => m.kind === 'THB_TO_USD' || m.kind === 'DEPOSIT_USD');
-  const estimate = recordedInflows.length === 0 ? estimatePrincipal(offshore, dividends, input.movements) : null;
-  const movements = estimate ? [...input.movements, ...estimate.deposits] : input.movements;
-  const principal: PrincipalSummary = estimate
-    ? { source: 'ESTIMATE', ...estimate }
-    : { source: 'RECORDED', ...summariseRecorded(recordedInflows) };
+  // M9: a statement covers a known period, so the estimate still fills the days outside it. A transfer typed or
+  // imported by hand has no such period, so it still replaces the whole estimate (M6 rule).
+  const isInflow = (m: CashMovement) => m.kind === 'THB_TO_USD' || m.kind === 'DEPOSIT_USD';
+  const handInflows = input.movements.filter(isInflow);
+  const estimated =
+    handInflows.length === 0
+      ? estimatePrincipal(offshore, dividends, stored).deposits.filter(
+          (d) => !isCovered(d.date, deposits.report.covered),
+        )
+      : [];
+  const movements = [...stored, ...estimated];
+  const principal: PrincipalSummary = {
+    source: estimated.length > 0 ? 'ESTIMATE' : 'RECORDED',
+    ...summariseRecorded(movements.filter(isInflow)),
+  };
   const residentDays = Object.fromEntries(input.taxYears.map((y) => [y.year, y.residentDays]));
   const common = {
     movements,
@@ -225,6 +257,16 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     dividends,
     movements: [...movements].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)),
     statementDividends: fromStatements,
+    deposits: deposits.report,
+    depositMovements: deposits.movements,
+    corporateActions: adjusted.actions,
+    crossChecks: runCrossChecks({
+      statements: input.statements ?? [],
+      transactions: offshore,
+      movements: stored,
+      depositMovements: deposits.movements,
+      deposits: deposits.report,
+    }),
     ledger,
     allocation,
     comparison,

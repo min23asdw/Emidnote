@@ -146,7 +146,7 @@
   },
   "move": {
     "title": "USD account in and out",
-    "intro": "Enter every THB → USD and USD → THB exchange (the Dime app's cash-flow and dividend summary lists them). Statement import comes in a later version.",
+    "intro": "Enter every THB → USD and USD → THB exchange (the Dime app's cash-flow and dividend summary, or the Dime! FCD statement, lists them). With many rows, fill in the CSV template and import it at once.",
     "add": "Add",
     "edit": "Edit",
     "empty": "No movements yet",
@@ -394,7 +394,9 @@
     "report": "Figures for P.N.D.90",
     "details": "Calculation details",
     "settings": "Advanced settings",
-    "sales": "Invested / sold / cost"
+    "sales": "Invested / sold / cost",
+    "annual": "Check against Dime's yearly summary",
+    "checks": "Cross-check documents"
   },
   "sales": {
     "yearsTitle": "What you invested and sold (per year)",
@@ -565,7 +567,8 @@
     "docType": {
       "OFFSHORE_CONFIRMATION_NOTE": "Offshore confirmation note",
       "TH_CONFIRMATION_NOTE": "Thai confirmation note",
-      "OFFSHORE_MONTHLY_STATEMENT": "Monthly statement"
+      "OFFSHORE_MONTHLY_STATEMENT": "Monthly statement",
+      "DEPOSIT_STATEMENT": "Deposit account statement"
     },
     "docsTitle": "Source documents used this year",
     "methodTitle": "Method",
@@ -595,6 +598,231 @@
       "readme": "README",
       "item": "Item",
       "value": "Value"
+    }
+  },
+  "csv": {
+    "import": "Import CSV",
+    "template": "Download CSV template",
+    "templateFile": {
+      "movements": "EmidNote_cash_template.csv",
+      "dividends": "EmidNote_dividends_template.csv"
+    },
+    "help": {
+      "movements": [
+        "EmidNote template for USD account movements — lines starting with # are skipped",
+        "date: e.g. 2025-01-15 or 15/01/2025 (Buddhist years work too)",
+        "kind: THB_TO_USD | USD_TO_THB | DEPOSIT_USD | WITHDRAW_USD | INTEREST (USD interest) | DEPOSIT_THB | WITHDRAW_THB",
+        "amount_usd / amount_thb: always positive (the kind gives the direction); thousands separators are fine",
+        "fx: BOT average buying TT rate (THB per USD) on the day money came home; may be empty when amount_thb is given",
+        "to_thailand: USD_TO_THB only — yes = lands in a Thai account (brought into Thailand), no = kept abroad; empty = yes",
+        "ref / note: evidence reference and note (optional)",
+        "Examples (delete the # to use one):"
+      ],
+      "dividends": [
+        "EmidNote dividend template — lines starting with # are skipped",
+        "pay_date: e.g. 2025-03-10 or 10/03/2025",
+        "symbol: ticker, e.g. AAPL",
+        "gross_usd: before US withholding | wht_usd: US tax withheld (empty = 0)",
+        "fx: exchange rate on the pay date (optional) | note",
+        "Examples (delete the # to use one):"
+      ]
+    },
+    "exampleNote": "example",
+    "reading": "Reading the file…",
+    "previewTitle": "Check before importing: {{file}}",
+    "kindMovements": "This file holds cash movements",
+    "kindDividends": "This file holds dividends",
+    "counts": "new {{new}} · already there {{exists}} · possible duplicates {{similar}} · errors {{error}}",
+    "status": {
+      "new": "new",
+      "exists": "already there",
+      "similar": "possible duplicate",
+      "error": "error"
+    },
+    "line": "line {{line}}",
+    "similarHelp": "A \"possible duplicate\" has the same date, type and amounts as a row already recorded, so it is not imported (counting it twice would get the tax wrong). Tick below if they really are different.",
+    "withSimilar": "Import the possible duplicates too ({{count}})",
+    "errorsHelp": "Rows with errors are not imported. Fix them in the file and import it again; rows already imported are not added twice.",
+    "dayOrder": "Dates in this file were read as day/month/year (03/02/2025 = 3 Feb). Check the dates below.",
+    "estimateReplaced": "Principal is currently estimated from your purchases ({{usd}}). Once THB → USD exchanges are recorded, only recorded rows are used, for every year. Import all years.",
+    "commit_one": "Import {{count}} row",
+    "commit_other": "Import {{count}} rows",
+    "commit_zero": "Nothing new to import",
+    "cancel": "Cancel",
+    "done_one": "Imported {{count}} row",
+    "done_other": "Imported {{count}} rows",
+    "undo": "Undo",
+    "undone_one": "Undone: {{count}} imported row removed",
+    "undone_other": "Undone: {{count}} imported rows removed",
+    "more_one": "and {{count}} more",
+    "more_other": "and {{count}} more",
+    "problem": {
+      "empty": "The file is empty or has only lines starting with #",
+      "unknownHeader": "Unknown header. The first row must hold the template column names (date,kind,… or pay_date,symbol,…). Download the template and fill it in.",
+      "missing": "Missing required columns: {{columns}}",
+      "mixedDayOrder": "The dates mix day/month/year and month/day/year, so they cannot be read safely. Use 2025-01-15 throughout.",
+      "tooLarge": "The file is larger than 2 MB",
+      "unreadable": "The file could not be read"
+    },
+    "err": {
+      "date": "{{column}}: not a date; use 2025-01-15",
+      "dateAmbiguous": "{{column}}: ambiguous date",
+      "number": "{{column}}: not a number (e.g. 1234.56)",
+      "negative": "{{column}}: enter a positive amount; the kind already gives the direction",
+      "bool": "{{column}}: use yes or no",
+      "required": "{{column}}: required",
+      "kind": "{{column}}: unknown kind; use a template code such as THB_TO_USD",
+      "symbol": "{{column}}: not a valid ticker",
+      "tooLong": "{{column}}: text too long"
+    },
+    "check": {
+      "date": "date: must be between 1 Jan 2000 and one year from today",
+      "pay_date": "pay_date: must be between 1 Jan 2000 and one year from today",
+      "amount_usd": "amount_usd: this kind needs a USD amount (up to one trillion)",
+      "amount_thb": "amount_thb: amount too large",
+      "gross_usd": "gross_usd: amount too large",
+      "wht_usd": "wht_usd: tax withheld exceeds the gross amount",
+      "fx": "fx: money brought into Thailand needs a BOT rate or amount_thb, and a rate must be above 0 and at most 10,000",
+      "other": "{{column}}: invalid"
+    }
+  },
+  "annual": {
+    "title": "Check against Dime's summary for {{year}}",
+    "intro": "In the Dime app, Dime! Analytics → offshore cash-flow and dividend summary shows yearly totals. Enter this year's totals and the app compares them with your records. They are only a check and are not used in the tax figures, because a yearly total can't tell when money moved.",
+    "field": {
+      "sentOutUSD": "Sent out of Thailand (USD received)",
+      "sentOutTHB": "Sent out of Thailand (THB paid)",
+      "broughtInUSD": "Brought into Thailand (USD exchanged)",
+      "broughtInTHB": "Brought into Thailand (THB received)",
+      "dividendGrossUSD": "Dividends before withholding (USD)",
+      "dividendWhtUSD": "Dividend withholding tax (USD)"
+    },
+    "note": "Note",
+    "save": "Save Dime's totals",
+    "remove": "Remove this year's totals",
+    "head": {
+      "item": "Item",
+      "dime": "Dime app",
+      "records": "Your records",
+      "diff": "Difference"
+    },
+    "status": {
+      "match": "matches",
+      "dimeMore": "Dime higher",
+      "recordsMore": "records higher",
+      "notEntered": "not entered"
+    },
+    "count_one": "{{count}} row",
+    "count_other": "{{count}} rows",
+    "hint": {
+      "sentOut_dimeMore": "Dime counts {{diff}} more sent out: a THB → USD exchange may be missing (add it or import a CSV in step 2).",
+      "sentOut_recordsMore": "Your records hold {{diff}} more sent out than Dime: check for duplicates or rows in the wrong year.",
+      "broughtIn_dimeMore": "Dime counts {{diff}} more brought into Thailand: a USD → THB exchange may be missing, and it may be taxable income.",
+      "broughtIn_recordsMore": "Your records hold {{diff}} more brought in than Dime: check for duplicates, or exchanges actually kept abroad.",
+      "dividend_dimeMore": "Dime counts {{diff}} more in dividends: enter or import dividends per stock in step 3.",
+      "dividend_recordsMore": "The dividends used are {{diff}} above Dime: check hand-entered rows against the statement estimates."
+    },
+    "estimated": "Part of this year's dividends is estimated from monthly statements (15% withholding assumed). If Dime's total differs, enter the real dividends instead.",
+    "principalEstimated": "No THB → USD exchange is recorded yet, so principal is estimated from purchases. \"Your records\" for money sent out leaves that estimate out.",
+    "tolerance": "Differences up to 0.01 USD or 1 baht count as matching (per-row rounding)."
+  },
+  "deposit": {
+    "title": "From KKP deposit statements",
+    "badge": "from statement",
+    "hint": "Have a Dime! Save or Dime! FCD statement (PDF from KKP)? Import it like a confirmation note and the money you sent to invest appears here.",
+    "importLink": "Go to Import",
+    "summary": "Used {{counted}} rows · skipped {{skipped}} that are not foreign investment money (from other banks {{bank}}, Thai interest {{interest}}, other payments {{payment}}, exchanges between Save and FCD {{exchange}})",
+    "duplicates_one": "{{count}} row in the other-language copy or an overlapping period is not counted twice.",
+    "duplicates_other": "{{count}} rows in the other-language copy or an overlapping period are not counted twice.",
+    "howUsd": "Transfers from Dime! Save to Dime's USD account carry no USD amount on the statement, so they are converted at the rate of your next trade (the rate on Dime's notes).",
+    "coverage": "Within the statement periods the real transfers replace the principal estimate; outside them it is still estimated from purchases.",
+    "missing": "No {{product}} statement yet. If money was exchanged or moved through that account in the same period, import it too.",
+    "review": {
+      "MAYBE_HOME_THB": "{{date}}: {{amount}} came into {{product}} from {{channel}}. If it was USD exchanged back to baht (brought into Thailand), add it by hand with its USD amount.",
+      "UNKNOWN_OUT": "{{date}}: {{product}} sent {{amount}} via {{channel}} to an unknown destination. Check whether it went to investing.",
+      "NO_RATE": "{{date}}: {{amount}} went to the USD account but no trade is close enough to take a rate from, so it is not counted. Add it by hand with its USD amount."
+    }
+  },
+  "checks": {
+    "intro": "Compares the three kinds of document that overlap: confirmation notes (each trade), monthly statements (month ends) and Dime! Save / FCD statements (money in and out). The checks never change a tax figure; they point at what to look at.",
+    "reimport_one": "{{count}} monthly statement was imported by an older version, so its cash and holdings were not read. Import the same file again (it is not duplicated).",
+    "reimport_other": "{{count}} monthly statements were imported by an older version, so their cash and holdings were not read. Import the same files again (they are not duplicated).",
+    "needDeposits": "Import the Dime! Save / FCD statements first.",
+    "cash": {
+      "title": "USD cash, month by month",
+      "intro": "Month-end cash on the monthly statements should change by sales − purchases + money sent in + dividends. With complete documents, what remains after dividends is close to 0 (slightly negative: the dividends' withholding).",
+      "none": "Needs at least two monthly statements with cash read.",
+      "noCoverage": "No month is fully covered by deposit statements yet, so the table shows only the money each month needed (purchases − sales).",
+      "month": "Month end",
+      "trades": "Sales − purchases",
+      "in": "Money in",
+      "change": "Cash change",
+      "dividends": "Dividends (gross)",
+      "after": "Left after dividends",
+      "status": {
+        "ok": "matches",
+        "timing": "across months",
+        "gap": "off",
+        "uncovered": "no statement"
+      },
+      "showAll_one": "Show every month ({{count}})",
+      "showAll_other": "Show every month ({{count}})",
+      "coveredOnly": "Only months with statements",
+      "gap": "Some months are off by more than rounding: a confirmation note may be missing, or money moved outside the statements.",
+      "gapFirst": "The first month with statements is off: usually money sent in before the statement's start and spent this month. Import the earlier statement if you have it.",
+      "how": "Cash is taken as \"Total Balance − all holdings at market\", because the printed Cash Balance still includes purchases of the last trading day that have not settled · \"across months\" = offset by the next or previous month (money and trade on either side of a month end) · tolerance $5 or 1% of purchases."
+    },
+    "continuity": {
+      "title": "Statement continuity",
+      "ok": "No days missing, and every statement opens where the previous one closed.",
+      "gap": "{{product}}: missing {{span}}",
+      "break": "{{product}}: opening balance {{opening}} differs from the previous statement's closing {{closing}} ({{date}})",
+      "uncovered": "Trading with no deposit statement yet: {{spans}}. Principal there is still estimated from purchases."
+    },
+    "rates": {
+      "title": "Exchange rates",
+      "intro": "The rate each top-up was converted at, and each FCD exchange, against the BOT month-end rate printed on the monthly statements (the closer of the month before and the month itself). More than 3% off suggests a wrong conversion.",
+      "none": "Nothing to compare yet (needs deposit and monthly statements).",
+      "summary_one": "{{count}} rate checked · {{min}}% to {{max}}% from BOT · {{flagged}} unusual",
+      "summary_other": "{{count}} rates checked · {{min}}% to {{max}}% from BOT · {{flagged}} unusual",
+      "flag": "{{date}} {{kind}} at {{rate}}, {{pct}}% from BOT {{bot}}",
+      "kind": {
+        "TOP_UP": "top-up",
+        "EXCHANGE": "FCD exchange"
+      }
+    },
+    "topups": {
+      "title": "Top-ups and purchases",
+      "intro": "Day by day: every purchase should be paid by money sent in or by sales (money a day late and shortfalls up to $25, which dividends can cover, are allowed), and money sent in should be spent within 7 days. The walk restarts from the statement cash at each month end.",
+      "ok": "Every purchase had money behind it, and every top-up was spent.",
+      "short": "{{span}}: bought up to {{usd}} more than the account held. Money may have come in outside the statements, or a sale note is missing.",
+      "unused": "{{date}}: {{usd}} sent in but nothing bought within 7 days."
+    },
+    "holdings": {
+      "title": "Holdings: monthly statements against the notes",
+      "intro": "Shares counted from the notes (buys + rewards − sales) up to each month end, against the statement. A whole-number ratio is a split or reverse split; shares that vanish while a new symbol appears with the same count are a ticker change. The notes never mention either.",
+      "none": "No monthly statement with its holdings table read yet.",
+      "summary": "All symbols agree in {{clean}} of {{months}} months · {{findings}} findings",
+      "kind": {
+        "SPLIT": "split",
+        "RENAME": "ticker change",
+        "GONE": "gone from statement",
+        "STATEMENT_ONLY": "only on statement",
+        "DIFFERENT": "count differs"
+      },
+      "reverseSplit": "{{symbol}} reverse split {{ratio}} ({{before}} → {{after}} shares)",
+      "split": "{{symbol}} split {{ratio}} ({{before}} → {{after}} shares)",
+      "rename": "{{old}} became {{new}} ({{shares}} shares)",
+      "renameSplit": "{{old}} became {{new}} with a {{ratio}} split ({{shares}} shares)",
+      "gone": "{{symbol}}: {{shares}} shares gone from the statement (delisted, fund closed, or paid out in cash). See that month in check 1.",
+      "statementOnly": "{{symbol}}: {{shares}} shares on the statement but in no note (e.g. a rights entitlement, or shares transferred in).",
+      "different": "{{symbol}}: {{statement}} shares on the statement, {{ledger}} from the notes",
+      "on": "applied · effective {{date}}",
+      "off": "turned off",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "applied": "The splits and ticker changes found are applied to the cost calculation: lot units change, total cost stays, and the old symbol moves under the new one. The effective date is the day that reproduces the statement count. Turn off any that look wrong.",
+      "notApplied": "Shares gone from the statement, only on the statement, or with a different count are not adjusted: the statement does not say what was paid or received. Check them in the Dime app and enter a cost yourself if you sell."
     }
   }
 }

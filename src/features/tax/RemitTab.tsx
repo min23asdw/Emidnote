@@ -14,7 +14,9 @@ import type { Allocation, AllocWarning } from '@/domain/tax/allocator';
 import type { CashMovement, ManualSplit, PoolKind } from '@/domain/tax/types';
 import { deleteMovement, TaxInputError, updateTaxSettings } from './taxStore';
 import { MovementForm } from './MovementForm';
-import type { TaxData } from './useTaxData';
+import { CsvImport } from './CsvImport';
+import { listedMovements, type TaxData } from './useTaxData';
+import { DepositStatements } from './DepositStatements';
 import { Field, Note, SaveState, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const KINDS: PoolKind[] = ['PRE2024', 'PRINCIPAL', 'DIV', 'INTEREST', 'GAIN'];
@@ -26,17 +28,25 @@ const NUM = /^\d+(\.\d+)?$/;
 export function MovementSection({ data }: { data: TaxData }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<CashMovement | 'new' | null>(null);
-  const { model, raw } = data;
+  const { model } = data;
+  const listed = listedMovements(data);
   const byMovement = new Map(model.allocation.allocations.map((a) => [a.movementId, a]));
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('tax.move.intro')}</p>
-      <Warnings warnings={model.allocation.warnings} movements={raw.movements} />
+      <Warnings warnings={model.allocation.warnings} movements={listed} />
+      <DepositStatements data={data} />
       {editing === null && (
         <Button size="sm" onClick={() => setEditing('new')} data-testid="move-add">
           <Plus className="size-4" aria-hidden /> {t('tax.move.add')}
         </Button>
+      )}
+      {editing === null && (
+        <CsvImport
+          kind="movements"
+          estimatedPrincipalUSD={model.principal.source === 'ESTIMATE' ? model.principal.totalUSD : undefined}
+        />
       )}
       {editing !== null && (
         <MovementForm
@@ -45,7 +55,7 @@ export function MovementSection({ data }: { data: TaxData }) {
           onDone={() => setEditing(null)}
         />
       )}
-      {raw.movements.length === 0 ? (
+      {listed.length === 0 ? (
         <p
           className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground"
           data-testid="move-empty"
@@ -72,30 +82,37 @@ export function MovementTable({
   const { t } = useTranslation();
   const { locale } = usePrefs();
   const manual = data.raw.settings.policy === 'MANUAL';
+  const listed = listedMovements(data);
   const fxText = (m: CashMovement, a: Allocation | undefined) =>
     a
       ? `${new Decimal(a.fx).toFixed(4)} ${a.fxSource === 'MOVEMENT' ? '' : `(${t(`tax.fxSource.${a.fxSource}`)})`}`
       : (m.fx ?? '–');
-  const actions = (m: CashMovement) => (
-    <>
-      <Button variant="ghost" size="sm" aria-label={t('tax.move.edit')} onClick={() => onEdit(m)}>
-        <Pencil className="size-4" aria-hidden />
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-label={t('tax.form.remove')}
-        onClick={() => void deleteMovement(getDb(), m.id)}
-      >
-        <Trash2 className="size-4" aria-hidden />
-      </Button>
-    </>
-  );
+  // M9: rows read from a deposit statement change only with the statement, so they have no edit or delete.
+  const actions = (m: CashMovement) =>
+    m.source === 'PARSED' ? (
+      <Badge tone="neutral" title={m.evidenceRef}>
+        {t('tax.deposit.badge')}
+      </Badge>
+    ) : (
+      <>
+        <Button variant="ghost" size="sm" aria-label={t('tax.move.edit')} onClick={() => onEdit(m)}>
+          <Pencil className="size-4" aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={t('tax.form.remove')}
+          onClick={() => void deleteMovement(getDb(), m.id)}
+        >
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
+      </>
+    );
   return (
     <>
       {/* Phones: one card per movement, so the actions are never scrolled off-screen (audit). */}
       <ul className="space-y-2 sm:hidden" data-testid="move-cards">
-        {data.raw.movements.map((m) => {
+        {listed.map((m) => {
           const a = byMovement.get(m.id);
           return (
             <li key={m.id} className="space-y-2 rounded-lg border bg-background p-3 text-sm">
@@ -138,7 +155,7 @@ export function MovementTable({
             </tr>
           </thead>
           <tbody className="divide-y">
-            {data.raw.movements.map((m) => {
+            {listed.map((m) => {
               const a = byMovement.get(m.id);
               return (
                 <Fragment key={m.id}>
