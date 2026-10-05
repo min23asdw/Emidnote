@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { E2E_PASSWORD, fixture, freshApp, pdfFixtures, submitPassword } from './helpers';
 
-const TOOLS = ['sales', 'planner', 'report', 'checks', 'details', 'settings'] as const;
+const TOOLS = ['planner', 'report', 'checks', 'details', 'settings'] as const;
 
 test.beforeEach(async ({ page }) => {
   // Fixed "today" so the default year and date limits don't depend on when CI runs.
@@ -125,21 +125,21 @@ test('disclaimer stays; the draft simulation lives in settings and keeps its ban
 test('tools follow the WAI-ARIA tabs pattern: arrows move, one tab stop, panel labelled', async ({ page }) => {
   await importNotes(page);
   await page.goto('/tax');
-  const first = page.getByTestId('tax-tool-sales');
+  const first = page.getByTestId('tax-tool-planner');
   await expect(first).toHaveAttribute('tabindex', '0');
-  await expect(page.getByTestId('tax-tool-planner')).toHaveAttribute('tabindex', '-1');
+  await expect(page.getByTestId('tax-tool-report')).toHaveAttribute('tabindex', '-1');
   await first.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('tax-tool-planner')).toBeFocused();
-  await expect(page.getByTestId('tax-tool-planner')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tax-tool-planner');
+  await expect(page.getByTestId('tax-tool-report')).toBeFocused();
+  await expect(page.getByTestId('tax-tool-report')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tax-tool-report');
   await page.keyboard.press('End');
   await expect(page.getByTestId('tax-tool-settings')).toBeFocused();
   // the tabs wrap instead of scrolling: none is hidden off to the side (user feedback)
   const overflow = await page.getByRole('tablist').evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('tax-tool-sales')).toBeFocused();
+  await expect(page.getByTestId('tax-tool-planner')).toBeFocused();
 });
 
 test('reference example: principal + dividend brought home, tax, credit and the planner', async ({ page }) => {
@@ -200,7 +200,7 @@ test('reference example: principal + dividend brought home, tax, credit and the 
   await expect(page.getByTestId('plan-DRAFT_2Y')).toContainText('จำลอง');
 });
 
-test('invested / sold / cost: every sale with both rates and invoices, as Excel; principal estimated', async ({
+test('invested / sold / cost on the Transactions page: every sale with both rates and invoices, as Excel', async ({
   page,
 }) => {
   // the mbox carries the fixtures' sale
@@ -208,17 +208,18 @@ test('invested / sold / cost: every sale with both rates and invoices, as Excel;
   await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('Dime.mbox')]);
   await submitPassword(page, E2E_PASSWORD);
   await expect(page.getByTestId('import-summary')).toBeVisible();
-  await page.goto('/tax?tool=sales');
-  await expect(page.getByTestId('sales-years')).toBeVisible();
   // no transfers recorded: principal comes from the purchases
+  await page.goto('/tax');
   await expect(page.getByTestId('tax-principal')).toContainText('ประมาณจากการซื้อ');
   await expect(page.getByTestId('principal-estimate')).toBeVisible();
-  // pick the year that has the sale
+  // the tool moved to the Transactions page (user feedback); old links follow it
+  await expect(page.getByTestId('tax-tool-sales')).toHaveCount(0);
+  await page.goto('/tax?tool=sales');
+  await expect(page).toHaveURL(/\/transactions\?view=sales$/);
+  await expect(page.getByTestId('tx-view-sales')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('sales-years')).toBeVisible();
+  // opens on the latest year with a sale
   const sale = page.locator('[data-testid^=sale-]').first();
-  for (const y of await page.getByTestId('tax-year').locator('option').allTextContents()) {
-    await page.getByTestId('tax-year').selectOption({ label: y });
-    if (await sale.isVisible()) break;
-  }
   await expect(sale).toBeVisible();
   await sale.locator('summary').click();
   await expect(sale).toContainText('DIME');
@@ -228,6 +229,21 @@ test('invested / sold / cost: every sale with both rates and invoices, as Excel;
   await wb.xlsx.load(new Uint8Array(fs.readFileSync(await xlsx.path())).buffer);
   expect(wb.worksheets.map((w) => w.name)).toEqual(['สรุปรายปี', 'การขาย', 'ต้นทุนที่ใช้']);
   expect(wb.getWorksheet('การขาย')!.rowCount).toBeGreaterThan(1);
+  // a sale's own detail says what it cost and which purchases that came from
+  await page.getByTestId('tx-view-list').click();
+  const ofType = (type: string) =>
+    page.getByTestId('tx-row').filter({ has: page.getByRole('cell', { name: type, exact: true }) });
+  await ofType('SEL').first().click();
+  const cost = page.getByTestId('sale-cost');
+  await expect(cost).toContainText('ต้นทุนของการขายนี้');
+  // the fixtures' KO sale has no purchase in the documents: it says so instead of an empty list of purchases
+  await expect(cost.getByTestId('sale-cost-unmatched')).toContainText('ไม่พบรายการซื้อ');
+  await expect(cost.getByTestId('sale-cost-lots')).toHaveCount(0);
+  // a purchase has no such section
+  await page.keyboard.press('Escape');
+  await ofType('BUY').first().click();
+  await expect(page.getByTestId('tx-detail')).toBeVisible();
+  await expect(page.getByTestId('sale-cost')).toHaveCount(0);
 });
 
 test('M9: the yearly totals from the Dime app are compared with the records', async ({ page }) => {

@@ -8,7 +8,6 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
 import { formatDate } from '@/lib/formatDate';
 import { formatDec } from '@/lib/format';
-import type { TaxYearResult } from '@/domain/tax/model';
 import type { SaleRow } from '@/domain/tax/salesReport';
 import type { TaxData } from './useTaxData';
 import { Note, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
@@ -20,21 +19,21 @@ const PAGE = 50;
  * "What did I invest, what did I sell, at what rates?" (user feedback; spec §7.6 item 6). The yearly picture first,
  * then every sale of the chosen year with the purchases it used, ready to show the Revenue Department.
  */
-export function SalesTab({ data, result }: { data: TaxData; result: TaxYearResult }) {
+export function SalesTab({ data, year: taxYear }: { data: TaxData; year: number }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
   const { sales, principal } = data.model;
-  const rows = sales.rows.filter((r) => r.sellDate.startsWith(String(result.year)));
+  const rows = sales.rows.filter((r) => r.sellDate.startsWith(String(taxYear)));
   const [busy, setBusy] = useState(false);
   // A busy year has thousands of sales; draw a page at a time (performance audit: drawing them all froze the page
   // for about a second on every year switch). The Excel file always has every sale.
   const [shown, setShown] = useState(PAGE);
-  const [shownYear, setShownYear] = useState(result.year);
-  if (shownYear !== result.year) {
-    setShownYear(result.year);
+  const [shownYear, setShownYear] = useState(taxYear);
+  if (shownYear !== taxYear) {
+    setShownYear(taxYear);
     setShown(PAGE);
   }
-  const year = yearLabel(result.year, locale);
+  const year = yearLabel(taxYear, locale);
   const method = t(`tax.settings.${data.raw.settings.costMethod === 'AVERAGE' ? 'average' : 'fifo'}`);
 
   const download = async () => {

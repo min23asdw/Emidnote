@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Columns3, Filter, Rows3, Rows4, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/cn';
 import { Card } from '@/components/ui/card';
 import { Sheet } from '@/components/ui/sheet';
 import { usePrefs } from '@/app/prefs';
@@ -25,8 +26,53 @@ import { ExportMenu } from './ExportMenu';
 const GROUPS: GroupBy[] = ['none', 'symbol', 'month', 'type', 'fileName'];
 const select = 'h-11 rounded-xl border bg-background px-3 text-sm';
 
-/** Spec §8 Transactions tab. */
+// Opened on demand: it runs the tax engine (worker), which the table never needs.
+const SalesView = lazy(() => import('./SalesView').then((m) => ({ default: m.SalesView })));
+
+const VIEWS = ['list', 'sales'] as const;
+type View = (typeof VIEWS)[number];
+
+/**
+ * Spec §8 Transactions tab, with a second view: every sale with its cost and the purchases behind it (user feedback:
+ * moved here from the Tax page's tools, where it was hard to find). The view is in `?view=`.
+ */
 export function TransactionsPage() {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const view: View = params.get('view') === 'sales' ? 'sales' : 'list';
+  return (
+    <div className="space-y-3">
+      <h1 className="text-2xl font-semibold">{t('tx.title')}</h1>
+      <nav aria-label={t('tx.views.label')} className="flex gap-x-1 border-b" data-testid="tx-views">
+        {VIEWS.map((v) => (
+          <Link
+            key={v}
+            to={v === 'list' ? '/transactions' : '/transactions?view=sales'}
+            aria-current={view === v ? 'page' : undefined}
+            className={cn(
+              'inline-flex min-h-11 items-center border-b-2 px-3 text-sm whitespace-nowrap',
+              view === v
+                ? 'border-primary font-medium text-primary'
+                : 'border-transparent text-foreground/75 hover:text-foreground',
+            )}
+            data-testid={`tx-view-${v}`}
+          >
+            {t(`tx.views.${v}`)}
+          </Link>
+        ))}
+      </nav>
+      {view === 'sales' ? (
+        <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />}>
+          <SalesView />
+        </Suspense>
+      ) : (
+        <TxList />
+      )}
+    </div>
+  );
+}
+
+function TxList() {
   const { t } = useTranslation();
   const locale = usePrefs((s) => s.locale);
   const prefs = useTablePrefs();
@@ -58,12 +104,7 @@ export function TransactionsPage() {
 
   if (!data) return null;
   if (rows.length === 0) {
-    return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">{t('tx.title')}</h1>
-        <Card className="text-center text-muted-foreground">{t('tx.empty')}</Card>
-      </div>
-    );
+    return <Card className="text-center text-muted-foreground">{t('tx.empty')}</Card>;
   }
 
   const sortSelect = (
@@ -121,7 +162,6 @@ export function TransactionsPage() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t('tx.title')}</h1>
           <p className="text-sm text-muted-foreground" data-testid="tx-count" data-rows={leaves.length}>
             {t('tx.showing', { shown: leaves.length, total: inScope })}
             {' · '}

@@ -402,8 +402,9 @@
     "report": "Figures for P.N.D.90",
     "details": "Calculation details",
     "settings": "Advanced settings",
-    "sales": "Invested / sold / cost",
-    "checks": "Cross-check documents"
+    "checks": "Cross-check documents",
+    "salesMoved": "Invested / sold / cost (which purchases each sale used) is now on the Transactions page.",
+    "salesLink": "Open sales and cost"
   },
   "sales": {
     "yearsTitle": "What you invested and sold (per year)",

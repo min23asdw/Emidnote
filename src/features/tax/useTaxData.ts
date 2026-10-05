@@ -35,6 +35,15 @@ export interface TaxData {
   source: Omit<TaxToWorker, 'id' | 'pack'>;
 }
 
+type Shown = { raw: TaxRaw; model: TaxView; source: TaxData['source'] };
+/**
+ * The last model any page received. A page that mounts later (Sales and cost on the Transactions page, a sale's
+ * detail) shows it at once while its own request runs, instead of a placeholder (performance: ~350 ms at 2,000 rows).
+ * Once this page's own reading is in, reused only if it is the same data version; lives only in this tab's memory
+ * (locking the vault reloads the tab).
+ */
+let lastShown: Shown | null = null;
+
 let worker: Worker | null = null;
 let nextId = 0;
 const pending = new Map<number, (m: TaxFromWorker) => void>();
@@ -69,7 +78,12 @@ function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
  * plus a cheap signature of the ledger tables, and the worker re-reads transactions only when that signature changes.
  * While a new model is on its way the previous one stays on screen, so a save never blanks the page.
  */
-export function useTaxData(): TaxData | undefined {
+/**
+ * `reuseLast`: show the last model any page received at once, before this page's own reading (~0.4 s at 2,000 rows)
+ * says whether anything changed; the fresh one replaces it. For read-only views (Sales and cost, a sale's detail);
+ * the Tax page decides which steps start folded from its first model, so it waits for one that is known current.
+ */
+export function useTaxData({ reuseLast = false }: { reuseLast?: boolean } = {}): TaxData | undefined {
   const raw = useLiveQuery(async () => {
     const db = getDb();
     const [records, settings, fx, counts] = await Promise.all([
@@ -89,7 +103,7 @@ export function useTaxData(): TaxData | undefined {
   });
   const draftTwoYear = useTaxSession((s) => s.draftTwoYear);
   const today = todayBangkok();
-  const [state, setState] = useState<{ raw: TaxRaw; model: TaxView; source: TaxData['source'] } | null>(null);
+  const [state, setState] = useState<Shown | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
@@ -102,8 +116,10 @@ export function useTaxData(): TaxData | undefined {
     };
     void ask(source).then((r) => {
       if (!current) return;
-      if (r.type === 'model') setState({ raw: raw.raw, model: r.model, source });
-      else if (r.type === 'error') setFailure(r.message);
+      if (r.type === 'model') {
+        lastShown = { raw: raw.raw, model: r.model, source };
+        setState(lastShown);
+      } else if (r.type === 'error') setFailure(r.message);
     });
     return () => {
       current = false;
@@ -112,7 +128,12 @@ export function useTaxData(): TaxData | undefined {
 
   // Thrown during render so TaxErrorBoundary shows its recovery card (a rejected promise would go unseen).
   if (failure) throw new Error(`tax engine: ${failure}`);
-  return state ? { raw: state.raw, model: state.model, source: state.source, today } : undefined;
+  // Until this page's own reply: the last model shown, if it came from the same documents (or `reuseLast`).
+  const last = lastShown;
+  const reusable =
+    last?.source.input.draftTwoYear === draftTwoYear && (raw ? last.source.version === raw.version : reuseLast);
+  const shown = state ?? (reusable ? last : null);
+  return shown ? { raw: shown.raw, model: shown.model, source: shown.source, today } : undefined;
 }
 
 /** M7: the tax pack (PDF or Excel) of one year, built in the worker from the same request as the model on screen. */

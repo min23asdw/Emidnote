@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/cn';
 import { usePrefs } from '@/app/prefs';
@@ -11,7 +11,6 @@ import { Flags, MarginalChart, ResultCard } from './OverviewTab';
 import { PolicyComparison, Pools } from './RemitTab';
 import { W8benCard } from './DividendsTab';
 import { ReportTab } from './ReportTab';
-import { SalesTab } from './SalesTab';
 import { SummaryCard } from './SummaryCard';
 import { TaxSteps } from './Steps';
 import { TaxSettingsCard } from './TaxSettingsCard';
@@ -26,7 +25,7 @@ const CrossChecksTab = lazy(() => import('./CrossChecksTab').then((m) => ({ defa
  * The page reads top to bottom (user feedback: the five tabs were hard to use): the answer, three steps to fill in,
  * then tools for those who want more. Tools sit in WAI-ARIA tabs; the open tool is in `?tool=`.
  */
-export const TOOLS = ['sales', 'planner', 'report', 'checks', 'details', 'settings'] as const;
+export const TOOLS = ['planner', 'report', 'checks', 'details', 'settings'] as const;
 /** M9: the annual-summary tool became part of the cross-checks (user feedback: seven tabs overflowed). */
 const MOVED: Record<string, TaxTool> = { annual: 'checks' };
 export type TaxTool = (typeof TOOLS)[number];
@@ -39,7 +38,7 @@ export function TaxPage() {
   const data = useTaxData();
   const [params, setParams] = useSearchParams();
   const requested = params.get('tool');
-  const tool: TaxTool = isTool(requested) ? requested : (MOVED[requested ?? ''] ?? 'sales');
+  const tool: TaxTool = isTool(requested) ? requested : (MOVED[requested ?? ''] ?? 'planner');
   const { draftTwoYear, setDraftTwoYear } = useTaxSession();
   const years = data?.model.years.map((y) => y.year) ?? [];
   const [picked, setYear] = useState<number | null>(null);
@@ -61,6 +60,9 @@ export function TaxPage() {
   useEffect(() => {
     if (ready && requested && location.hash === '#tools') document.getElementById('tools')?.scrollIntoView();
   }, [ready, requested]);
+
+  // "Sales and cost" moved to the Transactions page (user feedback); old links follow it.
+  if (requested === 'sales') return <Navigate to="/transactions?view=sales" replace />;
 
   const onTabKey = (e: React.KeyboardEvent) => {
     const i = TOOLS.indexOf(tool);
@@ -122,6 +124,12 @@ export function TaxPage() {
             <h2 id="tax-tools-title" className="text-lg font-semibold">
               {t('tax.tools.title')}
             </h2>
+            <p className="text-sm text-muted-foreground" data-testid="tax-sales-moved">
+              {t('tax.tools.salesMoved')}{' '}
+              <Link className="text-primary underline" to="/transactions?view=sales">
+                {t('tax.tools.salesLink')}
+              </Link>
+            </p>
             {/* WAI-ARIA tabs: one Tab stop, arrows/Home/End move between tools, each tab names its panel. */}
             <div
               role="tablist"
@@ -158,7 +166,6 @@ export function TaxPage() {
               tabIndex={0}
               data-testid={`tax-tool-panel-${tool}`}
             >
-              {tool === 'sales' && <SalesTab data={data} result={result} />}
               {tool === 'planner' && (
                 <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />}>
                   <PlannerTab data={data} result={result} />

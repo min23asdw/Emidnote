@@ -21,6 +21,9 @@ export function JumpBar() {
   const bar = useRef<HTMLElement>(null);
   const [top, setTop] = useState(0);
   const [active, setActive] = useState<string>(SECTIONS[0].id);
+  // After a jump the chosen part stays marked until the reader scrolls on their own: the page can still grow under a
+  // smooth scroll (a tool loading), which would otherwise mark the part above it.
+  const pinned = useRef<string | null>(null);
 
   // Sits right under the app header, whose height changes with the screen width.
   useEffect(() => {
@@ -36,6 +39,7 @@ export function JumpBar() {
     let frame = 0;
     const update = () => {
       frame = 0;
+      if (pinned.current) return;
       const line = headerHeight() + (bar.current?.offsetHeight ?? 0) + 16;
       // At the foot of the page the last parts can't scroll up to the bar: the last one in view counts.
       const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
@@ -52,9 +56,18 @@ export function JumpBar() {
     };
     // The first reading waits for a frame, so it uses the layout the browser makes anyway (performance guard rail).
     onScroll();
+    const unpin = () => {
+      pinned.current = null;
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('wheel', unpin, { passive: true });
+    window.addEventListener('touchstart', unpin, { passive: true });
+    window.addEventListener('keydown', unpin);
     return () => {
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('wheel', unpin);
+      window.removeEventListener('touchstart', unpin);
+      window.removeEventListener('keydown', unpin);
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -65,6 +78,7 @@ export function JumpBar() {
     if (el instanceof HTMLDetailsElement) el.open = true;
     const y = el.getBoundingClientRect().top + window.scrollY - headerHeight() - (bar.current?.offsetHeight ?? 0) - 8;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pinned.current = id;
     window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
     setActive(id);
   };

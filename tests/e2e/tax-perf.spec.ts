@@ -63,9 +63,11 @@ test(`tax page with ${ROWS} rows: load, year switch, save, planner typing`, asyn
   const typing = Date.now() - t3;
   const typingLong = await longTasks(page);
 
-  await page.getByTestId('tax-tool-sales').click();
+  // "Sales and cost" lives on the Transactions page; the link keeps the warm tax worker.
+  await page.getByTestId('tax-sales-moved').getByRole('link').click();
   const t4 = Date.now();
-  await expect(page.locator('[data-testid^=sale-]').first()).toBeVisible();
+  // Checked every frame: expect() polls at 100/250/500 ms steps, which made this read ~400 or ~850 ms at random.
+  await page.waitForFunction(() => !!document.querySelector('[data-testid^=sale-]'), undefined, { polling: 'raf' });
   await settle(page);
   const sales = Date.now() - t4;
   const salesLong = await longTasks(page);
@@ -96,6 +98,6 @@ test(`tax page with ${ROWS} rows: load, year switch, save, planner typing`, asyn
     expect(worst(yearLong), 'year switch: longest task').toBeLessThan(50);
     expect(worst(saveLong), 'save: longest task').toBeLessThan(50);
     expect(worst(typingLong), 'planner typing: longest task').toBeLessThan(50);
-    expect(sales, 'sales tab').toBeLessThan(500);
+    expect(sales, 'sales view').toBeLessThan(500);
   }
 });

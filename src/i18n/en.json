@@ -331,7 +331,24 @@
     },
     "flow": "Bought ฿{{bought}} · sold ฿{{sold}} · net invested ฿{{net}}",
     "flowHint": "Total (THB) of the rows shown that count: bought = paid incl. fees, sold = received after fees, net invested = bought − sold (not the current portfolio value)",
-    "groupNet": "Net: buys add, sells subtract (fees and tax add up on both sides)"
+    "groupNet": "Net: buys add, sells subtract (fees and tax add up on both sides)",
+    "views": {
+      "label": "Transaction views",
+      "list": "All transactions",
+      "sales": "Sales and cost"
+    },
+    "cost": {
+      "title": "Cost of this sale",
+      "proceeds": "Sold for",
+      "cost": "Cost",
+      "gain": "Gain/loss (THB)",
+      "none": "No cost for this row yet (for example it is still in Review, or not a foreign stock).",
+      "how": "The cost comes from the purchases above, matched {{method}}; cost at the buy-date rate, proceeds at the sell-date rate · of this gain, {{fxPart}} is from the exchange rate.",
+      "all": "See every sale",
+      "from_one": "From {{count}} purchase",
+      "from_other": "From {{count}} purchases",
+      "lot": "{{units}} units · {{usd}} × {{fx}} THB/USD"
+    }
   },
   "review": {
     "title": "Review",

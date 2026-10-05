@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FileText, ListChecks, Pencil, Trash2 } from 'lucide-react';
@@ -25,6 +25,9 @@ interface TxDetailProps {
 }
 
 type Mode = 'view' | 'pdf' | 'edit';
+
+// The tax engine loads only when a sale is opened, not with the table.
+const SaleCost = lazy(() => import('./SaleCost').then((m) => ({ default: m.SaleCost })));
 
 const MONEY: [string, keyof TxRow, keyof TxRow][] = [
   ['gross', 'grossCcy', 'grossThb'],
@@ -131,6 +134,12 @@ export function TxDetail({ row, doc, locale, getPdfPassword, onClose }: TxDetail
             ))}
           </tbody>
         </table>
+
+        {row.type === 'SEL' && row.market === 'OFFSHORE' && !row.excludedReason && (
+          <Suspense fallback={<div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy="true" />}>
+            <SaleCost txId={row.id} />
+          </Suspense>
+        )}
 
         {row.rowWarnings.length > 0 && (
           <ul className="list-disc pl-5 text-sm text-muted-foreground">
