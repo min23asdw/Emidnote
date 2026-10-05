@@ -10,18 +10,21 @@ import type { CashMovement } from '../tax/types';
  * notes give the trades; deposit statements (or the user's records) give money in and out. What is left over is
  * "unexplained": dividends (net of US tax) if everything is complete, otherwise a missing note or transfer.
  *
- * Which cash: the statement's "Cash Balance" is on a settlement basis (a purchase on the month's last trading day has
- * not left it yet), while its holdings are on a trade basis. "Total Balance − Σ market value" is the cash consistent
- * with the trades as dated on the notes, so that is the figure used (found on the owner's statements: the two differ
- * by exactly such end-of-month purchases).
+ * Which cash and which month end (user question "why is October off?", checked on the owner's statements):
+ * - The printed "Cash Balance" is the cash to use. "Total Balance − Σ market value" leaves out proceeds of a sale that
+ *   has not settled: $449.76 sold on 30 Sep 2025 was spent on 1 Oct, and that cash made October look $435 short.
+ * - The statement is dated the last trading day, but its cash is as of the calendar month end: a top-up on Saturday
+ *   31 Jan 2026 is already in the "30 January" cash. Money in and out is therefore counted up to the calendar month
+ *   end; trades up to the printed date (none fall in between).
+ * Of the eight combinations this one fits best (Σ|left| 263 vs 925 for the one used first).
+ * - Tolerance: $5 or 1% of purchases, plus 1.5% of money in whose USD is derived (a Dime! Save top-up converted at
+ *   the next trade's rate), because the conversion itself is an estimate.
  */
 
 export interface StatementCash {
   asOf: ISODate;
-  /** Trade-basis cash: total − Σ market value. */
+  /** The statement's Cash Balance, as of the calendar month end. */
   cashUSD: DecStr;
-  /** The statement's own Cash Balance (settlement basis), for display. */
-  printedCashUSD: DecStr;
   dividendsToDateUSD: DecStr;
 }
 
@@ -58,14 +61,8 @@ export const CASH_TOLERANCE_USD = 5;
 const sum = (xs: readonly Decimal[]) => xs.reduce((s, x) => s.plus(x), new Decimal(0));
 
 export function statementCash(s: StatementSummary): StatementCash | null {
-  if (!s.totalUSD || !s.cashUSD) return null;
-  const held = sum((s.holdings ?? []).map((h) => new Decimal(h.marketValueUSD ?? 0)));
-  return {
-    asOf: s.asOf,
-    cashUSD: new Decimal(s.totalUSD).minus(held).toFixed(2),
-    printedCashUSD: s.cashUSD,
-    dividendsToDateUSD: s.dividendsToDateUSD,
-  };
+  if (!s.cashUSD) return null;
+  return { asOf: s.asOf, cashUSD: s.cashUSD, dividendsToDateUSD: s.dividendsToDateUSD };
 }
 
 /** Cash effect of a trade (USD): sales add their net proceeds, purchases take their total. */
@@ -74,6 +71,14 @@ export function tradeCash(t: Transaction): Decimal {
   if (t.type === 'SEL') return new Decimal(t.total.ccy);
   return new Decimal(0);
 }
+
+/** The calendar month end of a statement date (statements are dated the month's last trading day). */
+export const monthEnd = (d: ISODate): ISODate =>
+  new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).toISOString().slice(0, 10);
+
+/** A Dime! Save top-up's USD is derived from the next trade's rate (depositStatements.ts), so it is approximate. */
+const derivedUSD = (m: CashMovement) => m.source === 'PARSED' && m.kind === 'THB_TO_USD';
+const CONVERSION_TOLERANCE = 0.015;
 
 const isIn = (m: CashMovement) => m.kind === 'THB_TO_USD' || m.kind === 'DEPOSIT_USD' || m.kind === 'INTEREST';
 const isOut = (m: CashMovement) => m.kind === 'USD_TO_THB' || m.kind === 'WITHDRAW_USD';
@@ -94,7 +99,7 @@ export function cashCheck(input: {
   while (cursor < sorted.length && stmts[0] && sorted[cursor]!.tradeDate <= stmts[0].asOf) cursor++;
   const raw = stmts.slice(1).map((b, i) => {
     const a = stmts[i]!;
-    const within = (d: ISODate) => d > a.asOf && d <= b.asOf;
+    const within = (d: ISODate) => d > monthEnd(a.asOf) && d <= monthEnd(b.asOf);
     let trades = new Decimal(0);
     let bought = new Decimal(0);
     for (; cursor < sorted.length && sorted[cursor]!.tradeDate <= b.asOf; cursor++) {
@@ -108,8 +113,9 @@ export function cashCheck(input: {
     const change = new Decimal(b.cashUSD).minus(a.cashUSD);
     const divs = new Decimal(b.dividendsToDateUSD).minus(a.dividendsToDateUSD);
     const unexplained = change.minus(trades).minus(moneyIn).plus(moneyOut);
-    const covered = input.isCovered(nextDay(a.asOf)) && input.isCovered(b.asOf);
-    const tol = Decimal.max(CASH_TOLERANCE_USD, bought.mul(0.01));
+    const covered = input.isCovered(nextDay(monthEnd(a.asOf))) && input.isCovered(monthEnd(b.asOf));
+    const derived = sum(moves.filter(derivedUSD).map((m) => new Decimal(m.amountUSD!)));
+    const tol = Decimal.max(CASH_TOLERANCE_USD, bought.mul(0.01)).plus(derived.mul(CONVERSION_TOLERANCE));
     return { a, b, trades, moneyIn, moneyOut, change, divs, unexplained, covered, tol, after: unexplained.minus(divs) };
   });
   const fine = (x: Decimal, tol: Decimal, divs: Decimal) => x.lte(tol) && x.gte(divs.neg().minus(tol));
@@ -127,7 +133,7 @@ export function cashCheck(input: {
       }
     }
     return {
-      from: nextDay(m.a.asOf),
+      from: nextDay(monthEnd(m.a.asOf)),
       to: m.b.asOf,
       covered: m.covered,
       cashChangeUSD: m.change.toFixed(2),

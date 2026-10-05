@@ -1,7 +1,7 @@
 import type { DecStr, ISODate, StatementSummary, Transaction } from '../types';
 import type { CashMovement } from '../tax/types';
 import { isCovered, type DepositReport } from '../tax/depositStatements';
-import { cashCheck, statementCash, type CashCheck } from './cashCheck';
+import { cashCheck, monthEnd, statementCash, type CashCheck } from './cashCheck';
 import {
   continuityCheck,
   rateCheck,
@@ -64,7 +64,8 @@ export function runCrossChecks(input: {
       covered: input.deposits.covered,
       transactions: input.transactions,
       movements: input.movements,
-      cashAt: new Map(cashRows.map((c) => [c.asOf, c.cashUSD])),
+      // The statement's cash is as of the calendar month end (cashCheck.ts).
+      cashAt: new Map(cashRows.map((c) => [monthEnd(c.asOf), c.cashUSD])),
     }),
   };
 }

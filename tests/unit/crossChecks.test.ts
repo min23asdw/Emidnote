@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashCheck, nextDay, statementCash, type StatementCash } from '@/domain/checks/cashCheck';
+import { cashCheck, monthEnd, nextDay, statementCash, type StatementCash } from '@/domain/checks/cashCheck';
 import { holdingsCheck } from '@/domain/checks/holdingsCheck';
 import { continuityCheck, rateCheck, topUpCheck } from '@/domain/checks/depositChecks';
 import { runCrossChecks } from '@/domain/checks';
@@ -17,12 +17,7 @@ const move = (date: string, usd: string, kind: CashMovement['kind'] = 'THB_TO_US
   isRemittanceToThailand: kind === 'USD_TO_THB',
   source: 'PARSED',
 });
-const cash = (asOf: string, usd: string, div = '0'): StatementCash => ({
-  asOf,
-  cashUSD: usd,
-  printedCashUSD: usd,
-  dividendsToDateUSD: div,
-});
+const cash = (asOf: string, usd: string, div = '0'): StatementCash => ({ asOf, cashUSD: usd, dividendsToDateUSD: div });
 const buy = (date: string, usd: string, symbol = 'AAA', units = '1') =>
   tx({ date, type: 'BUY', symbol, units, gross: [usd, null] });
 const sell = (date: string, usd: string, symbol = 'AAA', units = '1') =>
@@ -80,22 +75,42 @@ describe('check 1: USD cash month by month', () => {
     });
   });
 
-  it('statement cash is total − holdings (trade basis), not the printed settlement-basis figure', () => {
+  it('statement cash is the printed Cash Balance, and money up to the calendar month end belongs to the month', () => {
     const s: StatementSummary = {
       asOf: '2025-09-30',
       dividendsToDateUSD: '1',
       dividendsToDateTHB: '33',
       totalUSD: '1000.00',
       cashUSD: '450.68',
-      holdings: [
-        { symbol: 'A', shares: '1', avgCostUSD: '1', priceUSD: '600', marketValueUSD: '600.00' },
-        { symbol: 'B', shares: '1', avgCostUSD: '1', priceUSD: '400', marketValueUSD: '400.00' },
-        { symbol: 'C', shares: '1', avgCostUSD: '1' },
-      ],
     };
-    expect(statementCash(s)).toMatchObject({ cashUSD: '0.00', printedCashUSD: '450.68' });
-    expect(statementCash({ ...s, totalUSD: undefined })).toBeNull();
+    expect(statementCash(s)).toEqual({ asOf: '2025-09-30', cashUSD: '450.68', dividendsToDateUSD: '1' });
+    expect(statementCash({ ...s, cashUSD: undefined })).toBeNull();
     expect(nextDay('2025-12-31')).toBe('2026-01-01');
+    expect(monthEnd('2026-01-30')).toBe('2026-01-31');
+    expect(monthEnd('2024-02-28')).toBe('2024-02-29');
+    // "30 January" is a Friday; the Saturday top-up is already in its cash, and is not counted again in February
+    const r = cashCheck({
+      statements: [cash('2025-12-31', '0'), cash('2026-01-30', '126.84'), cash('2026-02-27', '0')],
+      transactions: [buy('2026-01-20', '100'), buy('2026-02-02', '126.84')],
+      movements: [move('2026-01-20', '100'), move('2026-01-31', '126.84')],
+      isCovered: always,
+    });
+    expect(r.months.map((m) => [m.from, m.to, m.afterDividendsUSD, m.status])).toEqual([
+      ['2026-01-01', '2026-01-30', '0.00', 'ok'],
+      ['2026-02-01', '2026-02-27', '0.00', 'ok'],
+    ]);
+  });
+
+  it('a derived top-up (Save → Dime USD) widens the tolerance by 1.5% of its USD', () => {
+    const derived = { ...move('2025-02-10', '1000'), source: 'PARSED' as const };
+    const r = cashCheck({
+      statements: [cash('2025-01-31', '0'), cash('2025-02-28', '0')],
+      transactions: [buy('2025-02-11', '1012')],
+      movements: [derived],
+      isCovered: always,
+    });
+    // $12 left: over $5 / 1% of $1,012 alone, within + 1.5% of $1,000
+    expect(r.months[0]).toMatchObject({ afterDividendsUSD: '12.00', status: 'ok' });
   });
 });
 

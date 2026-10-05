@@ -150,7 +150,7 @@ export function topUpCheck(input: {
   covered: readonly { from: ISODate; to: ISODate }[];
   transactions: readonly Transaction[];
   movements: readonly CashMovement[];
-  /** Trade-basis month-end cash by date. */
+  /** The statements' cash by calendar month end. */
   cashAt: ReadonlyMap<ISODate, DecStr>;
 }): TopUpCheck {
   const trades = input.transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE');
