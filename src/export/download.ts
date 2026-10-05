@@ -1,7 +1,7 @@
 import type { WorkbookInput } from './excel';
 import type { ExportFromWorker } from '@/workers/export.worker';
 
-export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export { XLSX_TYPE } from './xlsxType';
 
 /** Hand a file to the browser's downloads (a same-origin blob: URL; nothing leaves the device). */
 export function saveFile(data: BlobPart, name: string, type: string): void {

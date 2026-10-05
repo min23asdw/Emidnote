@@ -60,6 +60,8 @@ export interface TaxModel {
   sales: SalesReport;
   /** Hand-entered dividends plus statement estimates, by pay date: what the allocator used. */
   dividends: Dividend[];
+  /** M7: the movements the allocator used, estimated principal included, by date (the tax pack's cash-flow table). */
+  movements: CashMovement[];
   statementDividends: StatementDividends;
   ledger: LedgerResult;
   allocation: AllocatorResult;
@@ -221,6 +223,7 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     principal,
     sales,
     dividends,
+    movements: [...movements].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)),
     statementDividends: fromStatements,
     ledger,
     allocation,

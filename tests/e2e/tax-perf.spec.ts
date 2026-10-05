@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { freshApp } from './helpers';
-import { longTasks, observeLongTasks, seed, topSelf } from './perf-helpers';
+import { longTasks, observeLongTasks, seed, seedTaxExtras, topSelf } from './perf-helpers';
 
 /**
  * Tax page performance on a realistic ledger: the same seed as the Dashboard test, plus 26 monthly statements and
@@ -8,67 +8,6 @@ import { longTasks, observeLongTasks, seed, topSelf } from './perf-helpers';
  * Reports timings and main-thread long tasks; E2E_PROFILE=tax prints a CPU profile of the slowest step.
  */
 const ROWS = Number(process.env.E2E_TAX_ROWS ?? 2_000);
-
-async function seedTaxExtras(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((res, rej) => {
-      const r = indexedDB.open('emidnote');
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    const tx = db.transaction(['documents', 'cash', 'taxYears'], 'readwrite');
-    let total = 0;
-    for (let k = 0; k < 26; k++) {
-      const d = new Date(Date.UTC(2024, 7 + k + 1, 0)).toISOString().slice(0, 10);
-      total += 4 + (k % 5) * 2;
-      tx.objectStore('documents').put({
-        id: `stmt${k}`.padStart(64, 's'),
-        fileName: `Dime_monthly_statement_X_${k}.pdf`,
-        fileSize: 1,
-        docKey: `stmt${k}`,
-        importedAt: '2026-10-04T00:00:00.000Z',
-        importBatchId: 'perf',
-        docType: 'OFFSHORE_MONTHLY_STATEMENT',
-        parserId: 'dime.offshore.monthly@1',
-        parserVersion: 1,
-        parseStatus: 'unsupported',
-        encrypted: true,
-        pageCount: 6,
-        validation: { issues: [] },
-        status: 'OK',
-        statement: {
-          asOf: d,
-          dividendsToDateUSD: total.toFixed(2),
-          dividendsToDateTHB: (total * 33).toFixed(2),
-          fxBot: '33',
-        },
-      });
-    }
-    for (let k = 0; k < 24; k++) {
-      const d = new Date(Date.UTC(2024, 9 + k, 15)).toISOString().slice(0, 10);
-      tx.objectStore('cash').put({
-        id: `home${k}`,
-        date: d,
-        kind: 'USD_TO_THB',
-        amountUSD: '300',
-        fx: '33.5',
-        isRemittanceToThailand: true,
-        source: 'MANUAL',
-      });
-    }
-    tx.objectStore('taxYears').put({
-      year: 2025,
-      residentDays: 300,
-      otherIncome: [{ id: 'i', section: '40(1)', amount: '600000' }],
-      deductions: [],
-    });
-    await new Promise<void>((res, rej) => {
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  });
-}
 
 const settle = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
 const worst = (l: { duration: number }[]) => Math.round(Math.max(0, ...l.map((x) => x.duration)));

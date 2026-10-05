@@ -3,7 +3,8 @@ import { openDb } from '@/db/dexie';
 import type { Transaction } from '@/domain/types';
 import { buildTaxModel } from '@/domain/tax/model';
 import type { StatementPoint } from '@/domain/tax/statementDividends';
-import type { TaxFromWorker, TaxToWorker } from './taxProtocol';
+import type { PackDocument } from '@/export/taxPack/build';
+import type { TaxFromWorker, TaxPackRequest, TaxToWorker } from './taxProtocol';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -13,14 +14,20 @@ declare const self: DedicatedWorkerGlobalScope;
  */
 const db = openDb();
 
-let cache: {
-  version: string;
-  data: Promise<{ transactions: Transaction[]; statements: StatementPoint[] }>;
-  /** The ledger for these transactions, kept across saves of the user's own tax records. */
+interface Loaded {
+  transactions: Transaction[];
+  statements: StatementPoint[];
+  /**
+   * The ledger for these transactions, kept across saves of the user's own tax records. It travels with the data it
+   * was built from: reading `cache.memo` after an await could pair old transactions with a newer version's memo
+   * (review).
+   */
   memo: Map<string, unknown>;
-} | null = null;
+}
 
-function load(version: string) {
+let cache: { version: string; data: Promise<Loaded> } | null = null;
+
+function load(version: string): Promise<Loaded> {
   if (cache?.version === version) return cache.data;
   const data = (async () => {
     const [transactions, statementDocs] = await Promise.all([
@@ -30,19 +37,62 @@ function load(version: string) {
     const statements = statementDocs
       .filter((d) => d.statement && !d.ignoredAt)
       .map((d): StatementPoint => ({ ...d.statement!, documentId: d.id }));
-    return { transactions, statements };
+    return { transactions, statements, memo: new Map<string, unknown>() };
   })();
-  cache = { version, data, memo: new Map() };
+  cache = { version, data };
   return data;
 }
 
+/** Only the documents the pack lists, and only the fields it prints (not the stored PDF bytes or page text). */
+async function packDocuments(ids: readonly string[]): Promise<PackDocument[]> {
+  const docs = await db.documents.bulkGet([...ids]);
+  return docs
+    .filter((d) => d !== undefined)
+    .map((d) => ({
+      id: d.id,
+      fileName: d.fileName,
+      docType: d.docType,
+      taxInvoiceNo: d.taxInvoiceNo,
+      documentNo: d.documentNo,
+      effectiveDate: d.effectiveDate,
+      issueDate: d.issueDate,
+    }));
+}
+
+/** M7: the tax pack, from the model the page shows (same input, same ledger memo), so its figures match the page. */
+async function buildPack(id: number, version: string, input: TaxToWorker['input'], req: TaxPackRequest) {
+  const { transactions, statements, memo } = await load(version);
+  const model = buildTaxModel({ ...input, transactions, statements }, memo);
+  const [{ buildTaxPack, packDocumentIds }, { makePackFile }] = await Promise.all([
+    import('@/export/taxPack/build'),
+    import('@/export/taxPack/make'),
+  ]);
+  const documents = await packDocuments(packDocumentIds(model, transactions, req.year));
+  const pack = buildTaxPack({
+    model,
+    meta: { year: req.year, createdAt: req.createdAt, ...(req.taxpayerName ? { taxpayerName: req.taxpayerName } : {}) },
+    settings: input.settings,
+    draftTwoYear: input.draftTwoYear,
+    transactions,
+    documents,
+  });
+  const file = await makePackFile(pack, req.format);
+  const reply: TaxFromWorker = { id, type: 'pack', file: file.data, name: file.name, mime: file.type };
+  self.postMessage(reply, [file.data]);
+}
+
 self.onmessage = async (e: MessageEvent<TaxToWorker>) => {
-  const { id, version, input } = e.data;
+  const { id, version, input, pack } = e.data;
   try {
+    if (pack) {
+      await buildPack(id, version, input, pack);
+      return;
+    }
     const t0 = performance.now();
-    const { transactions, statements } = await load(version);
+    const { transactions, statements, memo } = await load(version);
     const t1 = performance.now();
-    const { ledger, ...model } = buildTaxModel({ ...input, transactions, statements }, cache!.memo);
+    // The page needs neither every lot nor the movements list: only the unmatched sales cross the boundary.
+    const { ledger, movements, ...model } = buildTaxModel({ ...input, transactions, statements }, memo);
     const reply: TaxFromWorker = {
       id,
       type: 'model',

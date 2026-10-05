@@ -8,22 +8,9 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, FlaskConical, Info, ShieldAlert } from 'lucide-react';
-import Decimal from 'decimal.js';
 import { cn } from '@/lib/cn';
-import { formatDec } from '@/lib/format';
-import type { DecStr } from '@/domain/types';
 
-/** "-฿1,234.00", not "฿-1,234.00" (audit): the sign goes before the currency symbol. */
-const money = (symbol: string, v: DecStr | null | undefined): string => {
-  const text = formatDec(v, 2);
-  return text.startsWith('-') ? `-${symbol}${text.slice(1)}` : `${symbol}${text}`;
-};
-export const thb = (v: DecStr | null | undefined): string => money('฿', v);
-export const usd = (v: DecStr | null | undefined): string => money('$', v);
-export const pct = (v: DecStr | null | undefined, places = 1): string =>
-  v === null || v === undefined ? '–' : `${new Decimal(v).mul(100).toFixed(places)}%`;
-/** Buddhist-era year in Thai, Gregorian in English (spec §3 TaxYear). */
-export const yearLabel = (y: number, locale: 'th' | 'en'): string => (locale === 'th' ? `${y + 543}` : `${y}`);
+export { pct, thb, usd, yearLabel } from './fmt';
 
 const FIELD = 'mt-0.5 h-11 w-full rounded-lg border bg-background px-3 text-sm';
 

@@ -12,6 +12,11 @@ test('makes no request outside its own origin, before or after load', async ({ p
   page.on('console', (m) => m.text().includes('Content Security Policy') && violations.push(m.text().slice(0, 120)));
   await freshApp(page);
   await page.waitForLoadState('networkidle');
+  // The service worker precaches the app's own files (manifest included); since M7 added the PDF chunks, that can
+  // outlast "network idle". Let it finish, so "after load" only counts what the pages themselves fetch.
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
   const afterLoad = requests.length;
 
   const nav = page.getByRole('navigation', { name: 'main' });

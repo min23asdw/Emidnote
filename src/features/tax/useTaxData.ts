@@ -4,7 +4,7 @@ import { getDb } from '@/db/dexie';
 import type { DecStr, ISODate } from '@/domain/types';
 import { todayBangkok } from '@/domain/tax/w8ben';
 import type { CashMovement, Dividend, TaxSettings, TaxYear } from '@/domain/tax/types';
-import type { TaxFromWorker, TaxToWorker, TaxView } from '@/workers/taxProtocol';
+import type { TaxFromWorker, TaxPackRequest, TaxToWorker, TaxView } from '@/workers/taxProtocol';
 import { readFxByDate, readTaxRecords, readTaxSettings } from './taxStore';
 import { useTaxSession } from './taxSession';
 
@@ -23,6 +23,8 @@ export interface TaxData {
   raw: TaxRaw;
   model: TaxView;
   today: ISODate;
+  /** M7: the exact request this model came from, so the tax pack is built from the same input. */
+  source: Omit<TaxToWorker, 'id' | 'pack'>;
 }
 
 let worker: Worker | null = null;
@@ -35,6 +37,15 @@ function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
     w.onmessage = (e: MessageEvent<TaxFromWorker>) => {
       pending.get(e.data.id)?.(e.data);
       pending.delete(e.data.id);
+    };
+    // A crashed worker (e.g. out of memory on a huge pack) would leave every request waiting forever (review):
+    // answer them all with an error and start a fresh worker next time.
+    w.onerror = (e) => {
+      e.preventDefault();
+      w.terminate();
+      if (worker === w) worker = null;
+      for (const [id, resolve] of pending) resolve({ id, type: 'error', message: 'worker crashed' });
+      pending.clear();
     };
     return w;
   })();
@@ -64,20 +75,21 @@ export function useTaxData(): TaxData | undefined {
   });
   const draftTwoYear = useTaxSession((s) => s.draftTwoYear);
   const today = todayBangkok();
-  const [state, setState] = useState<{ raw: TaxRaw; model: TaxView } | null>(null);
+  const [state, setState] = useState<{ raw: TaxRaw; model: TaxView; source: TaxData['source'] } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     if (!raw) return;
     let current = true;
     const { movements, dividends, taxYears, settings, fx } = raw.raw;
-    void ask({
+    const source: TaxData['source'] = {
       version: raw.version,
       input: { movements, dividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
-    }).then((r) => {
+    };
+    void ask(source).then((r) => {
       if (!current) return;
-      if (r.type === 'model') setState({ raw: raw.raw, model: r.model });
-      else setFailure(r.message);
+      if (r.type === 'model') setState({ raw: raw.raw, model: r.model, source });
+      else if (r.type === 'error') setFailure(r.message);
     });
     return () => {
       current = false;
@@ -86,5 +98,15 @@ export function useTaxData(): TaxData | undefined {
 
   // Thrown during render so TaxErrorBoundary shows its recovery card (a rejected promise would go unseen).
   if (failure) throw new Error(`tax engine: ${failure}`);
-  return state ? { raw: state.raw, model: state.model, today } : undefined;
+  return state ? { raw: state.raw, model: state.model, source: state.source, today } : undefined;
+}
+
+/** M7: the tax pack (PDF or Excel) of one year, built in the worker from the same request as the model on screen. */
+export async function requestTaxPack(
+  data: TaxData,
+  pack: TaxPackRequest,
+): Promise<{ file: ArrayBuffer; name: string; mime: string }> {
+  const r = await ask({ ...data.source, pack });
+  if (r.type === 'pack') return r;
+  throw new Error(r.type === 'error' ? r.message : 'tax pack: unexpected reply');
 }
