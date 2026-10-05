@@ -12,6 +12,19 @@ import { cn } from '@/lib/cn';
 
 export { pct, thb, usd, yearLabel } from './fmt';
 
+/**
+ * M9: where principal came from. Statements cover a period, so principal can be part recorded, part estimated; the
+ * page says which instead of calling the whole sum an estimate (user feedback).
+ */
+export function principalKind(p: {
+  source: 'RECORDED' | 'ESTIMATE';
+  totalUSD: string;
+  estimatedUSD: string;
+}): 'Estimated' | 'Recorded' | 'Mixed' {
+  if (p.source === 'RECORDED' || Number(p.estimatedUSD) <= 0) return 'Recorded';
+  return Number(p.totalUSD) - Number(p.estimatedUSD) > 0.005 ? 'Mixed' : 'Estimated';
+}
+
 const FIELD = 'mt-0.5 h-11 w-full rounded-lg border bg-background px-3 text-sm';
 
 /** "1." → "1", ".5" → "0.5", "." → "": what the typing filter allows mid-entry, tidied when the field is left. */

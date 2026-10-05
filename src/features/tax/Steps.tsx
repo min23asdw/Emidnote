@@ -10,7 +10,7 @@ import { YearForm } from './OverviewTab';
 import { MovementSection } from './RemitTab';
 import { CreditCard, DividendList } from './DividendsTab';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Note, thb, usd, yearLabel } from './ui';
+import { Note, principalKind, thb, usd, yearLabel } from './ui';
 
 interface StepProps {
   n: number;
@@ -101,10 +101,19 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
   const confirmedNone = data.raw.settings.noRemittanceYears.includes(result.year);
   const moneyDone = broughtHome || confirmedNone || data.raw.movements.length > 0;
   const blocking = model.allocation.warnings.filter((w) => w.kind === 'SHORTFALL' || w.kind === 'FX_MISSING');
-  const principalLine = t(estimated ? 'tax.step.principalEstimated' : 'tax.step.principalRecorded', {
-    usd: usd(model.principal.totalUSD),
-    thb: thb(model.principal.totalTHB),
-  });
+  const p = model.principal;
+  const kind = principalKind(p);
+  const recordedUSD = new Decimal(p.totalUSD).minus(p.estimatedUSD).toFixed(2);
+  const recordedTHB = new Decimal(p.totalTHB).minus(p.estimatedTHB).toFixed(2);
+  const split = {
+    usd: usd(p.totalUSD),
+    thb: thb(p.totalTHB),
+    recUsd: usd(recordedUSD),
+    recThb: thb(recordedTHB),
+    estUsd: usd(p.estimatedUSD),
+    estThb: thb(p.estimatedTHB),
+  };
+  const principalLine = t(`tax.step.principal${kind}`, split);
   const hasPrincipal = new Decimal(model.principal.totalUSD).gt(0);
   const moneySummary =
     confirmedNone && !broughtHome
@@ -160,7 +169,7 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
       >
         {estimated && (
           <Note testId="principal-estimate">
-            {t('tax.step.estimateNote', { usd: usd(model.principal.totalUSD), thb: thb(model.principal.totalTHB) })}
+            {t(kind === 'Mixed' ? 'tax.step.estimateNoteMixed' : 'tax.step.estimateNote', split)}
           </Note>
         )}
         <MovementSection data={data} year={result.year} broughtHome={broughtHome} />

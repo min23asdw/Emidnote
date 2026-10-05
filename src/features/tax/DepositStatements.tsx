@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { usePrefs } from '@/app/prefs';
 import { formatDate } from '@/lib/formatDate';
 import type { DepositReport } from '@/domain/tax/depositStatements';
@@ -16,16 +15,7 @@ export function DepositStatements({ data }: { data: TaxData }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
   const r: DepositReport = data.model.deposits;
-  if (r.statements.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground" data-testid="deposit-hint">
-        {t('tax.deposit.hint')}{' '}
-        <Link to="/import" className="text-primary underline">
-          {t('tax.deposit.importLink')}
-        </Link>
-      </p>
-    );
-  }
+  if (r.statements.length === 0) return null;
   const skipped = Object.values(r.skipped).reduce((a, b) => a + b, 0);
   const products = new Set(r.statements.map((s) => s.product));
   const missing = (['SAVE', 'FCD'] as const).filter((p) => !products.has(p));

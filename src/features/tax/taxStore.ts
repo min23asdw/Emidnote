@@ -141,17 +141,6 @@ export class TaxInputError extends Error {
   }
 }
 
-/** The fields a value would be rejected on (empty = it would save). */
-function problems(schema: z.ZodType, value: unknown): string[] {
-  const r = schema.safeParse(value);
-  return r.success ? [] : [...new Set(r.error.issues.map((i) => (i.path.length ? i.path.join('.') : i.message)))];
-}
-
-/** M9: the checks `saveMovement` / `saveDividend` run, without saving (the CSV preview). */
-export const movementProblems = (m: CashMovement): string[] => problems(movementSave, compact(m));
-export const dividendProblems = (d: Omit<Dividend, 'whtRate' | 'netUSD'>): string[] =>
-  problems(dividendSchema, compact(d));
-
 /** M9: a movement as `saveMovement` writes it. */
 export function movementRecord(m: CashMovement): CashMovement {
   const v = check(movementSave, compact(m)) as CashMovement;

@@ -19,14 +19,15 @@ import { RereadStatements } from './RereadStatements';
 
 const PlannerTab = lazy(() => import('./PlannerTab').then((m) => ({ default: m.PlannerTab })));
 // M9 tools, opened on demand (performance audit: they had grown the page chunk from 64 to 92 KB).
-const AnnualCard = lazy(() => import('./AnnualCard').then((m) => ({ default: m.AnnualCard })));
 const CrossChecksTab = lazy(() => import('./CrossChecksTab').then((m) => ({ default: m.CrossChecksTab })));
 
 /**
  * The page reads top to bottom (user feedback: the five tabs were hard to use): the answer, three steps to fill in,
  * then tools for those who want more. Tools sit in WAI-ARIA tabs; the open tool is in `?tool=`.
  */
-export const TOOLS = ['sales', 'planner', 'report', 'annual', 'checks', 'details', 'settings'] as const;
+export const TOOLS = ['sales', 'planner', 'report', 'checks', 'details', 'settings'] as const;
+/** M9: the annual-summary tool became part of the cross-checks (user feedback: seven tabs overflowed). */
+const MOVED: Record<string, TaxTool> = { annual: 'checks' };
 export type TaxTool = (typeof TOOLS)[number];
 
 const isTool = (v: string | null): v is TaxTool => (TOOLS as readonly string[]).includes(v ?? '');
@@ -37,7 +38,7 @@ export function TaxPage() {
   const data = useTaxData();
   const [params, setParams] = useSearchParams();
   const requested = params.get('tool');
-  const tool: TaxTool = isTool(requested) ? requested : 'sales';
+  const tool: TaxTool = isTool(requested) ? requested : (MOVED[requested ?? ''] ?? 'sales');
   const { draftTwoYear, setDraftTwoYear } = useTaxSession();
   const years = data?.model.years.map((y) => y.year) ?? [];
   const [picked, setYear] = useState<number | null>(null);
@@ -123,7 +124,7 @@ export function TaxPage() {
             <div
               role="tablist"
               aria-labelledby="tax-tools-title"
-              className="flex gap-1 overflow-x-auto border-b"
+              className="flex flex-wrap gap-x-1 border-b"
               onKeyDown={onTabKey}
             >
               {TOOLS.map((k) => (
@@ -162,9 +163,9 @@ export function TaxPage() {
                 </Suspense>
               )}
               {tool === 'report' && <ReportTab data={data} result={result} />}
-              {(tool === 'annual' || tool === 'checks') && (
+              {tool === 'checks' && (
                 <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />}>
-                  {tool === 'annual' ? <AnnualCard data={data} year={result.year} /> : <CrossChecksTab data={data} />}
+                  <CrossChecksTab data={data} year={result.year} />
                 </Suspense>
               )}
               {tool === 'details' && (

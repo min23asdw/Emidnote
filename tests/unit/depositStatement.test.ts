@@ -218,6 +218,8 @@ describe('tax model with deposit statements (M9)', () => {
     ]);
     expect(m.principal.source).toBe('ESTIMATE');
     expect(m.principal.totalUSD).toBe('197.03');
+    // the 2024 purchase is estimated, the statement's top-up is recorded
+    expect(m.principal.estimatedUSD).toBe('50');
     expect(m.depositMovements).toHaveLength(1);
     expect(m.deposits.counted).toBe(2);
   });

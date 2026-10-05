@@ -8,6 +8,7 @@ import type { CrossChecks } from '@/domain/checks';
 import type { MonthStatus } from '@/domain/checks/cashCheck';
 import type { HoldingFinding, SplitRatio } from '@/domain/checks/holdingsCheck';
 import type { TaxData } from './useTaxData';
+import { AnnualCard } from './AnnualCard';
 import { getDb } from '@/db/dexie';
 import { actionId } from '@/domain/corporateActions';
 import { updateTaxSettings } from './taxStore';
@@ -19,7 +20,7 @@ const TONE: Record<MonthStatus, BadgeTone> = { ok: 'positive', timing: 'info', g
  * M9: the five cross-checks between confirmation notes, monthly statements and KKP deposit statements. Read-only:
  * nothing here changes a tax figure; each finding says what to look at.
  */
-export function CrossChecksTab({ data }: { data: TaxData }) {
+export function CrossChecksTab({ data, year }: { data: TaxData; year: number }) {
   const { t } = useTranslation();
   const c = data.model.crossChecks;
   return (
@@ -35,6 +36,9 @@ export function CrossChecksTab({ data }: { data: TaxData }) {
       <ContinuitySection c={c} hasDeposits={data.model.deposits.statements.length > 0} />
       <RatesSection c={c} />
       <TopUpsSection c={c} hasDeposits={data.model.deposits.statements.length > 0} />
+      {/* M9: was its own tool tab (user feedback: seven tabs overflowed). */}
+      <h3 className="pt-2 text-base font-semibold">{t('tax.checks.annualTitle')}</h3>
+      <AnnualCard data={data} year={year} />
     </div>
   );
 }
@@ -166,12 +170,20 @@ function HoldingsSection({ c, data }: { c: CrossChecks; data: TaxData }) {
         <>
           <ul className="space-y-1 text-sm" data-testid="checks-holdings-findings">
             {h.findings.map((f, i) => (
-              <li key={i} className="flex flex-wrap gap-x-2 rounded-lg border bg-background px-3 py-2">
-                <Badge tone={f.kind === 'DIFFERENT' ? 'negative' : 'warn'}>
-                  {t(`tax.checks.holdings.kind.${f.kind}`)}
-                </Badge>
-                <span>{line(f)}</span>
-                <span className="text-xs text-muted-foreground">{when(f)}</span>
+              // Badge | text and dates | state, in fixed columns so every state lines up (user feedback); stacked on phones.
+              <li
+                key={i}
+                className="grid gap-x-3 gap-y-1 rounded-lg border bg-background px-3 py-2 sm:grid-cols-[8rem_1fr_auto] sm:items-center"
+              >
+                <span>
+                  <Badge tone={f.kind === 'DIFFERENT' ? 'negative' : 'warn'} className="whitespace-nowrap">
+                    {t(`tax.checks.holdings.kind.${f.kind}`)}
+                  </Badge>
+                </span>
+                <span className="min-w-0">
+                  <span className="block">{line(f)}</span>
+                  <span className="block text-xs text-muted-foreground">{when(f)}</span>
+                </span>
                 <ActionState
                   id={actionId(f)}
                   applies={f.kind === 'SPLIT' || f.kind === 'RENAME'}
@@ -206,7 +218,7 @@ function ActionState(p: {
   const { locale } = usePrefs();
   if (!p.applies) return null;
   return (
-    <span className="ml-auto flex flex-wrap items-center gap-2" data-testid="action-state">
+    <span className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid="action-state">
       {p.ignored ? (
         <Badge tone="neutral">{t('tax.checks.holdings.off')}</Badge>
       ) : (

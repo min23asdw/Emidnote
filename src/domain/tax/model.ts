@@ -99,7 +99,11 @@ export interface TaxModel {
 }
 
 export interface PrincipalSummary extends Omit<PrincipalEstimate, 'deposits'> {
+  /** ESTIMATE when any part is estimated (M9: possibly only the days no statement covers). */
   source: 'RECORDED' | 'ESTIMATE';
+  /** M9: the estimated part of the totals; the rest is recorded (statements or the user's own rows). */
+  estimatedUSD: DecStr;
+  estimatedTHB: DecStr;
 }
 
 /** Totals of the transfers the user recorded (THB at the rate entered, else the THB amount). */
@@ -177,9 +181,12 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
         )
       : [];
   const movements = [...stored, ...estimated];
+  const estimatedPart = summariseRecorded(estimated);
   const principal: PrincipalSummary = {
     source: estimated.length > 0 ? 'ESTIMATE' : 'RECORDED',
     ...summariseRecorded(movements.filter(isInflow)),
+    estimatedUSD: estimatedPart.totalUSD,
+    estimatedTHB: estimatedPart.totalTHB,
   };
   const residentDays = Object.fromEntries(input.taxYears.map((y) => [y.year, y.residentDays]));
   const common = {

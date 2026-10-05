@@ -91,9 +91,9 @@
       "kkp": {
         "level": "optional",
         "name": "Dime! Save / FCD statements (KKP)",
-        "why": "Requested in the app. Evidence of principal for the Revenue Department and cross-checks; not needed if no money came home."
+        "why": "Requested in the Dime app; import them on the Tax page, step 2 (or here). They show money brought home and prove principal."
       },
-      "home": "Money brought into Thailand is in none of these: record it on the Tax page, step 2, for the years it happened."
+      "home": "Money brought home is not in the notes: without statements, record it on the Tax page, step 2, for the years it happened."
     }
   },
   "password": {

@@ -14,9 +14,9 @@ import type { Allocation, AllocWarning } from '@/domain/tax/allocator';
 import type { CashMovement, ManualSplit, PoolKind } from '@/domain/tax/types';
 import { deleteMovement, TaxInputError, updateTaxSettings } from './taxStore';
 import { MovementForm } from './MovementForm';
-import { CsvImport } from './CsvImport';
 import { listedMovements, type TaxData } from './useTaxData';
 import { DepositStatements } from './DepositStatements';
+import { DepositImport } from './DepositImport';
 import { Field, Note, SaveState, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const KINDS: PoolKind[] = ['PRE2024', 'PRINCIPAL', 'DIV', 'INTEREST', 'GAIN'];
@@ -32,8 +32,8 @@ export function MovementSection({ data, year, broughtHome }: { data: TaxData; ye
   const listed = listedMovements(data);
   const byMovement = new Map(model.allocation.allocations.map((a) => [a.movementId, a]));
 
-  // M9 order (user feedback): money brought home first, the one thing the user must tell the app; the optional KKP
-  // statements last and folded.
+  // M9 order (user feedback): money brought home is the step's subject; the Dime! Save / FCD statements that show it
+  // are imported right here, and a transfer can still be added by hand.
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('tax.move.intro')}</p>
@@ -41,18 +41,15 @@ export function MovementSection({ data, year, broughtHome }: { data: TaxData; ye
       {!broughtHome && (
         <NoRemittance key={year} year={year} confirmed={data.raw.settings.noRemittanceYears.includes(year)} />
       )}
+      {/* M9 (user feedback): the statements are imported here, where they are used. */}
+      <DepositImport />
+      <DepositStatements data={data} />
       {editing === null && (
         <div className="flex flex-wrap items-start gap-2">
           <Button size="sm" onClick={() => setEditing('new')} data-testid="move-add">
             <Plus className="size-4" aria-hidden /> {t('tax.move.add')}
           </Button>
         </div>
-      )}
-      {editing === null && (
-        <CsvImport
-          kind="movements"
-          estimatedPrincipalUSD={model.principal.source === 'ESTIMATE' ? model.principal.totalUSD : undefined}
-        />
       )}
       {editing !== null && (
         <MovementForm
@@ -72,18 +69,6 @@ export function MovementSection({ data, year, broughtHome }: { data: TaxData; ye
         <MovementTable data={data} byMovement={byMovement} onEdit={setEditing} />
       )}
       <Unmatched data={data} />
-      <details
-        className="rounded-lg border bg-background"
-        open={data.model.deposits.statements.length > 0}
-        data-testid="deposit-optional"
-      >
-        <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-medium">
-          {t('tax.deposit.optionalTitle')}
-        </summary>
-        <div className="space-y-2 border-t p-3">
-          <DepositStatements data={data} />
-        </div>
-      </details>
     </div>
   );
 }

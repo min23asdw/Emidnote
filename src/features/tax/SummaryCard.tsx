@@ -8,6 +8,7 @@ import { formatDate } from '@/lib/formatDate';
 import { taxTable } from '@/domain/tax/brackets';
 import type { TaxYearResult } from '@/domain/tax/model';
 import type { TaxData } from './useTaxData';
+import { principalKind } from './ui';
 import { pct, thb, usd, yearLabel } from './ui';
 
 const gt0 = (v: string) => new Decimal(v).gt(0);
@@ -121,8 +122,10 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
           )}
           {sentUSD.gt(0) && (
             <p>
-              {t(principal.source === 'ESTIMATE' ? 'tax.sum.principalEstimated' : 'tax.sum.principalRecorded', {
+              {t(`tax.sum.principal${principalKind(principal)}`, {
                 sent: thb(principal.totalTHB),
+                recorded: thb(new Decimal(principal.totalTHB).minus(principal.estimatedTHB).toFixed(2)),
+                estimated: thb(principal.estimatedTHB),
                 left: thb(leftTHB.toFixed(2)),
               })}
             </p>

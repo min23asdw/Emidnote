@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { thb, tidyNumber, usd } from '@/features/tax/ui';
+import { principalKind, thb, tidyNumber, usd } from '@/features/tax/ui';
 
 describe('tax UI helpers (audit)', () => {
   it('puts the minus sign before the currency symbol', () => {
@@ -12,5 +12,14 @@ describe('tax UI helpers (audit)', () => {
     expect(tidyNumber('.5')).toBe('0.5');
     expect(tidyNumber('.')).toBe('');
     expect(tidyNumber('12.30')).toBe('12.30');
+  });
+});
+
+describe('principalKind (M9)', () => {
+  it('tells recorded, estimated and mixed principal apart', () => {
+    expect(principalKind({ source: 'RECORDED', totalUSD: '100', estimatedUSD: '0' })).toBe('Recorded');
+    expect(principalKind({ source: 'ESTIMATE', totalUSD: '100', estimatedUSD: '100' })).toBe('Estimated');
+    expect(principalKind({ source: 'ESTIMATE', totalUSD: '100', estimatedUSD: '40' })).toBe('Mixed');
+    expect(principalKind({ source: 'ESTIMATE', totalUSD: '0', estimatedUSD: '0' })).toBe('Recorded');
   });
 });

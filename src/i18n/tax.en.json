@@ -146,7 +146,7 @@
   },
   "move": {
     "title": "USD account in and out",
-    "intro": "Foreign income is taxed when it is brought into Thailand, and the notes never show that, so record every USD → THB exchange that lands in a Thai account (the Dime app’s offshore cash-flow and dividend summary lists them). Only years with money brought home need it; use the CSV template for many rows.",
+    "intro": "Foreign income is taxed when it is brought into Thailand, and the confirmation notes never show that. The easiest way is to import the Dime! Save / FCD statements below: the app finds the money in and out. Or add a USD → THB exchange by hand. Principal sent abroad is already estimated from your notes.",
     "add": "Add",
     "edit": "Edit",
     "empty": "No movements yet",
@@ -366,7 +366,8 @@
     "homeMixed": "In {{year}} you brought home {{home}}: {{principal}} principal (no tax) and {{income}} gains/dividends (income).",
     "principalEstimated": "Principal invested in total ≈ {{sent}} (estimated from purchases) · about {{left}} more can come home tax-free.",
     "principalRecorded": "Principal invested in total {{sent}} · about {{left}} more can come home tax-free.",
-    "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\"."
+    "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\".",
+    "principalMixed": "Principal sent abroad in total {{sent}} (from statements / your records {{recorded}} + estimated from purchases where no statement covers {{estimated}}) · about {{left}} can still come home tax-free"
   },
   "step": {
     "title": "What to fill in for {{year}}",
@@ -388,7 +389,9 @@
     "homeThisYear": "{{year}}: brought home {{home}}",
     "estimateNote": "Principal sent abroad is already estimated from your notes: ≈ {{usd}} ({{thb}}), the part of purchases that sale proceeds and dividends in the account could not pay (reinvested proceeds are not counted twice). You do not need to record money sent out unless you want exact figures.",
     "addHome": "Record money brought home, or confirm there was none",
-    "noHome": "Nothing brought into Thailand in {{year}}"
+    "noHome": "Nothing brought into Thailand in {{year}}",
+    "principalMixed": "Principal sent abroad {{usd}} ({{thb}}): from statements / records {{recUsd}} + estimated from purchases {{estUsd}}",
+    "estimateNoteMixed": "Principal sent abroad {{usd}} ({{thb}}): where deposit statements or your records cover, the real figures {{recUsd}} ({{recThb}}); elsewhere estimated from your confirmation notes {{estUsd}} ({{estThb}}). Import earlier statements to replace the estimate."
   },
   "tools": {
     "title": "More tools",
@@ -397,7 +400,6 @@
     "details": "Calculation details",
     "settings": "Advanced settings",
     "sales": "Invested / sold / cost",
-    "annual": "Check against Dime's yearly summary",
     "checks": "Cross-check documents"
   },
   "sales": {
@@ -602,92 +604,6 @@
       "value": "Value"
     }
   },
-  "csv": {
-    "import": "Import CSV",
-    "template": "Download CSV template",
-    "templateFile": {
-      "movements": "EmidNote_cash_template.csv",
-      "dividends": "EmidNote_dividends_template.csv"
-    },
-    "help": {
-      "movements": [
-        "EmidNote template for USD account movements — lines starting with # are skipped",
-        "date: e.g. 2025-01-15 or 15/01/2025 (Buddhist years work too)",
-        "kind: THB_TO_USD | USD_TO_THB | DEPOSIT_USD | WITHDRAW_USD | INTEREST (USD interest) | DEPOSIT_THB | WITHDRAW_THB",
-        "amount_usd / amount_thb: always positive (the kind gives the direction); thousands separators are fine",
-        "fx: BOT average buying TT rate (THB per USD) on the day money came home; may be empty when amount_thb is given",
-        "to_thailand: USD_TO_THB only — yes = lands in a Thai account (brought into Thailand), no = kept abroad; empty = yes",
-        "ref / note: evidence reference and note (optional)",
-        "Examples (delete the # to use one):"
-      ],
-      "dividends": [
-        "EmidNote dividend template — lines starting with # are skipped",
-        "pay_date: e.g. 2025-03-10 or 10/03/2025",
-        "symbol: ticker, e.g. AAPL",
-        "gross_usd: before US withholding | wht_usd: US tax withheld (empty = 0)",
-        "fx: exchange rate on the pay date (optional) | note",
-        "Examples (delete the # to use one):"
-      ]
-    },
-    "exampleNote": "example",
-    "reading": "Reading the file…",
-    "previewTitle": "Check before importing: {{file}}",
-    "kindMovements": "This file holds cash movements",
-    "kindDividends": "This file holds dividends",
-    "counts": "new {{new}} · already there {{exists}} · possible duplicates {{similar}} · errors {{error}}",
-    "status": {
-      "new": "new",
-      "exists": "already there",
-      "similar": "possible duplicate",
-      "error": "error"
-    },
-    "line": "line {{line}}",
-    "similarHelp": "A \"possible duplicate\" has the same date, type and amounts as a row already recorded, so it is not imported (counting it twice would get the tax wrong). Tick below if they really are different.",
-    "withSimilar": "Import the possible duplicates too ({{count}})",
-    "errorsHelp": "Rows with errors are not imported. Fix them in the file and import it again; rows already imported are not added twice.",
-    "dayOrder": "Dates in this file were read as day/month/year (03/02/2025 = 3 Feb). Check the dates below.",
-    "estimateReplaced": "Principal is currently estimated from your purchases ({{usd}}). Once THB → USD exchanges are recorded, only recorded rows are used, for every year. Import all years.",
-    "commit_one": "Import {{count}} row",
-    "commit_other": "Import {{count}} rows",
-    "commit_zero": "Nothing new to import",
-    "cancel": "Cancel",
-    "done_one": "Imported {{count}} row",
-    "done_other": "Imported {{count}} rows",
-    "undo": "Undo",
-    "undone_one": "Undone: {{count}} imported row removed",
-    "undone_other": "Undone: {{count}} imported rows removed",
-    "more_one": "and {{count}} more",
-    "more_other": "and {{count}} more",
-    "problem": {
-      "empty": "The file is empty or has only lines starting with #",
-      "unknownHeader": "Unknown header. The first row must hold the template column names (date,kind,… or pay_date,symbol,…). Download the template and fill it in.",
-      "missing": "Missing required columns: {{columns}}",
-      "mixedDayOrder": "The dates mix day/month/year and month/day/year, so they cannot be read safely. Use 2025-01-15 throughout.",
-      "tooLarge": "The file is larger than 2 MB",
-      "unreadable": "The file could not be read"
-    },
-    "err": {
-      "date": "{{column}}: not a date; use 2025-01-15",
-      "dateAmbiguous": "{{column}}: ambiguous date",
-      "number": "{{column}}: not a number (e.g. 1234.56)",
-      "negative": "{{column}}: enter a positive amount; the kind already gives the direction",
-      "bool": "{{column}}: use yes or no",
-      "required": "{{column}}: required",
-      "kind": "{{column}}: unknown kind; use a template code such as THB_TO_USD",
-      "symbol": "{{column}}: not a valid ticker",
-      "tooLong": "{{column}}: text too long"
-    },
-    "check": {
-      "date": "date: must be between 1 Jan 2000 and one year from today",
-      "pay_date": "pay_date: must be between 1 Jan 2000 and one year from today",
-      "amount_usd": "amount_usd: this kind needs a USD amount (up to one trillion)",
-      "amount_thb": "amount_thb: amount too large",
-      "gross_usd": "gross_usd: amount too large",
-      "wht_usd": "wht_usd: tax withheld exceeds the gross amount",
-      "fx": "fx: money brought into Thailand needs a BOT rate or amount_thb, and a rate must be above 0 and at most 10,000",
-      "other": "{{column}}: invalid"
-    }
-  },
   "annual": {
     "title": "Check against Dime's summary for {{year}}",
     "intro": "In the Dime app, Dime! Analytics → offshore cash-flow and dividend summary shows yearly totals. Enter this year's totals and the app compares them with your records. They are only a check and are not used in the tax figures, because a yearly total can't tell when money moved.",
@@ -731,8 +647,6 @@
   "deposit": {
     "title": "From KKP deposit statements",
     "badge": "from statement",
-    "hint": "Not needed if nothing came home. Useful as strong evidence of principal for the Revenue Department, or to cross-check money in and out; the estimate differs from them by under 1%. Request them in the Dime app (cash → account → request statement) and import them like a note.",
-    "importLink": "Go to Import",
     "summary": "Used {{counted}} rows · skipped {{skipped}} that are not foreign investment money (from other banks {{bank}}, Thai interest {{interest}}, other payments {{payment}}, exchanges between Save and FCD {{exchange}})",
     "duplicates_one": "{{count}} row in the other-language copy or an overlapping period is not counted twice.",
     "duplicates_other": "{{count}} rows in the other-language copy or an overlapping period are not counted twice.",
@@ -744,7 +658,23 @@
       "UNKNOWN_OUT": "{{date}}: {{product}} sent {{amount}} via {{channel}} to an unknown destination. Check whether it went to investing.",
       "NO_RATE": "{{date}}: {{amount}} went to the USD account but no trade is close enough to take a rate from, so it is not counted. Add it by hand with its USD amount."
     },
-    "optionalTitle": "Optional: Dime! Save / FCD statements (KKP)"
+    "importTitle": "Import Dime! Save / FCD statements",
+    "how1": "In the Dime app, open Dime! Save (and Dime! FCD if you have it) and tap \"request statement\"; pick the period (the tax year, or since the account opened).",
+    "how2": "Dime e-mails a PDF, with the same password as your confirmation notes.",
+    "how3": "Drop the files here, in Thai or English. Both languages of one period are not counted twice.",
+    "drop": "Drop PDF files here",
+    "pick": "Choose files",
+    "reading": "Reading {{done}} / {{total}} files…",
+    "imported_one": "{{count}} statement read",
+    "imported_other": "{{count}} statements read",
+    "noneRead": "No deposit statement found in the files chosen",
+    "others_one": "{{count}} other file (e.g. a confirmation note) was imported as usual.",
+    "others_other": "{{count}} other files (e.g. confirmation notes) were imported as usual.",
+    "duplicate_one": "{{count}} already there.",
+    "duplicate_other": "{{count}} already there.",
+    "failed_one": "{{count}} could not be opened (see Review).",
+    "failed_other": "{{count}} could not be opened (see Review).",
+    "error": "The import failed. Try again."
   },
   "checks": {
     "intro": "Compares documents that overlap: confirmation notes, monthly statements and (if you have them) Dime! Save / FCD statements. Check 1 also adjusts cost automatically; the others never change a tax figure, they point at what to look at.",
@@ -828,7 +758,8 @@
       "notApplied": "Shares gone from the statement, only on the statement, or with a different count are not adjusted: the statement does not say what was paid or received. Check them in the Dime app and enter a cost yourself if you sell."
     },
     "optionalTitle": "More checks with deposit statements (optional)",
-    "optionalIntro": "Checks 2–5 use the KKP Dime! Save / FCD statements. Without them, skip these; the tax figures are computed as usual."
+    "optionalIntro": "Checks 2–5 use the KKP Dime! Save / FCD statements. Without them, skip these; the tax figures are computed as usual.",
+    "annualTitle": "Against the yearly totals in the Dime app (typed in)"
   },
   "reread": {
     "text_one": "{{count}} statement was imported by an older version, so its cash and holdings (used to adjust cost for splits) were not read. Read it again from the stored file with one PDF password, or let the next import do it.",
