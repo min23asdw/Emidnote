@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { AuditEntry, InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
 import type { CashMovement, Dividend, TaxYear } from '@/domain/tax/types';
+import { encryptionMiddleware } from './encryptionMiddleware';
 
 export interface KvRow {
   key: string;
@@ -53,6 +54,8 @@ export const SCHEMA_V2 = { ...SCHEMA_V1, audit: 'id, at, action' } as const;
 
 export function openDb(name = DB_NAME): EmidDB {
   const db = new Dexie(name) as EmidDB;
+  // M8: seals rows while encryption at rest is on; a no-op on plain rows otherwise (spec §9.3).
+  db.use(encryptionMiddleware);
   db.version(1).stores(SCHEMA_V1);
   db.version(2)
     .stores(SCHEMA_V2)

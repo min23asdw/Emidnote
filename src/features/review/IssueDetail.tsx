@@ -112,8 +112,12 @@ function CompareRows({
             return (
               <tr key={k} className={same ? 'bg-warn/10' : undefined}>
                 <td className="num px-2 py-1">{(ra ?? rb)!.orderId}</td>
-                <td className="px-2 py-1">{rowLabel(ra)}</td>
-                <td className="px-2 py-1">{rowLabel(rb)}</td>
+                <td className="px-2 py-1" data-money>
+                  {rowLabel(ra)}
+                </td>
+                <td className="px-2 py-1" data-money>
+                  {rowLabel(rb)}
+                </td>
                 <td className="px-2 py-1">
                   {same ? (
                     <Badge tone="warn">{t('review.kinds.A.same')}</Badge>
@@ -608,7 +612,7 @@ export function IssueDetail({ item, data, onOpenPdf, onRetry }: IssueDetailProps
                         </Badge>
                       )}
                     </span>
-                    <span>{formatDec(r.total.thb)} THB</span>
+                    <span className="num">{formatDec(r.total.thb)} THB</span>
                   </li>
                 ))}
               </ul>

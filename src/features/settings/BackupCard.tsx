@@ -17,6 +17,7 @@ import {
 } from '@/db/backup';
 import { PassphraseError } from '@/db/crypto';
 import { fileDate, saveFile } from '@/export/download';
+import { useVault } from '@/app/vaultState';
 import { formatDateTime } from '@/lib/format';
 import { usePrefs } from '@/app/prefs';
 import { Button } from '@/components/ui/button';
@@ -47,6 +48,10 @@ export function BackupCard() {
   const [restore, setRestore] = useState<Restore | null>(null);
   const [unlock, setUnlock] = useState('');
   const [policy, setPolicy] = useState<ConflictPolicy>('keep');
+  // M8: with encryption at rest on, a backup without its own passphrase would hold everything in the clear.
+  const vaultOn = useVault((v) => v.enabled);
+  const [plainOk, setPlainOk] = useState(false);
+  const needsChoice = vaultOn && !passphrase && !plainOk;
 
   const createBackup = async () => {
     setBusy(true);
@@ -117,10 +122,22 @@ export function BackupCard() {
             data-testid="backup-passphrase"
           />
         </label>
-        <Button disabled={busy} onClick={() => void createBackup()} data-testid="backup-create">
+        <Button disabled={busy || needsChoice} onClick={() => void createBackup()} data-testid="backup-create">
           <DatabaseBackup className="size-4" aria-hidden /> {t('settings.backupCreate')}
         </Button>
       </div>
+      {vaultOn && !passphrase && (
+        <label className="flex items-start gap-2 rounded-lg bg-warn/15 p-3 text-sm" data-testid="backup-plain-warning">
+          <input
+            type="checkbox"
+            className="mt-1 size-4"
+            checked={plainOk}
+            onChange={(e) => setPlainOk(e.target.checked)}
+            data-testid="backup-plain-ok"
+          />
+          <span>{t('settings.backupPlainWarning')}</span>
+        </label>
+      )}
       {status && (
         <p role="status" className="text-sm">
           {status}

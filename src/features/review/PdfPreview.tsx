@@ -126,7 +126,7 @@ export function PdfPreview({ target, getPassword, onClose, showRowText = false }
             {target.doc.bytes ? t('review.pdf.failed') : t('review.pdf.noBytes')}
           </p>
         )}
-        <div className="relative mx-auto w-fit">
+        <div className="relative mx-auto w-fit" data-money>
           <canvas ref={canvas} className="block bg-white shadow" data-testid="pdf-canvas" />
           {showHighlight && (
             <div

@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { openDb } from '@/db/dexie';
+import { setVaultKeys } from '@/db/vault';
 import type { Transaction } from '@/domain/types';
 import { buildTaxModel } from '@/domain/tax/model';
 import type { StatementPoint } from '@/domain/tax/statementDividends';
@@ -82,7 +83,8 @@ async function buildPack(id: number, version: string, input: TaxToWorker['input'
 }
 
 self.onmessage = async (e: MessageEvent<TaxToWorker>) => {
-  const { id, version, input, pack } = e.data;
+  const { id, version, input, pack, vault } = e.data;
+  setVaultKeys(vault ? { record: vault } : null);
   try {
     if (pack) {
       await buildPack(id, version, input, pack);

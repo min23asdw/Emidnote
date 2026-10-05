@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { base64ToBytes, bytesToBase64 } from '@/lib/base64';
+import { plainBlob, storeBlob } from './blobCrypto';
+import { yieldToUi } from '@/lib/yieldToUi';
+import { VAULT_KEY } from './encryption';
 import { sha256Hex } from '@/lib/hash';
 import { decryptBytes, encryptBytes, isEncrypted, PassphraseError } from './crypto';
 import { DB_VERSION, SCHEMA_V2, type EmidDB } from './dexie';
@@ -76,8 +79,6 @@ const keyOf = (db: EmidDB, table: TableName, row: Row): string => {
   return JSON.stringify(key);
 };
 
-const yieldToUi = () => new Promise<void>((r) => setTimeout(r, 0));
-
 // ---------- export ----------
 
 export async function exportBackup(db: EmidDB, now = new Date()): Promise<Backup> {
@@ -86,9 +87,12 @@ export async function exportBackup(db: EmidDB, now = new Date()): Promise<Backup
     const rows = (await db.table(name).toArray()) as Row[];
     const out: Row[] = [];
     for (const row of rows) {
+      // M8: the encryption record belongs to this device; a backup carries plain data (it has its own passphrase).
+      if (name === 'kv' && row.key === VAULT_KEY) continue;
       out.push(
-        (await mapBlobs(row, async (b) => {
+        (await mapBlobs(row, async (stored) => {
           await yieldToUi(); // base64 of a PDF is the slow part; let the UI breathe between files
+          const b = await plainBlob(stored);
           return { $blob: bytesToBase64(new Uint8Array(await b.arrayBuffer())), type: b.type } satisfies BlobMarker;
         })) as Row,
       );
@@ -272,7 +276,8 @@ function rowText(row: Row): string {
   return canonicalJson(stripBlobs(row));
 }
 function stripBlobs(value: unknown): unknown {
-  if (value instanceof Blob) return { $blob: value.size, type: value.type };
+  // Sealed and plain copies of one PDF differ in size and type; the document id is the PDF's SHA-256 anyway.
+  if (value instanceof Blob) return { $blob: true };
   if (Array.isArray(value)) return value.map(stripBlobs);
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, stripBlobs(v)]));
@@ -310,12 +315,19 @@ export type ConflictPolicy = 'keep' | 'replace';
 export async function restoreBackup(db: EmidDB, backup: Backup, policy: ConflictPolicy = 'keep'): Promise<RestorePlan> {
   const plan = await planRestore(db, backup);
   const names = plan.emptyTarget ? TABLES : TABLES.filter((t) => t !== 'transactions');
+  // M8: PDFs are sealed before the transaction when encryption is on (WebCrypto must not run inside it), and a
+  // backup's own vault record, if any, is never restored over this device's.
+  const tablesIn: Partial<Record<TableName, Row[]>> = {};
+  for (const name of names) {
+    const rows = (backup.tables[name] ?? []).filter((r) => !(name === 'kv' && r.key === VAULT_KEY));
+    tablesIn[name] = (await mapBlobs(rows, storeBlob)) as Row[];
+  }
   await db.transaction(
     'rw',
     names.map((n) => db.table(n)),
     async () => {
       for (const name of names) {
-        const rows = backup.tables[name] ?? [];
+        const rows = tablesIn[name] ?? [];
         if (rows.length === 0) continue;
         const table = db.table(name);
         if (plan.emptyTarget) {
@@ -344,17 +356,17 @@ export async function restoreBackup(db: EmidDB, backup: Backup, policy: Conflict
 export async function hashDatabase(db: EmidDB): Promise<string> {
   const parts: string[] = [];
   for (const name of [...TABLES].sort()) {
-    const rows = (await db.table(name).toArray()) as Row[];
+    const rows = ((await db.table(name).toArray()) as Row[]).filter((r) => !(name === 'kv' && r.key === VAULT_KEY));
     const plain = await Promise.all(
       rows.map(
         async (r) =>
           [
             keyOf(db, name, r),
             canonicalJson(
-              await mapBlobs(r, async (b) => ({
-                $blob: await sha256Hex(new Uint8Array(await b.arrayBuffer())),
-                type: b.type,
-              })),
+              await mapBlobs(r, async (stored) => {
+                const b = await plainBlob(stored); // the same PDF hashes the same, sealed or not
+                return { $blob: await sha256Hex(new Uint8Array(await b.arrayBuffer())), type: b.type };
+              }),
             ),
           ] as const,
       ),

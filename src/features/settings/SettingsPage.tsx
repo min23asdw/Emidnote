@@ -2,14 +2,28 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
-import { getDb } from '@/db/dexie';
-import { wipeAll } from '@/db/repository';
+import { wipeEverything } from '@/app/wipe';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs, type Theme } from '@/app/prefs';
 import type { Locale } from '@/i18n';
 import { BackupCard } from './BackupCard';
 import { TickerColorsCard } from './TickerColorsCard';
+import { EncryptionCard } from './EncryptionCard';
+
+/** M8: whether workers get the CSP too (it comes from response headers, not the page's <meta>). */
+function useWorkerCsp(): 'checking' | 'blocked' | 'open' {
+  const [state, setState] = useState<'checking' | 'blocked' | 'open'>('checking');
+  useEffect(() => {
+    const w = new Worker(new URL('../../workers/cspProbe.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<'blocked' | 'open'>) => {
+      setState(e.data);
+      w.terminate();
+    };
+    return () => w.terminate();
+  }, []);
+  return state;
+}
 
 function cspContent(): string | null {
   return document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? null;
@@ -17,7 +31,8 @@ function cspContent(): string | null {
 
 export function SettingsPage() {
   const { t } = useTranslation();
-  const { theme, setTheme, locale, setLocale } = usePrefs();
+  const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
+  const workerCsp = useWorkerCsp();
   const [confirm, setConfirm] = useState('');
   const [wiped, setWiped] = useState(false);
   const csp = cspContent();
@@ -28,16 +43,7 @@ export function SettingsPage() {
   }, [hash]);
 
   const wipe = async () => {
-    await wipeAll(getDb());
-    try {
-      localStorage.clear();
-    } catch {
-      // storage unavailable: nothing to clear
-    }
-    const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
-    await Promise.all(regs.map((r) => r.unregister()));
-    const keys = (await globalThis.caches?.keys?.()) ?? [];
-    await Promise.all(keys.map((k) => caches.delete(k)));
+    await wipeEverything();
     setConfirm('');
     setWiped(true);
     location.assign('/');
@@ -73,6 +79,19 @@ export function SettingsPage() {
             <option value="en">{t('lang.en')}</option>
           </select>
         </label>
+        <label className="flex items-center justify-between gap-4">
+          <span>
+            {t('mask.label')}
+            <span className="block text-xs text-muted-foreground">{t('mask.help')}</span>
+          </span>
+          <input
+            type="checkbox"
+            className="size-5"
+            checked={mask}
+            onChange={(e) => setMask(e.target.checked)}
+            data-testid="mask-setting"
+          />
+        </label>
       </Card>
 
       <Card className="space-y-3">
@@ -87,7 +106,19 @@ export function SettingsPage() {
           {csp ? t('settings.cspActive') : t('settings.cspMissing')}
         </p>
         {csp && <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{csp}</pre>}
+        {workerCsp !== 'checking' && (
+          <p className="flex items-start gap-2 text-sm" data-testid="worker-csp-status" data-state={workerCsp}>
+            {workerCsp === 'blocked' ? (
+              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-positive" aria-hidden />
+            ) : (
+              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+            )}
+            {workerCsp === 'blocked' ? t('settings.workerCspActive') : t('settings.workerCspMissing')}
+          </p>
+        )}
       </Card>
+
+      <EncryptionCard />
 
       <TickerColorsCard />
 

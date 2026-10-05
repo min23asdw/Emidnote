@@ -13,9 +13,13 @@ export interface LedgerStats {
  * `version` is a cheap signature of the database (row counts) computed on the main thread by a live query; the
  * worker re-reads IndexedDB only when it changes.
  */
-export type DashToWorker =
+export type DashToWorker = (
   | { type: 'model'; id: number; version: string; filters: DashFilters; today: ISODate; sample: boolean }
-  | { type: 'decide'; id: number; version: string };
+  | { type: 'decide'; id: number; version: string }
+) & {
+  /** M8: the record key while encryption at rest is unlocked (spec §9.3); the worker has no other copy. */
+  vault?: Uint8Array | null;
+};
 
 export type ModelSection = Exclude<keyof DashboardModel, 'empty' | 'tradeCount' | 'currency'>;
 

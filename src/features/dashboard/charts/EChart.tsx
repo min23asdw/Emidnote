@@ -68,5 +68,15 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
     [theme.card],
   );
 
-  return <div ref={box} style={{ height }} className="w-full" role="img" aria-label={label} data-testid={testId} />;
+  return (
+    <div
+      ref={box}
+      style={{ height }}
+      className="w-full"
+      role="img"
+      aria-label={label}
+      data-testid={testId}
+      data-money
+    />
+  );
 });

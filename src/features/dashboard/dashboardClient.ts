@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
+import { vaultKeys } from '@/db/vault';
 import type { ISODate } from '@/domain/types';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from '@/workers/dashboardProtocol';
 import type { DashboardModel, DashFilters } from './model';
@@ -27,7 +28,7 @@ export function ask(req: Request): Promise<DashFromWorker> {
   const id = ++nextId;
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    getWorker().postMessage({ ...req, id } as DashToWorker);
+    getWorker().postMessage({ ...req, id, vault: vaultKeys()?.record ?? null } as DashToWorker);
   });
 }
 

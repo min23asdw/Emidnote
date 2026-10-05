@@ -6,7 +6,10 @@ import {
   Landmark,
   LayoutDashboard,
   ListChecks,
+  Eye,
+  EyeOff,
   Lock,
+  LockKeyhole,
   Moon,
   Settings,
   Sun,
@@ -21,6 +24,7 @@ import { useDecideCount } from '@/features/review/useDecideCount';
 import { useImportState } from './useHasDocuments';
 import { useImportBusy } from '@/features/import/importBusy';
 import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
+import { lockNow, useVault } from './vaultState';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -36,7 +40,8 @@ const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 
 export function Layout() {
   const { t } = useTranslation();
-  const { theme, setTheme, locale, setLocale } = usePrefs();
+  const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
+  const vaultOn = useVault((v) => v.enabled);
   const [update, setUpdate] = useState<(() => void) | null>(null);
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
   const ThemeIcon = THEME_ICON[theme];
@@ -73,6 +78,31 @@ export function Layout() {
             <Lock className="size-3" aria-hidden /> {t('app.localOnly')}
           </span>
           <div className="ml-auto flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t('mask.label')}
+              aria-pressed={mask}
+              title={t('mask.label')}
+              onClick={() => setMask(!mask)}
+              data-testid="mask-toggle"
+            >
+              {mask ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            </Button>
+            {vaultOn && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={t('vault.lockLabel')}
+                title={t('vault.lockLabel')}
+                // Locking reloads the tab; not while an import is writing.
+                disabled={importing}
+                onClick={lockNow}
+                data-testid="vault-lock"
+              >
+                <LockKeyhole className="size-4" aria-hidden />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -129,6 +159,7 @@ export function Layout() {
                   <span
                     className="num rounded-full bg-danger px-1.5 text-xs font-semibold text-danger-foreground"
                     data-testid="nav-review-badge"
+                    data-unmasked
                     aria-label={t('review.banner', { count: toDecide })}
                   >
                     {toDecide}

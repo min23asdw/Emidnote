@@ -1,3 +1,4 @@
+import { plainBlob, storeBlob } from '@/db/blobCrypto';
 import type { EmidDB } from '@/db/dexie';
 import {
   knownDocumentIds,
@@ -9,6 +10,7 @@ import {
   type FileMeta,
 } from '@/db/repository';
 import { sha256Hex } from '@/lib/hash';
+import { yieldToUi } from '@/lib/yieldToUi';
 import { buildReviewItems, countBySeverity } from '@/review/items';
 import type { SourceDocument } from '@/domain/types';
 import {
@@ -24,6 +26,8 @@ import type { EmailFromWorker, EmailStats, WorkerPdf } from '@/workers/emailProt
 
 export const PDF_RE = /\.pdf$/i;
 export const MAIL_RE = /\.(mbox|eml)$/i;
+/** Files listed per slice of main-thread work when a batch starts. */
+const FILE_CHUNK = 100;
 
 export interface QueueEntry {
   key: string;
@@ -102,11 +106,17 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
   const rejected = files.length - pdfFiles.length - mailFiles.length;
 
   const metaByKey = new Map<string, FileMeta>();
-  const items: ImportItem[] = pdfFiles.map((file, i) => {
+  const items: ImportItem[] = [];
+  // `file.size` of a picked file is a synchronous look at the disk in Chrome (~0.1 ms each): 1,000 files in one go
+  // were the import's only long task (~110 ms, profiled). Chunks with a pause keep the page responsive.
+  for (let i = 0; i < pdfFiles.length; i++) {
+    if (i > 0 && i % FILE_CHUNK === 0) await yieldToUi();
+    const file = pdfFiles[i]!;
     const key = `pdf-${i}`;
-    metaByKey.set(key, { fileName: file.name, fileSize: file.size, bytes: file, importBatchId, importedAt });
-    return { key, fileName: file.name, size: file.size, read: () => file.arrayBuffer() };
-  });
+    const fileSize = file.size;
+    metaByKey.set(key, { fileName: file.name, fileSize, bytes: file, importBatchId, importedAt });
+    items.push({ key, fileName: file.name, size: fileSize, read: () => file.arrayBuffer() });
+  }
 
   let mail: EmailStats | undefined;
   if (mailFiles.length > 0) {
@@ -136,6 +146,11 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
   return { ...result, rejected, ...(mail ? { mail } : {}) };
 }
 
+/** M8: the PDF is sealed before it is stored while encryption at rest is on (outside any transaction). */
+async function storedMeta(meta: FileMeta): Promise<FileMeta> {
+  return meta.bytes ? { ...meta, bytes: await storeBlob(meta.bytes) } : meta;
+}
+
 /** Run PDFs through the worker pool, persist results and failures, then reconcile (shared by import and retry). */
 async function processItems(
   db: EmidDB,
@@ -154,7 +169,7 @@ async function processItems(
     askPassword: cb.askPassword,
     onState: cb.onState,
     onParsed: async ({ item, sha256, encrypted, outcome }) => {
-      const doc = toSourceDocument(sha256, encrypted, outcome, metaByKey.get(item.key)!);
+      const doc = toSourceDocument(sha256, encrypted, outcome, await storedMeta(metaByKey.get(item.key)!));
       if ((await saveDocument(db, doc)) === 'duplicate') return 'duplicate';
       rows += doc.parsedRows?.length ?? 0;
       // M6: a statement whose summary was read is used (dividends on the Tax page), so it is a success, not "unsupported".
@@ -164,9 +179,9 @@ async function processItems(
     onFailed: async (item, reason) => {
       const meta = metaByKey.get(item.key)!;
       if (!meta.bytes) return;
-      const id = await sha256Hex(await meta.bytes.arrayBuffer());
+      const id = await sha256Hex(await (await plainBlob(meta.bytes)).arrayBuffer());
       if (known.has(id)) return;
-      await saveDocument(db, toFailedDocument(id, reason, meta));
+      await saveDocument(db, toFailedDocument(id, reason, await storedMeta(meta)));
     },
   });
   const stop = () => coordinator.stop();
@@ -210,7 +225,12 @@ export async function retryFailed(
         ...(d.emailMessageId ? { emailMessageId: d.emailMessageId } : {}),
         ...(d.emailSubject ? { emailSubject: d.emailSubject } : {}),
       });
-      return { key, fileName: d.fileName, size: d.fileSize, read: () => d.bytes!.arrayBuffer() };
+      return {
+        key,
+        fileName: d.fileName,
+        size: d.fileSize,
+        read: async () => (await plainBlob(d.bytes!)).arrayBuffer(),
+      };
     });
   return processItems(db, items, metaByKey, importBatchId, cb);
 }

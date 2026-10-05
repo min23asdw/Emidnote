@@ -5,11 +5,22 @@ import { readPref, writePref } from '@/lib/safeStorage';
 export type Theme = 'light' | 'dark' | 'system';
 const THEME_KEY = 'emidnote.theme';
 
+const MASK_KEY = 'emidnote.mask';
+
 interface PrefsState {
   theme: Theme;
   locale: Locale;
+  /** M8: blur amounts for screen sharing (spec §9.2). Kept across reloads: forgetting it on is the safe side. */
+  mask: boolean;
   setTheme(theme: Theme): void;
   setLocale(locale: Locale): void;
+  setMask(mask: boolean): void;
+}
+
+export function applyMask(mask: boolean): void {
+  if (typeof document === 'undefined') return;
+  if (mask) document.documentElement.dataset.mask = 'on';
+  else delete document.documentElement.dataset.mask;
 }
 
 function systemDark(): boolean {
@@ -25,6 +36,12 @@ export function applyTheme(theme: Theme): void {
 export const usePrefs = create<PrefsState>((set) => ({
   theme: readPref<Theme>(THEME_KEY, 'system'),
   locale: readPref<Locale>(LOCALE_KEY, 'th'),
+  mask: readPref<boolean>(MASK_KEY, false) === true,
+  setMask: (mask) => {
+    writePref(MASK_KEY, mask);
+    applyMask(mask);
+    set({ mask });
+  },
   setTheme: (theme) => {
     writePref(THEME_KEY, theme);
     applyTheme(theme);
@@ -39,8 +56,9 @@ export const usePrefs = create<PrefsState>((set) => ({
 }));
 
 export function initPrefs(): void {
-  const { theme, locale } = usePrefs.getState();
+  const { theme, locale, mask } = usePrefs.getState();
   applyTheme(theme);
+  applyMask(mask);
   document.documentElement.lang = locale;
   if (typeof matchMedia === 'function') {
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(usePrefs.getState().theme));

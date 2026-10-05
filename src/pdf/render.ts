@@ -5,6 +5,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { groupLines } from '@/parsers/geometry';
 import type { RawItem } from '@/domain/types';
+import { plainBlob } from '@/db/blobCrypto';
 
 type Pdfjs = typeof import('pdfjs-dist');
 let lib: Promise<Pdfjs> | null = null;
@@ -27,7 +28,8 @@ export type OpenResult =
 export async function openPdf(bytes: Blob, password?: string): Promise<OpenResult> {
   const m = await pdfjs();
   const task = m.getDocument({
-    data: new Uint8Array(await bytes.arrayBuffer()),
+    // M8: a stored PDF may be sealed (encryption at rest); it is opened only here, when shown.
+    data: new Uint8Array(await (await plainBlob(bytes)).arrayBuffer()),
     ...(password !== undefined ? { password } : {}),
   });
   let reason: 'NEED' | 'INCORRECT' | null = null;

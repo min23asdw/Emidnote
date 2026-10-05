@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { openDb } from '@/db/dexie';
+import { setVaultKeys } from '@/db/vault';
 import type { InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
 import { sampleTransactions } from '@/features/dashboard/sample';
@@ -95,6 +96,7 @@ const post = (msg: DashFromWorker) => self.postMessage(msg);
 
 self.onmessage = async (e: MessageEvent<DashToWorker>) => {
   const msg = e.data;
+  setVaultKeys(msg.vault ? { record: msg.vault } : null);
   try {
     const t0 = performance.now();
     const snap = await load(msg.version);

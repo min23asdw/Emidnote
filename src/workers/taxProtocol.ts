@@ -16,6 +16,8 @@ export interface TaxToWorker {
   input: Omit<TaxModelInput, 'transactions' | 'statements'>;
   /** M7: build the tax pack of this year from the same model instead of returning the model. */
   pack?: TaxPackRequest;
+  /** M8: the record key while encryption at rest is unlocked (spec §9.3); the worker has no other copy. */
+  vault?: Uint8Array | null;
 }
 
 export interface TaxPackRequest {

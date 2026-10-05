@@ -626,7 +626,10 @@
       "sector": "Sector of {{symbol}}"
     },
     "restoreSkipped_one": "Skipping {{count}} row that is incomplete (no key); the rest restores normally.",
-    "restoreSkipped_other": "Skipping {{count}} rows that are incomplete (no key); the rest restores normally."
+    "restoreSkipped_other": "Skipping {{count}} rows that are incomplete (no key); the rest restores normally.",
+    "workerCspActive": "Workers are blocked from the network too",
+    "workerCspMissing": "This host does not send the CSP header to workers (the app's code makes no requests anyway, but self-hosters should set the headers in public/_headers)",
+    "backupPlainWarning": "Data on this device is encrypted, but a backup without a passphrase holds everything in the clear. Set a passphrase above, or tick to confirm you want an unencrypted file."
   },
   "dash": {
     "emptyTitle": "No data yet",
@@ -824,5 +827,40 @@
       "title": "Sold per month ({{ccy}})",
       "info": "Money received from sales (after fees) per month for your top 8 tickers sold; the rest is \"Other\". The line is the running total (right axis). This is not profit."
     }
+  },
+  "vault": {
+    "title": "Your data is locked",
+    "lead": "The data on this device is encrypted. Enter your passphrase to open it.",
+    "passphrase": "Passphrase",
+    "unlock": "Unlock",
+    "unlocking": "Checking the passphrase…",
+    "resume": "Finishing what was left… {{done}}/{{total}}",
+    "wrong": "Wrong passphrase",
+    "forgot": "Forgot the passphrase?",
+    "forgotBody": "The passphrase is not stored anywhere, so the data cannot be recovered. The only way back is to delete everything on this device and import your documents again. Type \"ลบ\" to confirm.",
+    "wipe": "Delete all data",
+    "lockLabel": "Lock now",
+    "card": {
+      "title": "Encrypt data on this device",
+      "off": "Off: data is stored unencrypted; anyone who can open this browser can read it.",
+      "on": "On: data is encrypted with AES-256; the passphrase is asked every time the app opens or after locking.",
+      "how": "The passphrase is not stored anywhere; if you forget it, the data cannot be recovered. Amounts, file names, notes and PDFs become unreadable; dates, tickers and document numbers stay readable so searching still works.",
+      "new": "New passphrase (at least {{min}} characters)",
+      "confirm": "Type it again",
+      "short": "At least {{min}} characters",
+      "mismatch": "The two passphrases differ",
+      "ack": "I understand the data cannot be recovered if I forget the passphrase",
+      "enable": "Turn on encryption",
+      "disable": "Turn off encryption",
+      "working": "Encrypting… {{done}}/{{total}}",
+      "workingOff": "Decrypting… {{done}}/{{total}}",
+      "failed": "That did not work. Try again.",
+      "backupNote": "Backups do not use this passphrase; set a backup passphrase separately under Backup."
+    },
+    "corrupt": "The encryption record on this device is damaged, so the data cannot be opened safely. The only way back is to delete everything and import your documents again (or restore a backup)."
+  },
+  "mask": {
+    "label": "Hide numbers",
+    "help": "Blur amounts and charts on every page, for screen sharing"
   }
 }

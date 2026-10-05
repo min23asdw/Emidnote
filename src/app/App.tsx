@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
 import { NeedsDocuments } from './NeedsDocuments';
+import { VaultGate } from './VaultGate';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 
 /**
@@ -61,5 +62,9 @@ const router = createBrowserRouter([
 ]);
 
 export function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <VaultGate>
+      <RouterProvider router={router} />
+    </VaultGate>
+  );
 }

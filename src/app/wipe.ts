@@ -1,0 +1,25 @@
+import { getDb } from '@/db/dexie';
+import { wipeAll } from '@/db/repository';
+import { setVaultKeys } from '@/db/vault';
+import { announceVaultChange } from './vaultState';
+
+/**
+ * Spec §9.5 "Wipe all": the database, localStorage, the service worker and its caches. Works while locked too: a
+ * forgotten passphrase leaves no other way back (spec §9.3), and deleting needs no key.
+ */
+export async function wipeEverything(): Promise<void> {
+  setVaultKeys(null);
+  await wipeAll(getDb());
+  // Then other tabs reload instead of showing (and holding a key for) data that is gone. Not before: a tab that
+  // reloads mid-delete would open the database again.
+  announceVaultChange();
+  try {
+    localStorage.clear();
+  } catch {
+    // storage unavailable: nothing to clear
+  }
+  const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
+  await Promise.all(regs.map((r) => r.unregister()));
+  const keys = (await globalThis.caches?.keys?.()) ?? [];
+  await Promise.all(keys.map((k) => caches.delete(k)));
+}

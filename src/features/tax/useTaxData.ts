@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
+import { vaultKeys } from '@/db/vault';
 import type { DecStr, ISODate } from '@/domain/types';
 import { todayBangkok } from '@/domain/tax/w8ben';
 import type { CashMovement, Dividend, TaxSettings, TaxYear } from '@/domain/tax/types';
@@ -52,7 +53,7 @@ function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
   const id = ++nextId;
   return new Promise((resolve) => {
     pending.set(id, resolve);
-    worker!.postMessage({ ...req, id } satisfies TaxToWorker);
+    worker!.postMessage({ ...req, id, vault: vaultKeys()?.record ?? null } satisfies TaxToWorker);
   });
 }
 
