@@ -25,16 +25,16 @@ export function CrossChecksTab({ data }: { data: TaxData }) {
   return (
     <div className="space-y-4" data-testid="checks">
       <p className="text-sm text-muted-foreground">{t('tax.checks.intro')}</p>
-      {c.statementsWithoutDetail > 0 && (
-        <Note tone="warn" testId="checks-reimport">
-          {t('tax.checks.reimport', { count: c.statementsWithoutDetail })}
-        </Note>
-      )}
+      {/* M9 order (user feedback): what monthly statements alone can check first; the KKP statements are optional. */}
+      <HoldingsSection c={c} data={data} />
+      <h3 className="pt-2 text-base font-semibold">{t('tax.checks.optionalTitle')}</h3>
+      <p className="text-sm text-muted-foreground" data-testid="checks-optional">
+        {t('tax.checks.optionalIntro')}
+      </p>
       <CashSection c={c} />
       <ContinuitySection c={c} hasDeposits={data.model.deposits.statements.length > 0} />
       <RatesSection c={c} />
       <TopUpsSection c={c} hasDeposits={data.model.deposits.statements.length > 0} />
-      <HoldingsSection c={c} data={data} />
     </div>
   );
 }
@@ -59,7 +59,7 @@ function CashSection({ c }: { c: CrossChecks }) {
   const shown = all ? months : covered;
   const firstCovered = covered[0];
   return (
-    <Section n={1} title={t('tax.checks.cash.title')} testId="checks-cash">
+    <Section n={2} title={t('tax.checks.cash.title')} testId="checks-cash">
       <p className="text-sm text-muted-foreground">{t('tax.checks.cash.intro')}</p>
       {months.length === 0 ? (
         <Note>{t('tax.checks.cash.none')}</Note>
@@ -153,7 +153,7 @@ function HoldingsSection({ c, data }: { c: CrossChecks; data: TaxData }) {
     }
   };
   return (
-    <Section n={5} title={t('tax.checks.holdings.title')} testId="checks-holdings">
+    <Section n={1} title={t('tax.checks.holdings.title')} testId="checks-holdings">
       <p className="text-sm text-muted-foreground">{t('tax.checks.holdings.intro')}</p>
       {h.months.length === 0 ? (
         <Note>{t('tax.checks.holdings.none')}</Note>
@@ -233,7 +233,7 @@ function ContinuitySection({ c, hasDeposits }: { c: CrossChecks; hasDeposits: bo
   const span = (x: { from: string; to: string }) => `${formatDate(x.from, locale)} – ${formatDate(x.to, locale)}`;
   const product = (p: 'SAVE' | 'FCD') => (p === 'SAVE' ? 'Dime! Save' : 'Dime! FCD');
   return (
-    <Section n={2} title={t('tax.checks.continuity.title')} testId="checks-continuity">
+    <Section n={3} title={t('tax.checks.continuity.title')} testId="checks-continuity">
       {!hasDeposits ? (
         <Note>{t('tax.checks.needDeposits')}</Note>
       ) : (
@@ -272,7 +272,7 @@ function RatesSection({ c }: { c: CrossChecks }) {
   const flagged = c.rates.filter((r) => r.flagged);
   const pcts = rows.map((r) => Number(r.diffPct));
   return (
-    <Section n={3} title={t('tax.checks.rates.title')} testId="checks-rates">
+    <Section n={4} title={t('tax.checks.rates.title')} testId="checks-rates">
       <p className="text-sm text-muted-foreground">{t('tax.checks.rates.intro')}</p>
       {rows.length === 0 ? (
         <Note>{t('tax.checks.rates.none')}</Note>
@@ -306,7 +306,7 @@ function TopUpsSection({ c, hasDeposits }: { c: CrossChecks; hasDeposits: boolea
   const { locale } = usePrefs();
   const { unused, short } = c.topUps;
   return (
-    <Section n={4} title={t('tax.checks.topups.title')} testId="checks-topups">
+    <Section n={5} title={t('tax.checks.topups.title')} testId="checks-topups">
       <p className="text-sm text-muted-foreground">{t('tax.checks.topups.intro')}</p>
       {!hasDeposits ? (
         <Note>{t('tax.checks.needDeposits')}</Note>

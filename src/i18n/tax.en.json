@@ -146,7 +146,7 @@
   },
   "move": {
     "title": "USD account in and out",
-    "intro": "Enter every THB → USD and USD → THB exchange (the Dime app's cash-flow and dividend summary, or the Dime! FCD statement, lists them). With many rows, fill in the CSV template and import it at once.",
+    "intro": "Foreign income is taxed when it is brought into Thailand, and the notes never show that, so record every USD → THB exchange that lands in a Thai account (the Dime app’s offshore cash-flow and dividend summary lists them). Only years with money brought home need it; use the CSV template for many rows.",
     "add": "Add",
     "edit": "Edit",
     "empty": "No movements yet",
@@ -160,7 +160,8 @@
     "ref": "Reference / evidence",
     "note": "Note",
     "home": "Lands in a Thai account (Dime! Save / Thai bank) = brought into Thailand",
-    "remittance": "into Thailand"
+    "remittance": "into Thailand",
+    "noHome": "Nothing was brought into Thailand in {{year}}"
   },
   "warn": {
     "SHORTFALL": "{{date}}: {{usd}} left the account beyond every pool — sources don't cover it; check for missing records.",
@@ -372,9 +373,9 @@
     "year": "Your facts this year",
     "yearSummary": "{{days}} days in Thailand · other income {{income}} · {{deductions}} extra allowances",
     "yearTodo": "Enter your days in Thailand and other income (e.g. salary)",
-    "money": "Money exchanged and brought home",
+    "money": "Money brought into Thailand",
     "moneySummary": "{{year}}: sent out {{out}} · brought home {{home}}",
-    "moneyTodo": "Add your THB→USD and USD→THB exchanges so the app can tell principal from gains",
+    "moneyTodo": "If money came home this year, record it (that is what makes the income taxable). If none did, just confirm it.",
     "dividends": "Dividends",
     "divSummary": "{{year}}: gross dividends {{v}}",
     "divSummaryStatement": "{{year}}: gross dividends {{v}} · read from your monthly statements (latest {{date}})",
@@ -385,8 +386,9 @@
     "principalEstimated": "principal sent ≈ {{usd}} ({{thb}}), estimated from purchases",
     "principalRecorded": "principal sent {{usd}} ({{thb}}) as recorded",
     "homeThisYear": "{{year}}: brought home {{home}}",
-    "estimateNote": "No THB→USD transfers are recorded, so principal is estimated from your purchases: ≈ {{usd}} ({{thb}}), the part that sale proceeds and dividends in the account could not pay for. Proceeds you reinvested are not counted twice. Record even one real transfer and your figures replace the estimate. What you still need to add is every USD→THB transfer home.",
-    "addHome": "if you brought money home, add it"
+    "estimateNote": "Principal sent abroad is already estimated from your notes: ≈ {{usd}} ({{thb}}), the part of purchases that sale proceeds and dividends in the account could not pay (reinvested proceeds are not counted twice). You do not need to record money sent out unless you want exact figures.",
+    "addHome": "Record money brought home, or confirm there was none",
+    "noHome": "Nothing brought into Thailand in {{year}}"
   },
   "tools": {
     "title": "More tools",
@@ -729,7 +731,7 @@
   "deposit": {
     "title": "From KKP deposit statements",
     "badge": "from statement",
-    "hint": "Have a Dime! Save or Dime! FCD statement (PDF from KKP)? Import it like a confirmation note and the money you sent to invest appears here.",
+    "hint": "Not needed if nothing came home. Useful as strong evidence of principal for the Revenue Department, or to cross-check money in and out; the estimate differs from them by under 1%. Request them in the Dime app (cash → account → request statement) and import them like a note.",
     "importLink": "Go to Import",
     "summary": "Used {{counted}} rows · skipped {{skipped}} that are not foreign investment money (from other banks {{bank}}, Thai interest {{interest}}, other payments {{payment}}, exchanges between Save and FCD {{exchange}})",
     "duplicates_one": "{{count}} row in the other-language copy or an overlapping period is not counted twice.",
@@ -741,13 +743,14 @@
       "MAYBE_HOME_THB": "{{date}}: {{amount}} came into {{product}} from {{channel}}. If it was USD exchanged back to baht (brought into Thailand), add it by hand with its USD amount.",
       "UNKNOWN_OUT": "{{date}}: {{product}} sent {{amount}} via {{channel}} to an unknown destination. Check whether it went to investing.",
       "NO_RATE": "{{date}}: {{amount}} went to the USD account but no trade is close enough to take a rate from, so it is not counted. Add it by hand with its USD amount."
-    }
+    },
+    "optionalTitle": "Optional: Dime! Save / FCD statements (KKP)"
   },
   "checks": {
-    "intro": "Compares the three kinds of document that overlap: confirmation notes (each trade), monthly statements (month ends) and Dime! Save / FCD statements (money in and out). The checks never change a tax figure; they point at what to look at.",
+    "intro": "Compares documents that overlap: confirmation notes, monthly statements and (if you have them) Dime! Save / FCD statements. Check 1 also adjusts cost automatically; the others never change a tax figure, they point at what to look at.",
     "reimport_one": "{{count}} monthly statement was imported by an older version, so its cash and holdings were not read. Import the same file again (it is not duplicated).",
     "reimport_other": "{{count}} monthly statements were imported by an older version, so their cash and holdings were not read. Import the same files again (they are not duplicated).",
-    "needDeposits": "Import the Dime! Save / FCD statements first.",
+    "needDeposits": "Uses the Dime! Save / FCD statements, which are optional.",
     "cash": {
       "title": "USD cash, month by month",
       "intro": "Month-end cash on the monthly statements should change by sales − purchases + money sent in + dividends. With complete documents, what remains after dividends is close to 0 (slightly negative: the dividends' withholding).",
@@ -814,7 +817,7 @@
       "split": "{{symbol}} split {{ratio}} ({{before}} → {{after}} shares)",
       "rename": "{{old}} became {{new}} ({{shares}} shares)",
       "renameSplit": "{{old}} became {{new}} with a {{ratio}} split ({{shares}} shares)",
-      "gone": "{{symbol}}: {{shares}} shares gone from the statement (delisted, fund closed, or paid out in cash). See that month in check 1.",
+      "gone": "{{symbol}}: {{shares}} shares gone from the statement (delisted, fund closed, or paid out in cash). See that month in check 2.",
       "statementOnly": "{{symbol}}: {{shares}} shares on the statement but in no note (e.g. a rights entitlement, or shares transferred in).",
       "different": "{{symbol}}: {{statement}} shares on the statement, {{ledger}} from the notes",
       "on": "applied · effective {{date}}",
@@ -823,6 +826,15 @@
       "turnOn": "Turn on",
       "applied": "The splits and ticker changes found are applied to the cost calculation: lot units change, total cost stays, and the old symbol moves under the new one. The effective date is the day that reproduces the statement count. Turn off any that look wrong.",
       "notApplied": "Shares gone from the statement, only on the statement, or with a different count are not adjusted: the statement does not say what was paid or received. Check them in the Dime app and enter a cost yourself if you sell."
-    }
+    },
+    "optionalTitle": "More checks with deposit statements (optional)",
+    "optionalIntro": "Checks 2–5 use the KKP Dime! Save / FCD statements. Without them, skip these; the tax figures are computed as usual."
+  },
+  "reread": {
+    "text_one": "{{count}} statement was imported by an older version, so its cash and holdings (used to adjust cost for splits) were not read. Read it again from the stored file with one PDF password, or let the next import do it.",
+    "text_other": "{{count}} statements were imported by an older version, so their cash and holdings (used to adjust cost for splits) were not read. Read them again from the stored files with one PDF password, or let the next import do it.",
+    "button": "Read again",
+    "busy": "Reading…",
+    "done": "Read again: {{done}} · could not open: {{failed}} (what was read before is kept)"
   }
 }

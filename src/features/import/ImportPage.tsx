@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, useEffectEvent } from 'react';
 import { useBlocker } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
 import { FolderOpen, Upload } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
@@ -178,6 +179,8 @@ export function ImportPage() {
         <p className="mt-1 text-muted-foreground">{t('import.intro')}</p>
       </div>
 
+      {phase !== 'done' && <WhatToImport />}
+
       {phase === 'done' && report && <ImportDone report={report} onAgain={() => setPhase('idle')} />}
 
       <div
@@ -271,5 +274,35 @@ export function ImportPage() {
 
       <PasswordDialog request={request} onAnswer={answer} />
     </div>
+  );
+}
+
+/**
+ * M9 (user feedback): what to bring, in order of need. Notes are required; monthly statements come in the same
+ * e-mails; KKP deposit statements are optional and have to be requested in the Dime app.
+ */
+function WhatToImport() {
+  const { t } = useTranslation();
+  const rows = [
+    { key: 'notes', tone: 'positive' as const },
+    { key: 'monthly', tone: 'info' as const },
+    { key: 'kkp', tone: 'neutral' as const },
+  ];
+  return (
+    <details className="rounded-card border bg-card p-4 text-sm" data-testid="what-to-import">
+      <summary className="cursor-pointer font-medium">{t('import.guide.title')}</summary>
+      <ul className="mt-3 space-y-2">
+        {rows.map((r) => (
+          <li key={r.key} className="flex flex-wrap items-start gap-2">
+            <Badge tone={r.tone}>{t(`import.guide.${r.key}.level`)}</Badge>
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">{t(`import.guide.${r.key}.name`)}</span>
+              <span className="block text-muted-foreground">{t(`import.guide.${r.key}.why`)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-muted-foreground">{t('import.guide.home')}</p>
+    </details>
   );
 }

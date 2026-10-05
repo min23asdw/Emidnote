@@ -1,8 +1,8 @@
 /// <reference lib="webworker" />
 import { openDb } from '@/db/dexie';
 import { setVaultKeys } from '@/db/vault';
-import type { InvoiceCancellation, SourceDocument, StatementSummary, Transaction } from '@/domain/types';
-import { adjustForCorporateActions } from '@/domain/corporateActions';
+import type { InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
+import { applyCorporateActions, detectCorporateActions, type CorporateAction } from '@/domain/corporateActions';
 import { readTaxSettings } from '@/features/tax/taxStore';
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
 import { sampleTransactions } from '@/features/dashboard/sample';
@@ -31,9 +31,12 @@ interface Snapshot {
   colors: Record<string, string>;
   /** Ticker sectors, the user's choices included. */
   sectors: Record<string, SectorKey>;
-  /** M9: monthly statement summaries with holdings, and the corporate actions the user turned off. */
-  statements: StatementSummary[];
-  ignoredActions: ReadonlySet<string>;
+  /**
+   * M9: splits and ticker changes from the monthly statements (minus those turned off), detected once per data set
+   * over the whole history and only applied per filter (performance audit: detecting per period change cost ~100 ms
+   * at 20,000 rows).
+   */
+  actions: CorporateAction[];
 }
 let snapshot: Promise<Snapshot> | null = null;
 let snapshotVersion = '';
@@ -78,11 +81,13 @@ async function read(version: string): Promise<Snapshot> {
     transactions,
     docs,
     cancellations,
-    // M9: the monthly statements' holdings, for the splits and ticker changes the ledger applies.
-    statements: docs
-      .filter((d) => d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.statement?.holdings && !d.ignoredAt)
-      .map((d) => d.statement!),
-    ignoredActions: new Set(settings.ignoredCorporateActions),
+    actions: detectCorporateActions(
+      docs
+        .filter((d) => d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.statement?.holdings && !d.ignoredAt)
+        .map((d) => d.statement!),
+      counted.filter((t) => t.market === 'OFFSHORE'),
+      new Set(settings.ignoredCorporateActions),
+    ),
     stats: {
       documents: docs.length,
       counted: counted.length,
@@ -141,7 +146,7 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
       msg.today,
       memos.get(memoKey),
       msg.sample ? {} : snap.sectors,
-      msg.sample ? undefined : (upTo) => adjustForCorporateActions(snap.statements, upTo, snap.ignoredActions),
+      msg.sample ? undefined : (upTo) => applyCorporateActions(upTo, snap.actions),
     );
     const model = { ...built, colors: msg.sample ? sample!.colors : snap.colors };
     post({

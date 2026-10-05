@@ -75,7 +75,26 @@
     "checkHint": "Your data is ready. {{count}} files are worth a look when convenient.",
     "allGood": "Your data is ready. Go see your portfolio.",
     "details": "Details per file ({{count}})",
-    "leaveConfirm": "Files are being imported. Leaving now stops the import (files already saved stay; you can import the rest later without duplicates). Leave anyway?"
+    "leaveConfirm": "Files are being imported. Leaving now stops the import (files already saved stay; you can import the rest later without duplicates). Leave anyway?",
+    "guide": {
+      "title": "What to import",
+      "notes": {
+        "level": "required",
+        "name": "Confirmation notes",
+        "why": "Dime's e-mail for every trade: the source of every row, cost and gain."
+      },
+      "monthly": {
+        "level": "recommended",
+        "name": "Monthly statements",
+        "why": "Already in your e-mail (an .mbox brings them along). They give dividends and show splits and ticker changes the notes never mention."
+      },
+      "kkp": {
+        "level": "optional",
+        "name": "Dime! Save / FCD statements (KKP)",
+        "why": "Requested in the app. Evidence of principal for the Revenue Department and cross-checks; not needed if no money came home."
+      },
+      "home": "Money brought into Thailand is in none of these: record it on the Tax page, step 2, for the years it happened."
+    }
   },
   "password": {
     "title": "Enter the PDF password",

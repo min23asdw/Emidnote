@@ -130,6 +130,7 @@ const settingsSchema = z.object({
   manual: z.record(z.string(), splitSchema),
   unmatchedCostUSD: z.record(z.string(), money),
   ignoredCorporateActions: z.array(z.string().max(200)).max(500),
+  noRemittanceYears: z.array(z.number().int().min(2000).max(2200)).max(200),
 });
 
 /** Invalid input. `fields` are paths such as `amountUSD` or `otherIncome.0.amount`, for marking the right input. */

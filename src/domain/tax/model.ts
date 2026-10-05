@@ -5,6 +5,7 @@ import { unrealized } from '../pnl';
 import { estimatePrincipal, type PrincipalEstimate } from './principalEstimate';
 import { salesReport, type SalesReport } from './salesReport';
 import { runCrossChecks, type CrossChecks } from '../checks';
+import { hashString } from '@/lib/hash';
 import { adjustForCorporateActions, type CorporateAction } from '../corporateActions';
 import { isCovered, movementsFromDeposits, type DepositInput, type DepositReport } from './depositStatements';
 import { dividendsFromStatements, type StatementDividends, type StatementPoint } from './statementDividends';
@@ -158,7 +159,11 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     a.payDate.localeCompare(b.payDate),
   );
   // M9: movements read from deposit statements count like recorded ones.
-  const deposits = movementsFromDeposits(input.depositStatements ?? [], offshore);
+  // Performance audit: depends only on the documents, which the caller's memo is dropped with.
+  const deposits =
+    (memo?.get('deposits') as ReturnType<typeof movementsFromDeposits> | undefined) ??
+    movementsFromDeposits(input.depositStatements ?? [], offshore);
+  memo?.set('deposits', deposits);
   const stored = [...input.movements, ...deposits.movements];
   // Principal: the user's own THB→USD transfers when there are any, else estimated from purchases (user feedback).
   // M9: a statement covers a known period, so the estimate still fills the days outside it. A transfer typed or
@@ -244,6 +249,22 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     (s, u) => (new D(u.unrealizedTHB).lt(0) ? s.plus(new D(u.unrealizedTHB).neg()) : s),
     ZERO,
   );
+  // The cross-checks change with the documents and the user's own movements only: not on every settings save.
+  const crossChecksOf = (): CrossChecks => {
+    const key = `checks:${hashString(JSON.stringify(input.movements))}`;
+    const hit = memo?.get(key) as CrossChecks | undefined;
+    if (hit) return hit;
+    const c = runCrossChecks({
+      statements: input.statements ?? [],
+      transactions: offshore,
+      movements: stored,
+      depositMovements: deposits.movements,
+      deposits: deposits.report,
+      holdings: adjusted.check,
+    });
+    memo?.set(key, c);
+    return c;
+  };
   const sold = new Set(ledger.matches.map((m) => m.lotId));
   const sales = salesReport({
     ledger,
@@ -260,13 +281,7 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     deposits: deposits.report,
     depositMovements: deposits.movements,
     corporateActions: adjusted.actions,
-    crossChecks: runCrossChecks({
-      statements: input.statements ?? [],
-      transactions: offshore,
-      movements: stored,
-      depositMovements: deposits.movements,
-      deposits: deposits.report,
-    }),
+    crossChecks: crossChecksOf(),
     ledger,
     allocation,
     comparison,

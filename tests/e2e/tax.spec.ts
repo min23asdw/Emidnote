@@ -61,6 +61,24 @@ test('Tax is disabled until documents are imported, then opens on the summary an
   await expect(page.getByTestId('step-money')).toHaveAttribute('open', '');
 });
 
+test('step 2 is about money brought home: confirming none finishes it; KKP statements are optional and folded', async ({
+  page,
+}) => {
+  await page.goto('/import');
+  await page.getByTestId('what-to-import').locator('summary').click();
+  await expect(page.getByTestId('what-to-import')).toContainText('ไม่บังคับ');
+  await importNotes(page);
+  await page.goto('/tax');
+  const step = page.getByTestId('step-money');
+  await expect(step).toHaveAttribute('open', '');
+  await expect(page.getByTestId('deposit-optional')).not.toHaveAttribute('open', '');
+  await page.getByTestId('no-remittance').locator('input').check();
+  await expect(step.locator('summary').first()).toContainText('ไม่ได้นำเงินกลับไทย');
+  await page.reload();
+  // done when the page opened: folded to its summary line
+  await expect(page.getByTestId('step-money')).not.toHaveAttribute('open', '');
+});
+
 test('the summary explains its numbers line by line (where does net income come from?)', async ({ page }) => {
   await importNotes(page);
   await page.goto('/tax');
@@ -330,6 +348,63 @@ test('M9: Dime! Save and FCD statements import like notes and feed the money sen
   // a statement is not something to decide in Review
   await page.goto('/review');
   await expect(page.getByText('KKP_STATEMENT_save.pdf')).toHaveCount(0);
+});
+
+/** Make the stored KKP statement look like an older version stored it: unrecognised, nothing read. */
+async function ageStoredStatement(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('emidnote');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('documents', 'readwrite');
+          const store = tx.objectStore('documents');
+          const all = store.getAll();
+          all.onsuccess = () => {
+            for (const d of all.result as Record<string, unknown>[]) {
+              if (d.docType !== 'DEPOSIT_STATEMENT') continue;
+              const { deposit: _gone, ...rest } = d;
+              store.put({ ...rest, docType: 'UNKNOWN', parseStatus: 'unsupported', parserVersion: 1 });
+            }
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+}
+
+test('M9: statements read by an older version are read again from the stored file, without picking it', async ({
+  page,
+}) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('kkp', 'KKP_STATEMENT_save.pdf')]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await ageStoredStatement(page);
+
+  // the banner offers it, with one password
+  await page.goto('/tax');
+  await expect(page.getByTestId('reread')).toContainText('1');
+  await page.getByTestId('reread-button').click();
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('reread-done')).toContainText('1');
+  await openStep(page, 'step-money');
+  await expect(page.getByTestId('deposit-card')).toContainText('Dime! Save');
+
+  // and the next ordinary import does it on its own
+  await ageStoredStatement(page);
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await page.goto('/tax');
+  await expect(page.getByTestId('reread')).toHaveCount(0);
+  await openStep(page, 'step-money');
+  await expect(page.getByTestId('deposit-card')).toContainText('Dime! Save');
 });
 
 test('W-8BEN: Dime renews it, so the only warning is a dividend withheld at about 30%', async ({ page }) => {

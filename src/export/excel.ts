@@ -5,7 +5,8 @@ import type { TxRow } from './txRows';
 import { excelDate, HEADER_FILL, HEADER_FONT, MUTED_FONT, num, numFmt, styleHeader } from './xlsxStyle';
 import { addLedgerSheets } from './ledgerSheets';
 import { runLedger } from '@/domain/lots';
-import type { Transaction } from '@/domain/types';
+import type { StatementSummary, Transaction } from '@/domain/types';
+import { adjustForCorporateActions } from '@/domain/corporateActions';
 
 /** Everything the workbook needs, as plain data (it is built in the export worker). */
 export interface WorkbookInput {
@@ -18,6 +19,11 @@ export interface WorkbookInput {
   exportedAt: string;
   /** Counted and excluded transactions; when present, Positions / Lots / Realized / Checks are added (FIFO). */
   transactions?: Transaction[];
+  /**
+   * M9: monthly statement summaries and the corporate actions the user turned off, so the FIFO sheets apply the same
+   * splits and ticker changes as the Tax page.
+   */
+  corporate?: { statements: StatementSummary[]; ignored: string[] };
 }
 
 function txCell(r: TxRow, c: TxColumn): ExcelJS.CellValue {
@@ -129,7 +135,16 @@ export async function buildWorkbook(input: WorkbookInput): Promise<ArrayBuffer> 
   addTransactions(wb, input);
   addDocuments(wb, input);
   if (input.transactions)
-    addLedgerSheets(wb, runLedger({ transactions: input.transactions, method: 'FIFO' }), input.labels);
+    addLedgerSheets(
+      wb,
+      runLedger({
+        ...(input.corporate
+          ? adjustForCorporateActions(input.corporate.statements, input.transactions, new Set(input.corporate.ignored))
+          : { transactions: input.transactions }),
+        method: 'FIFO',
+      }),
+      input.labels,
+    );
   addRaw(wb, input);
   addReadme(wb, input);
   // Node gives a Buffer, browsers a Uint8Array: return a plain ArrayBuffer so the worker can transfer it.

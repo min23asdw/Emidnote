@@ -15,10 +15,12 @@ import { SalesTab } from './SalesTab';
 import { SummaryCard } from './SummaryCard';
 import { TaxSteps } from './Steps';
 import { TaxSettingsCard } from './TaxSettingsCard';
-import { AnnualCard } from './AnnualCard';
-import { CrossChecksTab } from './CrossChecksTab';
+import { RereadStatements } from './RereadStatements';
 
 const PlannerTab = lazy(() => import('./PlannerTab').then((m) => ({ default: m.PlannerTab })));
+// M9 tools, opened on demand (performance audit: they had grown the page chunk from 64 to 92 KB).
+const AnnualCard = lazy(() => import('./AnnualCard').then((m) => ({ default: m.AnnualCard })));
+const CrossChecksTab = lazy(() => import('./CrossChecksTab').then((m) => ({ default: m.CrossChecksTab })));
 
 /**
  * The page reads top to bottom (user feedback: the five tabs were hard to use): the answer, three steps to fill in,
@@ -98,6 +100,7 @@ export function TaxPage() {
         )}
       </div>
       <TaxDisclaimer />
+      <RereadStatements />
       {draftTwoYear && <DraftBanner onOff={() => setDraftTwoYear(false)} />}
       {data && data.raw.rejected > 0 && (
         <Note tone="danger" testId="tax-rejected">
@@ -159,8 +162,11 @@ export function TaxPage() {
                 </Suspense>
               )}
               {tool === 'report' && <ReportTab data={data} result={result} />}
-              {tool === 'annual' && <AnnualCard data={data} year={result.year} />}
-              {tool === 'checks' && <CrossChecksTab data={data} />}
+              {(tool === 'annual' || tool === 'checks') && (
+                <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />}>
+                  {tool === 'annual' ? <AnnualCard data={data} year={result.year} /> : <CrossChecksTab data={data} />}
+                </Suspense>
+              )}
               {tool === 'details' && (
                 <div className="space-y-4">
                   <ResultCard result={result} gainSection={data.raw.settings.gainSection} />

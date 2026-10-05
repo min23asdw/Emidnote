@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { readTaxSettings } from '@/features/tax/taxStore';
+import { getDb } from '@/db/dexie';
 import { DatabaseBackup, Download } from 'lucide-react';
 import type { SourceDocument, Transaction } from '@/domain/types';
 import { Button } from '@/components/ui/button';
@@ -44,9 +46,19 @@ export function ExportMenu({ all, view, docs, transactions }: ExportMenuProps) {
     setBusy(true);
     setStatus(t('tx.export.building'));
     try {
+      // M9: the same splits and ticker changes as the Tax page (read from the monthly statements).
+      const db = getDb();
+      const [statementDocs, settings] = await Promise.all([
+        db.documents.where('docType').equals('OFFSHORE_MONTHLY_STATEMENT').toArray(),
+        readTaxSettings(db),
+      ]);
       const buffer = await buildWorkbookInWorker({
         rows: [...all],
         transactions: [...transactions],
+        corporate: {
+          statements: statementDocs.filter((d) => d.statement?.holdings && !d.ignoredAt).map((d) => d.statement!),
+          ignored: settings.ignoredCorporateActions,
+        },
         docs: buildDocRows([...docs.values()]),
         labels: labels(),
         readme: t('tx.export.readme', { returnObjects: true }) as [string, string][],

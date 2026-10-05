@@ -25,22 +25,28 @@ const NUM = /^\d+(\.\d+)?$/;
 
 /** "การนำเงินเข้า": settings, cash movements, what each remittance was made of, and every policy side by side. */
 /** Step 2: the exchanges, what each remittance was made of, and anything that blocks the figures. */
-export function MovementSection({ data }: { data: TaxData }) {
+export function MovementSection({ data, year, broughtHome }: { data: TaxData; year: number; broughtHome: boolean }) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<CashMovement | 'new' | null>(null);
   const { model } = data;
   const listed = listedMovements(data);
   const byMovement = new Map(model.allocation.allocations.map((a) => [a.movementId, a]));
 
+  // M9 order (user feedback): money brought home first, the one thing the user must tell the app; the optional KKP
+  // statements last and folded.
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t('tax.move.intro')}</p>
       <Warnings warnings={model.allocation.warnings} movements={listed} />
-      <DepositStatements data={data} />
+      {!broughtHome && (
+        <NoRemittance key={year} year={year} confirmed={data.raw.settings.noRemittanceYears.includes(year)} />
+      )}
       {editing === null && (
-        <Button size="sm" onClick={() => setEditing('new')} data-testid="move-add">
-          <Plus className="size-4" aria-hidden /> {t('tax.move.add')}
-        </Button>
+        <div className="flex flex-wrap items-start gap-2">
+          <Button size="sm" onClick={() => setEditing('new')} data-testid="move-add">
+            <Plus className="size-4" aria-hidden /> {t('tax.move.add')}
+          </Button>
+        </div>
       )}
       {editing === null && (
         <CsvImport
@@ -66,7 +72,40 @@ export function MovementSection({ data }: { data: TaxData }) {
         <MovementTable data={data} byMovement={byMovement} onEdit={setEditing} />
       )}
       <Unmatched data={data} />
+      <details
+        className="rounded-lg border bg-background"
+        open={data.model.deposits.statements.length > 0}
+        data-testid="deposit-optional"
+      >
+        <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm font-medium">
+          {t('tax.deposit.optionalTitle')}
+        </summary>
+        <div className="space-y-2 border-t p-3">
+          <DepositStatements data={data} />
+        </div>
+      </details>
     </div>
+  );
+}
+
+/** "Nothing came home this year": shown at once, saved in the tax settings (the model follows a moment later). */
+function NoRemittance({ year, confirmed }: { year: number; confirmed: boolean }) {
+  const { t } = useTranslation();
+  const { locale } = usePrefs();
+  const [checked, setChecked] = useState(confirmed);
+  const change = (none: boolean) => {
+    setChecked(none);
+    void updateTaxSettings(getDb(), (s) => ({
+      noRemittanceYears: none
+        ? [...new Set([...s.noRemittanceYears, year])].sort()
+        : s.noRemittanceYears.filter((y) => y !== year),
+    }));
+  };
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-sm" data-testid="no-remittance">
+      <input type="checkbox" className="size-5" checked={checked} onChange={(e) => change(e.target.checked)} />
+      {t('tax.move.noHome', { year: yearLabel(year, locale) })}
+    </label>
   );
 }
 

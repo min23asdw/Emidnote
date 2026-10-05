@@ -36,6 +36,8 @@ export function runCrossChecks(input: {
   movements: readonly CashMovement[];
   depositMovements: readonly CashMovement[];
   deposits: DepositReport;
+  /** The holdings check, when the caller already ran it (the tax model does, for corporate actions). */
+  holdings?: HoldingsCheck;
 }): CrossChecks {
   // One statement per month end (re-sent copies print the same figures).
   const byDate = new Map<ISODate, StatementSummary>();
@@ -55,7 +57,7 @@ export function runCrossChecks(input: {
       movements: input.movements,
       isCovered: covered,
     }),
-    holdings: holdingsCheck(stmts, input.transactions),
+    holdings: input.holdings ?? holdingsCheck(stmts, input.transactions),
     continuity: continuityCheck(input.deposits, input.transactions),
     rates: rateCheck(input.deposits, input.depositMovements, botByMonth),
     topUps: topUpCheck({

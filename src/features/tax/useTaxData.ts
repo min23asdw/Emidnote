@@ -7,6 +7,7 @@ import { todayBangkok } from '@/domain/tax/w8ben';
 import type { CashMovement, Dividend, TaxSettings, TaxYear } from '@/domain/tax/types';
 import type { TaxFromWorker, TaxPackRequest, TaxToWorker, TaxView } from '@/workers/taxProtocol';
 import { readFxByDate, readTaxRecords, readTaxSettings } from './taxStore';
+import { readDataRev } from '@/db/dataRev';
 import { useTaxSession } from './taxSession';
 
 /** The user's own tax records: small, read on the main thread. Transactions and statements stay in the worker. */
@@ -76,7 +77,13 @@ export function useTaxData(): TaxData | undefined {
       readTaxSettings(db),
       readFxByDate(db),
       // Every import, Review decision and edit changes one of these.
-      Promise.all([db.transactions.count(), db.documents.count(), db.audit.count(), db.cancellations.count()]),
+      Promise.all([
+        db.transactions.count(),
+        db.documents.count(),
+        db.audit.count(),
+        db.cancellations.count(),
+        readDataRev(db),
+      ]),
     ]);
     return { raw: { ...records, settings, fx } satisfies TaxRaw, version: counts.join(':') };
   });

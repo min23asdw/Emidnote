@@ -105,6 +105,8 @@ export interface TaxSettings {
   unmatchedCostUSD: Record<string, DecStr>;
   /** M9: corporate actions read from the monthly statements that the user turned off (their ids). */
   ignoredCorporateActions: string[];
+  /** M9: years the user confirmed nothing was brought into Thailand (step 2 is then done without a record). */
+  noRemittanceYears: number[];
 }
 
 export const DEFAULT_TAX_SETTINGS: TaxSettings = {
@@ -116,4 +118,5 @@ export const DEFAULT_TAX_SETTINGS: TaxSettings = {
   manual: {},
   unmatchedCostUSD: {},
   ignoredCorporateActions: [],
+  noRemittanceYears: [],
 };

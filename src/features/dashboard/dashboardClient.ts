@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
+import { readDataRev } from '@/db/dataRev';
+import { hashString } from '@/lib/hash';
 import { vaultKeys } from '@/db/vault';
 import type { ISODate } from '@/domain/types';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from '@/workers/dashboardProtocol';
@@ -45,6 +47,9 @@ export function useDbVersion(): string | undefined {
       db.transactions.count(),
       db.cancellations.count(),
       db.audit.count(),
+      // M9: a re-read statement replaces a document (counts unchanged); corporate actions turned off change the ledger.
+      readDataRev(db),
+      ignoredActionsSignature(db),
     ]);
     const colorRev = ((await db.kv.get('tickerColors'))?.value as { rev?: number } | undefined)?.rev ?? 0;
     // "<data>|<colours>": the worker re-reads the ledger only when the data part changes.
@@ -89,4 +94,11 @@ export function useDashboardModel(filters: DashFilters, sample: boolean, today: 
   }, [version, filters, sample, today]);
 
   return state;
+}
+
+/** The corporate actions the user turned off, as one short string (the kv record is small; no zod on first paint). */
+async function ignoredActionsSignature(db: ReturnType<typeof getDb>): Promise<string> {
+  const v = (await db.kv.get('tax.settings'))?.value as { ignoredCorporateActions?: unknown } | undefined;
+  const list = Array.isArray(v?.ignoredCorporateActions) ? (v.ignoredCorporateActions as unknown[]) : [];
+  return hashString(list.map(String).sort().join(','));
 }

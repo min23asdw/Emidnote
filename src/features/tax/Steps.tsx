@@ -93,21 +93,27 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
   const thisYear = listed.filter((m) => m.date.startsWith(String(result.year)));
   const sumUSD = (kind: string) =>
     thisYear.filter((m) => m.kind === kind).reduce((s, m) => s.plus(m.amountUSD ?? 0), new Decimal(0));
-  // With no recorded transfers, principal is estimated from purchases. The step still stays open until the user has
-  // recorded something: transfers home are the one thing the documents can't tell.
+  // Principal is estimated from purchases when nothing is recorded. What the documents can't tell is money brought
+  // home, the thing that makes foreign income taxable (M9: the step is about that). It is done once the year has a
+  // transfer home, or the user confirms there was none; an older record of any movement keeps it done as before.
   const estimated = model.principal.source === 'ESTIMATE';
-  const moneyDone = listed.length > 0;
+  const broughtHome = thisYear.some((m) => m.kind === 'USD_TO_THB' && m.isRemittanceToThailand);
+  const confirmedNone = data.raw.settings.noRemittanceYears.includes(result.year);
+  const moneyDone = broughtHome || confirmedNone || data.raw.movements.length > 0;
   const blocking = model.allocation.warnings.filter((w) => w.kind === 'SHORTFALL' || w.kind === 'FX_MISSING');
   const principalLine = t(estimated ? 'tax.step.principalEstimated' : 'tax.step.principalRecorded', {
     usd: usd(model.principal.totalUSD),
     thb: thb(model.principal.totalTHB),
   });
   const hasPrincipal = new Decimal(model.principal.totalUSD).gt(0);
-  const moneySummary = moneyDone
-    ? `${principalLine} · ${t('tax.step.homeThisYear', { year, home: usd(sumUSD('USD_TO_THB').toFixed()) })}`
-    : hasPrincipal
-      ? `${principalLine} · ${t('tax.step.addHome')}`
-      : t('tax.step.moneyTodo');
+  const moneySummary =
+    confirmedNone && !broughtHome
+      ? `${principalLine} · ${t('tax.step.noHome', { year })}`
+      : moneyDone
+        ? `${principalLine} · ${t('tax.step.homeThisYear', { year, home: usd(sumUSD('USD_TO_THB').toFixed()) })}`
+        : hasPrincipal
+          ? `${principalLine} · ${t('tax.step.addHome')}`
+          : t('tax.step.moneyTodo');
 
   // ③ dividends of the year (statement estimates and hand-entered)
   const divs = model.dividends.filter((d) => d.payDate.startsWith(String(result.year)));
@@ -157,7 +163,7 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
             {t('tax.step.estimateNote', { usd: usd(model.principal.totalUSD), thb: thb(model.principal.totalTHB) })}
           </Note>
         )}
-        <MovementSection data={data} />
+        <MovementSection data={data} year={result.year} broughtHome={broughtHome} />
       </Step>
       <Step n={3} title={t('tax.step.dividends')} done={divDone} summary={divSummary} testId="step-dividends">
         <DividendList data={data} />

@@ -88,10 +88,20 @@ export function cashCheck(input: {
   isCovered(date: ISODate): boolean;
 }): CashCheck {
   const stmts = [...input.statements].sort((a, b) => a.asOf.localeCompare(b.asOf));
+  // Performance audit: trades are walked once in date order (was: every month filtered all of them).
+  const sorted = [...input.transactions].sort((x, y) => x.tradeDate.localeCompare(y.tradeDate));
+  let cursor = 0;
+  while (cursor < sorted.length && stmts[0] && sorted[cursor]!.tradeDate <= stmts[0].asOf) cursor++;
   const raw = stmts.slice(1).map((b, i) => {
     const a = stmts[i]!;
     const within = (d: ISODate) => d > a.asOf && d <= b.asOf;
-    const trades = sum(input.transactions.filter((t) => within(t.tradeDate)).map(tradeCash));
+    let trades = new Decimal(0);
+    let bought = new Decimal(0);
+    for (; cursor < sorted.length && sorted[cursor]!.tradeDate <= b.asOf; cursor++) {
+      const t = sorted[cursor]!;
+      trades = trades.plus(tradeCash(t));
+      if (t.type === 'BUY') bought = bought.plus(t.total.ccy);
+    }
     const moves = input.movements.filter((m) => within(m.date) && m.amountUSD);
     const moneyIn = sum(moves.filter(isIn).map((m) => new Decimal(m.amountUSD!)));
     const moneyOut = sum(moves.filter(isOut).map((m) => new Decimal(m.amountUSD!)));
@@ -99,9 +109,6 @@ export function cashCheck(input: {
     const divs = new Decimal(b.dividendsToDateUSD).minus(a.dividendsToDateUSD);
     const unexplained = change.minus(trades).minus(moneyIn).plus(moneyOut);
     const covered = input.isCovered(nextDay(a.asOf)) && input.isCovered(b.asOf);
-    const bought = sum(
-      input.transactions.filter((t) => within(t.tradeDate) && t.type === 'BUY').map((t) => new Decimal(t.total.ccy)),
-    );
     const tol = Decimal.max(CASH_TOLERANCE_USD, bought.mul(0.01));
     return { a, b, trades, moneyIn, moneyOut, change, divs, unexplained, covered, tol, after: unexplained.minus(divs) };
   });

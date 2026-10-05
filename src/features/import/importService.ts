@@ -2,6 +2,7 @@ import { plainBlob, storeBlob } from '@/db/blobCrypto';
 import type { EmidDB } from '@/db/dexie';
 import {
   knownDocumentIds,
+  isOutdatedStatement,
   reconcileLedger,
   saveCancellations,
   saveDocument,
@@ -10,6 +11,7 @@ import {
   type FileMeta,
 } from '@/db/repository';
 import { sha256Hex } from '@/lib/hash';
+import { bumpDataRev } from '@/db/dataRev';
 import { yieldToUi } from '@/lib/yieldToUi';
 import { buildReviewItems, countBySeverity } from '@/review/items';
 import type { SourceDocument } from '@/domain/types';
@@ -141,6 +143,10 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
       items.push({ key, fileName: pdf.fileName, size: blob.size, read: () => blob.arrayBuffer() });
     });
   }
+  // M9 (user feedback): statements stored by an older parser are read again in the same batch, with the password the
+  // user types for this import anyway, so new parser features never mean "import your old files again".
+  const outdated = await outdatedStored(db);
+  items.push(...storedItems(outdated, metaByKey, importBatchId, importedAt));
   // Left during the e-mail step: notices are saved, the PDFs are not started (importing again later is safe).
   const result = await processItems(db, cb.signal?.aborted ? [] : items, metaByKey, importBatchId, cb);
   return { ...result, rejected, ...(mail ? { mail } : {}) };
@@ -182,6 +188,9 @@ async function processItems(
       if (!meta.bytes) return;
       const id = await sha256Hex(await (await plainBlob(meta.bytes)).arrayBuffer());
       if (known.has(id)) return;
+      // M9: an older statement that could not be re-read (password skipped) keeps what was read before.
+      const existing = await db.documents.get(id);
+      if (existing && existing.parseStatus !== 'failed') return;
       await saveDocument(db, toFailedDocument(id, reason, await storedMeta(meta)));
     },
   });
@@ -189,6 +198,7 @@ async function processItems(
   cb.signal?.addEventListener('abort', stop, { once: true });
   const summary = await coordinator.run(items).finally(() => cb.signal?.removeEventListener('abort', stop));
   const { counted } = await reconcileLedger(db);
+  await bumpDataRev(db);
   const needsReview = await db.documents
     .where('importBatchId')
     .equals(importBatchId)
@@ -203,6 +213,12 @@ async function processItems(
   return { summary, rows, needsReview, counted, toDecide };
 }
 
+/** Stored statements (and unrecognised files) that an older parser or classifier read: they can be read again. */
+export async function outdatedStored(db: EmidDB): Promise<SourceDocument[]> {
+  const docs = await db.documents.where('docType').anyOf('OFFSHORE_MONTHLY_STATEMENT', 'UNKNOWN').toArray();
+  return docs.filter((d) => d.bytes && isOutdatedStatement(d));
+}
+
 /** Review K: retry stored files that failed (wrong/missing password, unreadable), keeping their e-mail origin. */
 export async function retryFailed(
   db: EmidDB,
@@ -212,7 +228,24 @@ export async function retryFailed(
   const importBatchId = crypto.randomUUID();
   const importedAt = new Date().toISOString();
   const metaByKey = new Map<string, FileMeta>();
-  const items: ImportItem[] = docs
+  const items = storedItems(docs, metaByKey, importBatchId, importedAt);
+  return processItems(db, items, metaByKey, importBatchId, cb);
+}
+
+/** M9: read stored statements again with the current parser (the Tax page's button). */
+export const rereadOutdated = async (
+  db: EmidDB,
+  cb: Omit<ImportCallbacks, 'onMailProgress'>,
+): Promise<Omit<ImportReport, 'rejected' | 'mail'>> => retryFailed(db, await outdatedStored(db), cb);
+
+/** Queue items for stored documents, keeping their e-mail origin. */
+function storedItems(
+  docs: readonly SourceDocument[],
+  metaByKey: Map<string, FileMeta>,
+  importBatchId: string,
+  importedAt: string,
+): ImportItem[] {
+  return docs
     .filter((d) => d.bytes)
     .map((d) => {
       const key = `retry-${d.id}`;
@@ -233,5 +266,4 @@ export async function retryFailed(
         read: async () => (await plainBlob(d.bytes!)).arrayBuffer(),
       };
     });
-  return processItems(db, items, metaByKey, importBatchId, cb);
 }
