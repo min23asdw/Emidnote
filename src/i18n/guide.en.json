@@ -1,0 +1,113 @@
+{
+  "fromMail": {
+    "title": "No files yet? Take them from the e-mails Dime sent you",
+    "lead": "Dime e-mails a PDF confirmation note for every trade. Pick the mailbox you use with Dime and follow the guide.",
+    "gmail": "Import from Gmail",
+    "gmailSub": "10 steps with pictures, ~5 min",
+    "outlook": "Import from Outlook",
+    "outlookSub": "Outlook / Hotmail is not supported yet; see the alternatives",
+    "soon": "Not supported yet",
+    "recommended": "Recommended"
+  },
+  "back": "Back to Import",
+  "zoom": "Enlarge picture",
+  "close": "Close",
+  "copy": "Copy",
+  "copied": "Copied",
+  "stepN": "Step {{n}}",
+  "gmail": {
+    "title": "Import from Gmail",
+    "lead": "Gather the confirmation e-mails Dime sent you into one file, then bring it to the Import page.",
+    "chips": {
+      "time": "~5 min",
+      "private": "Data stays on your device"
+    },
+    "part1": {
+      "title": "Label in Gmail",
+      "note": "once only"
+    },
+    "part2": {
+      "title": "Export with Google Takeout"
+    },
+    "part3": {
+      "title": "Download and import"
+    },
+    "s1": {
+      "action": "Search for Dime's e-mails, then click the **search options** icon (the sliders at the end of the search box)",
+      "alt": "Gmail search box and the search options button",
+      "open": "Open Gmail"
+    },
+    "s2": {
+      "action": "Click **Create filter**",
+      "alt": "Create filter button"
+    },
+    "s3": {
+      "action": "Tick **Apply the label**, choose **Dime**, and tick **Also apply filter to matching conversations** → **Create filter**",
+      "warn": "Don't skip the last box, or older e-mails get no label",
+      "alt": "Filter options: Apply the label Dime and Also apply filter to matching conversations ticked",
+      "sub": "First time: **New label…** → **Dime** → **Create**",
+      "subAlt": "New label dialog named Dime"
+    },
+    "s5": {
+      "action": "Open Google Takeout → **Deselect all**",
+      "open": "Open Takeout",
+      "alt": "Deselect all button"
+    },
+    "s6": {
+      "action": "Tick **Mail** → click **All Mail data included**",
+      "alt": "Mail row in Google Takeout"
+    },
+    "s7": {
+      "action": "Untick **Include all messages in Mail** → choose only **Dime** → **OK**",
+      "warn": "Leave it ticked and you get the whole mailbox: a big file and a long wait",
+      "alt": "Mail content options with only Dime"
+    },
+    "s8": {
+      "action": "Scroll to the end, click **Next step**",
+      "alt": "Next step button"
+    },
+    "s9": {
+      "action": "Keep the defaults, click **Create export**",
+      "alt": "Create export button"
+    },
+    "s10": {
+      "action": "Wait 2–3 min for Google's e-mail → its button → **Download**",
+      "alt": "E-mail saying the data is ready"
+    },
+    "s11": {
+      "action": "Unzip (Windows: right-click → **Extract All** · Mac: double-click) and find the file ending in **.mbox** in the **Takeout** folder",
+      "password": "PDF password = date of birth, **Gregorian year**, 8 digits, e.g. 30041991",
+      "go": "Go to Import",
+      "alt": "Zip file extracted to a folder",
+      "done": "On the Import page drop the .mbox in the box → enter the PDF password → your trades appear · importing again never counts twice"
+    },
+    "next": "Next time new e-mails are labelled already: start at step 4.",
+    "help": {
+      "title": "Stuck?",
+      "noLabel": "No Dime label in Takeout: redo step 3",
+      "account": "Still no label: check Takeout uses the same Google account you labelled",
+      "noMail": "No e-mail after a long wait: check progress on takeout.google.com; it can take hours",
+      "relogin": "Google asks for your password when downloading: that's normal",
+      "expired": "Download link expired (7 days): create a new export from step 4",
+      "noMbox": "Can't find the .mbox: search the extracted folder for .mbox",
+      "zip": "The Import page doesn't take .zip yet: unzip first"
+    }
+  },
+  "outlook": {
+    "title": "Import from Outlook",
+    "badge": "Not supported yet",
+    "lead": "Exporting all of Dime's e-mails from Outlook / Hotmail at once isn't possible yet.",
+    "why": "Microsoft has no service like Google Takeout that exports chosen e-mails as an .mbox file. Outlook's mailbox export is a .pst file, which EmidNote can't read yet.",
+    "meanwhile": "Meanwhile, two ways",
+    "pdf": {
+      "title": "Download the attached PDFs yourself",
+      "body": "Search for no-reply@dime.co.th in Outlook, open each e-mail and download its PDF into one folder, then drop the whole folder on the Import page. Fine for a few e-mails."
+    },
+    "eml": {
+      "title": "Save the e-mails as .eml files",
+      "body": "In Outlook on the web, open an e-mail from Dime → ⋯ menu → Download (save as .eml). EmidNote reads .eml files, including Dime's cancellation notices that carry no PDF."
+    },
+    "gmailToo": "If a Gmail account also receives Dime's e-mails, the Gmail guide is much faster.",
+    "toGmail": "See the Gmail guide"
+  }
+}

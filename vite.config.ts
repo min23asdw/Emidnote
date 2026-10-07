@@ -59,7 +59,7 @@ export default defineConfig({
       },
       workbox: {
         // Precache everything, workers and fonts included, so the app runs offline (spec §2 PWA row).
-        globPatterns: ['**/*.{js,mjs,css,html,png,svg,woff2,woff,json}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,svg,webp,woff2,woff,json}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: '/index.html',
       },

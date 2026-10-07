@@ -19,6 +19,8 @@ const seedTag = `${DEMO_VERSION}|${CLASSIFIER_VERSION}`;
 const NOTES = import.meta.glob<string>('./files/*.pdf', { query: '?inline', import: 'default' });
 
 async function noteFiles(): Promise<File[]> {
+  // Generated before dev/build (`npm run demo:files`), not kept in git. Without them the demo would look empty.
+  if (Object.keys(NOTES).length === 0) throw new Error('demo notes missing: run `npm run demo:files`');
   return Promise.all(
     Object.entries(NOTES).map(async ([path, load]) => {
       const url = await load();

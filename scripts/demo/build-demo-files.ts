@@ -1,8 +1,9 @@
 /**
  * Writes the demo's Dime! confirmation notes (fake data only) to src/features/demo/files/. The tour imports them into
  * the demo database with the real import pipeline, so every page shows what an import of real notes would show.
+ * The folder is not in git: `predev` and `prebuild` run this (about a second), so a fresh clone builds as before.
  *
- *   npx tsx scripts/demo/build-demo-files.ts
+ *   npm run demo:files
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,8 +33,8 @@ async function main(): Promise<void> {
     const bytes = await buildNote(built);
     const name = `Dime_offshore_confirmationNote_${n.note.inv}.pdf`;
     fs.writeFileSync(path.join(OUT, name), bytes);
-    console.log(`${name}  ${bytes.length} bytes`);
   }
+  console.log(`demo notes: ${DEMO_NOTES.length} files in ${path.relative(process.cwd(), OUT)}`);
 }
 
 await main();

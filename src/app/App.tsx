@@ -16,6 +16,12 @@ const TransactionsPage = lazy(() =>
 const ReviewPage = lazy(() => import('@/features/review/ReviewPage').then((m) => ({ default: m.ReviewPage })));
 import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
 const TaxPage = lazy(() => import('@/features/tax/TaxPage').then((m) => ({ default: m.TaxPage })));
+const GmailGuidePage = lazy(() =>
+  import('@/features/import/guide/GmailGuidePage').then((m) => ({ default: m.GmailGuidePage })),
+);
+const OutlookGuidePage = lazy(() =>
+  import('@/features/import/guide/OutlookGuidePage').then((m) => ({ default: m.OutlookGuidePage })),
+);
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 const page = (node: ReactNode) => (
@@ -30,6 +36,9 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'import', element: page(<ImportPage />) },
+      // How to get the files out of the mailbox Dime writes to (user feedback).
+      { path: 'import/gmail', element: page(<GmailGuidePage />) },
+      { path: 'import/outlook', element: page(<OutlookGuidePage />) },
       {
         path: 'transactions',
         element: page(

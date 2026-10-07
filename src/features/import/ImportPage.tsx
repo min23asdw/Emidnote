@@ -15,6 +15,7 @@ import { takePendingFiles } from './pendingFiles';
 import { ImportDone } from './ImportDone';
 import { PasswordDialog } from './PasswordDialog';
 import { FileQueue } from './FileQueue';
+import { FromMail } from './guide/FromMail';
 
 type Phase = 'idle' | 'running' | 'done' | 'error';
 type MailProgress = { bytesRead: number; totalBytes: number } & EmailStats;
@@ -179,6 +180,7 @@ export function ImportPage() {
         <p className="mt-1 text-muted-foreground">{t('import.intro')}</p>
       </div>
 
+      {phase === 'idle' && <FromMail />}
       {phase !== 'done' && <WhatToImport />}
 
       {phase === 'done' && report && <ImportDone report={report} onAgain={() => setPhase('idle')} />}
