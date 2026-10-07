@@ -264,7 +264,26 @@ test('M9: the yearly totals from the Dime app are compared with the records', as
   await expect(card.getByTestId('annual-status-sentOutTHB')).toHaveText('ยังไม่กรอก');
   await expect(card.getByTestId('annual-hint-broughtIn')).toContainText('$300.00');
   await page.reload();
-  await expect(page.getByTestId('annual-sentOutUSD')).toHaveValue('1000');
+  await expect(page.getByTestId('annual-sentOutUSD')).toHaveValue('1,000');
+});
+
+test('amount fields group thousands as you type and hand back the bare number', async ({ page }) => {
+  await importNotes(page);
+  await page.goto('/tax?tool=annual');
+  const field = page.getByTestId('annual-card').getByTestId('annual-sentOutUSD');
+  await expect(field).toHaveAttribute('inputmode', 'decimal');
+  await field.pressSequentially('1234567.5');
+  await expect(field).toHaveValue('1,234,567.5');
+  // the caret stays after the digit typed in the middle, not thrown to the end
+  await field.press('Home');
+  await field.press('ArrowRight');
+  await field.pressSequentially('9');
+  await expect(field).toHaveValue('19,234,567.5');
+  await field.press('ArrowRight');
+  await field.press('Backspace'); // right after a comma: removes the 9, not the comma
+  await expect(field).toHaveValue('1,234,567.5');
+  await field.fill('2,500,000'); // a pasted amount with commas is accepted
+  await expect(field).toHaveValue('2,500,000');
 });
 
 test('M9: Dime! Save and FCD statements are imported in step 2 and feed the money sent abroad', async ({ page }) => {

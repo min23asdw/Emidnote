@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getCoreRowModel,
@@ -92,10 +92,12 @@ export function useTxTable(rows: readonly TxRow[], init: TxTableInit = {}): TxTa
   const [filters, setFilters] = useState<ColumnFiltersState>(init.filters ?? []);
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
+  // The box shows each key at once; filtering every row follows in a render React can drop for the next key.
+  const deferredSearch = useDeferredValue(search);
   // Search and the excluded toggle run before TanStack: its global filter would call the matcher once per column.
   const base = useMemo(
-    () => rows.filter((r) => (prefs.showExcluded || !r.excludedReason) && globalMatch(r, search)),
-    [rows, prefs.showExcluded, search],
+    () => rows.filter((r) => (prefs.showExcluded || !r.excludedReason) && globalMatch(r, deferredSearch)),
+    [rows, prefs.showExcluded, deferredSearch],
   );
   // Auto-fit every column to all rows (not just the filtered ones, so widths don't jump while filtering).
   const { t } = useTranslation();

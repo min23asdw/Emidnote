@@ -2,6 +2,7 @@ import { useMemo, useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Money2, SourceDocument, Transaction } from '@/domain/types';
 import { Button } from '@/components/ui/button';
+import { NumberInput } from '@/components/ui/number-input';
 import { validateParse } from '@/parsers/validate';
 import { isAmount } from '@/parsers/numbers';
 import { rederive } from '@/parsers/dime/rows';
@@ -47,6 +48,7 @@ function fromRow(r: Transaction): Values {
 }
 
 const money = (c: string, t: string): Money2 => ({ ccy: c, thb: t === '' ? null : t });
+const ROW_INPUT = 'num mt-0.5 h-10 w-full rounded-lg border bg-background px-2 text-sm';
 const NUMERIC: Field[] = ['units', 'unitPrice', 'grossC', 'grossT', 'feeC', 'feeT', 'whtC', 'whtT', 'totalC', 'totalT'];
 
 interface RowFormProps {
@@ -127,13 +129,21 @@ export function RowForm({ doc, row, onSave, onCancel }: RowFormProps) {
   const input = (f: keyof Values, label: string, extra = '') => (
     <label className={`block text-xs ${extra}`}>
       <span className="text-muted-foreground">{label}</span>
-      <input
-        className="num mt-0.5 h-10 w-full rounded-lg border bg-background px-2 text-sm"
-        name={f}
-        value={v[f]}
-        inputMode={NUMERIC.includes(f as Field) ? 'decimal' : 'text'}
-        onChange={(e) => setV((old) => ({ ...old, [f]: e.target.value }))}
-      />
+      {NUMERIC.includes(f as Field) ? (
+        <NumberInput
+          className={ROW_INPUT}
+          name={f}
+          value={v[f]}
+          onValueChange={(raw) => setV((old) => ({ ...old, [f]: raw }))}
+        />
+      ) : (
+        <input
+          className={ROW_INPUT}
+          name={f}
+          value={v[f]}
+          onChange={(e) => setV((old) => ({ ...old, [f]: e.target.value }))}
+        />
+      )}
     </label>
   );
   const pair = (c: Field, th: Field, label: string) => (

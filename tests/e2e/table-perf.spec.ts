@@ -168,4 +168,34 @@ test('20,000 rows scroll at ~60fps', async ({ page }) => {
   expect((await th.boundingBox())!.width).toBeGreaterThan(before + 150);
   expect(drag.long.filter((d) => d > 100)).toEqual([]);
   expect(drag.p95).toBeLessThan(34);
+
+  // Typing in the search box: every key filters all rows, but the box itself must keep up with the fingers.
+  const box = page.getByTestId('tx-search');
+  await box.click();
+  await page.evaluate(() => {
+    const w = window as unknown as { __keys: number[]; __long: number[] };
+    w.__keys = [];
+    w.__long = [];
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => w.__long.push(e.duration))).observe({
+      type: 'longtask',
+      buffered: false,
+    });
+    // Event Timing (what INP is built on): from the key press to the next paint, so it shows when the typed
+    // character appears, not when the deferred filtering behind it is done.
+    new PerformanceObserver((l) =>
+      l.getEntries().forEach((e) => e.name.startsWith('key') && w.__keys.push(e.duration)),
+    ).observe({ type: 'event', durationThreshold: 16, buffered: false } as PerformanceObserverInit);
+  });
+  await box.pressSequentially('NVDA 10', { delay: 60 });
+  await expect(page.getByTestId('tx-count')).not.toHaveAttribute('data-rows', String(ROWS));
+  await page.waitForTimeout(300); // event entries are reported after the paint
+  const typing = await page.evaluate(() => {
+    const w = window as unknown as { __keys: number[]; __long: number[] };
+    const sorted = [...w.__keys].sort((a, b) => a - b);
+    return { median: sorted[sorted.length >> 1] ?? 0, worst: sorted.at(-1) ?? 0, long: w.__long };
+  });
+  console.log(
+    `search typing (key to paint, entries over 16ms): median ${typing.median.toFixed(1)}ms, worst ${typing.worst.toFixed(1)}ms per key, long tasks ${typing.long.map(Math.round).join(',') || 0}`,
+  );
+  expect(typing.worst, 'search: keydown to painted character').toBeLessThan(50);
 });

@@ -4,6 +4,7 @@ import type { ColumnFiltersState, Table } from '@tanstack/react-table';
 import { columnByKey, TX_COLUMNS } from '@/export/columns';
 import type { TxRow } from '@/export/txRows';
 import { cn } from '@/lib/cn';
+import { NumberInput } from '@/components/ui/number-input';
 import { emptyFilter, isEmptyFilter, type FilterValue } from './filters';
 
 interface FilterPanelProps {
@@ -77,22 +78,20 @@ export function FilterPanel({ table, base, filters, setFilters }: FilterPanelPro
               )}
               {v.kind === 'num' && (
                 <div className="flex items-center gap-1">
-                  <input
+                  <NumberInput
                     className={input}
-                    inputMode="decimal"
                     aria-label={`${label} ${t('tx.filter.min')}`}
                     placeholder={t('tx.filter.min')}
                     value={v.min ?? ''}
-                    onChange={(e) => set(c.key, { ...v, min: e.target.value })}
+                    onValueChange={(raw) => set(c.key, { ...v, min: raw })}
                   />
                   <span aria-hidden>–</span>
-                  <input
+                  <NumberInput
                     className={input}
-                    inputMode="decimal"
                     aria-label={`${label} ${t('tx.filter.max')}`}
                     placeholder={t('tx.filter.max')}
                     value={v.max ?? ''}
-                    onChange={(e) => set(c.key, { ...v, max: e.target.value })}
+                    onValueChange={(raw) => set(c.key, { ...v, max: raw })}
                   />
                 </div>
               )}

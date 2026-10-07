@@ -13,6 +13,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, FlaskConical, Info, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { ungroupNumber } from '@/lib/numberInput';
+import { NumberInput } from '@/components/ui/number-input';
 
 export { pct, thb, usd, yearLabel } from './fmt';
 
@@ -151,22 +153,33 @@ export function Field({
   const decimal = props.inputMode === 'decimal';
   const onBlur = (e: FocusEvent<HTMLInputElement>) => {
     props.onBlur?.(e);
-    const tidy = tidyNumber(e.target.value);
+    if (!decimal) return;
+    const raw = ungroupNumber(e.target.value);
+    const tidy = tidyNumber(raw);
     // The forms only read target.value, so a minimal event is enough.
-    if (decimal && tidy !== e.target.value)
-      props.onChange?.({ target: { value: tidy } } as ChangeEvent<HTMLInputElement>);
+    if (tidy !== raw) props.onChange?.({ target: { value: tidy } } as ChangeEvent<HTMLInputElement>);
   };
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
+  const shared = {
+    className: cn(FIELD, decimal && 'num', error && 'border-danger ring-1 ring-danger'),
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': describedBy,
+    onBlur,
+  };
   return (
     <label className={cn('block text-sm', className)}>
       <span className="text-muted-foreground">{label}</span>
-      <input
-        {...props}
-        className={cn(FIELD, decimal && 'num', error && 'border-danger ring-1 ring-danger')}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        onBlur={onBlur}
-      />
+      {decimal ? (
+        // Amounts show thousands separators but hand the forms the bare number.
+        <NumberInput
+          {...props}
+          {...shared}
+          value={String(props.value ?? '')}
+          onValueChange={(raw) => props.onChange?.({ target: { value: raw } } as ChangeEvent<HTMLInputElement>)}
+        />
+      ) : (
+        <input {...props} {...shared} />
+      )}
       {hint && (
         <span id={`${id}-hint`} className="mt-0.5 block text-xs text-muted-foreground">
           {hint}
