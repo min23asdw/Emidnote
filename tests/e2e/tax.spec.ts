@@ -48,13 +48,12 @@ async function addDividend(page: Page, d: { symbol: string; date: string; gross:
   await expect(page.getByTestId('div-form')).toBeHidden();
 }
 
-test('Tax is disabled until documents are imported, then opens on the summary and the steps', async ({ page }) => {
-  await expect(page.getByTestId('nav-tax-disabled')).toHaveAttribute('aria-disabled', 'true');
-  await page.goto('/tax');
-  await expect(page.getByTestId('tax-gate')).toBeVisible();
+test('Tax shows the demo until documents are imported, then opens on the summary and the steps', async ({ page }) => {
+  await expect(page.getByTestId('nav-tax-demo')).toBeVisible();
   await importNotes(page);
-  await expect(page.getByTestId('nav-tax-disabled')).toHaveCount(0);
+  await expect(page.getByTestId('nav-tax-demo')).toHaveCount(0);
   await page.getByRole('link', { name: 'ภาษี' }).click();
+  await expect(page.getByTestId('demo-banner')).toHaveCount(0);
   await expect(page.getByTestId('tax-summary')).toBeVisible();
   // nothing entered yet: steps 1 and 2 are open and waiting
   await expect(page.getByTestId('step-year')).toHaveAttribute('open', '');
@@ -210,8 +209,9 @@ test('invested / sold / cost on the Transactions page: every sale with both rate
   await expect(page.getByTestId('import-summary')).toBeVisible();
   // no transfers recorded: principal comes from the purchases
   await page.goto('/tax');
-  await expect(page.getByTestId('tax-principal')).toContainText('ประมาณจากการซื้อ');
-  await expect(page.getByTestId('principal-estimate')).toBeVisible();
+  // the summary shows what can come home tax-free; step 2 says principal was estimated from the purchases
+  await expect(page.getByTestId('tax-abroad')).toContainText('นำกลับได้โดยไม่เสียภาษี');
+  await expect(page.getByTestId('principal-estimate')).toContainText('ประมาณจากใบยืนยัน');
   // the tool moved to the Transactions page (user feedback); old links follow it
   await expect(page.getByTestId('tax-tool-sales')).toHaveCount(0);
   await page.goto('/tax?tool=sales');
@@ -283,7 +283,11 @@ test('M9: Dime! Save and FCD statements are imported in step 2 and feed the mone
   await expect(card).toContainText('Dime! FCD');
   // 2 KKAPI top-ups + 2 FCD → Dime transfers; the rest are not foreign investment money
   await expect(card.getByTestId('deposit-summary')).toContainText('ใช้ 4 รายการ');
-  await expect(card.getByTestId('deposit-summary')).toContainText('แลกเงินระหว่าง Save กับ FCD 2');
+  // what was skipped and why sits behind the ⓘ
+  await card.getByTestId('deposit-summary-info').click();
+  await expect(card.getByTestId('deposit-summary-info-text')).toContainText('แลกเงินระหว่าง Save กับ FCD 2');
+  await page.keyboard.press('Escape');
+  await expect(card.getByTestId('deposit-summary-info-text')).toHaveCount(0);
   await expect(page.getByTestId('deposit-review')).toHaveCount(0);
   // the derived rows are listed, read-only, next to what the user records
   const table = page.getByTestId('move-table');
@@ -298,7 +302,10 @@ test('M9: Dime! Save and FCD statements are imported in step 2 and feed the mone
   await openStep(page, 'step-money');
   await expect(page.getByTestId('deposit-import')).not.toHaveAttribute('open', '');
   await expect(page.getByTestId('deposit-import')).toContainText('นำเข้ารายการเดินบัญชีเพิ่ม');
-  await expect(page.getByTestId('step-money')).toContainText('รายการจริงแทนเงินต้นประมาณการ');
+  await page.getByTestId('deposit-info').click();
+  await expect(page.getByTestId('deposit-info-text')).toContainText('รายการจริงแทนเงินต้นประมาณการ');
+  // the tip opens inside the step without folding it
+  await expect(page.getByTestId('step-money')).toHaveAttribute('open', '');
   // the cross-checks tool reads the same statements
   await page.goto('/tax?tool=checks');
   const checks = page.getByTestId('checks');
@@ -419,4 +426,14 @@ test('fits a 360px phone without horizontal scroll @mobile', async ({ page }) =>
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow, tool).toBeLessThanOrEqual(0);
   }
+  // an open ⓘ near the right edge stays on screen
+  await page.goto('/tax');
+  const tip = page.getByTestId('step-money-info');
+  await tip.click();
+  const text = page.getByTestId('step-money-info-text');
+  await expect(text).toBeVisible();
+  const box = (await text.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

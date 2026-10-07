@@ -20,4 +20,6 @@ test-results/
 .env*
 !.env.example
 tests/e2e/.fixtures/
+# demo notes: generated before dev/build by `npm run demo:files` (fake data, see DECISIONS.md)
+src/features/demo/files/
 *.tsbuildinfo

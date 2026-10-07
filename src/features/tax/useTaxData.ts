@@ -99,7 +99,12 @@ export function useTaxData({ reuseLast = false }: { reuseLast?: boolean } = {}):
         readDataRev(db),
       ]),
     ]);
-    return { raw: { ...records, settings, fx } satisfies TaxRaw, version: counts.join(':') };
+    // The database's name is part of the version: demo and real data never pass for each other (tour).
+    return {
+      raw: { ...records, settings, fx } satisfies TaxRaw,
+      db: db.name,
+      version: `${db.name}|${counts.join(':')}`,
+    };
   });
   const draftTwoYear = useTaxSession((s) => s.draftTwoYear);
   const today = todayBangkok();
@@ -111,6 +116,7 @@ export function useTaxData({ reuseLast = false }: { reuseLast?: boolean } = {}):
     let current = true;
     const { movements, dividends, taxYears, settings, fx } = raw.raw;
     const source: TaxData['source'] = {
+      db: raw.db,
       version: raw.version,
       input: { movements, dividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
     };

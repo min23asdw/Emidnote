@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { KeyRound, LockKeyhole } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { getDb } from '@/db/dexie';
+import { getRealDb } from '@/db/dexie';
 import { disableEncryption, enableEncryption, MIN_PASSPHRASE } from '@/db/encryption';
 import { announceVaultChange, lockNow, useVault } from '@/app/vaultState';
 import { useImportBusy } from '@/features/import/importBusy';
@@ -34,8 +34,8 @@ export function EncryptionCard() {
       const progress = (done: number, total: number) => setWork({ on, done, total });
       // Other tabs reload as soon as the switch starts, so none of them writes into the rewrite.
       const opts = { onProgress: progress, onStarted: announceVaultChange };
-      if (on) await enableEncryption(getDb(), pass, opts);
-      else await disableEncryption(getDb(), opts);
+      if (on) await enableEncryption(getRealDb(), pass, opts);
+      else await disableEncryption(getRealDb(), opts);
       setPass('');
       setAgain('');
       setAck(false);

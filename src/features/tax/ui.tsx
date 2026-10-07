@@ -1,5 +1,9 @@
 import {
+  useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
+  useState,
   type ChangeEvent,
   type FocusEvent,
   type InputHTMLAttributes,
@@ -11,6 +15,112 @@ import { AlertTriangle, FlaskConical, Info, ShieldAlert } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 export { pct, thb, usd, yearLabel } from './fmt';
+
+const TIP_GAP = 16;
+const TIP_WIDTH = 320;
+
+/**
+ * An ⓘ that shows an explanation when tapped (user feedback: "พวก detail ทำเป็น tooltip ที่กดแล้วแสดง"). Tap, not
+ * hover, so it works on phones; Esc or a tap elsewhere closes it. The panel is placed under the button and kept on
+ * screen, so it never adds a horizontal scroll at 360px. Safe inside a <summary>: the tap does not fold the step.
+ */
+export function InfoTip({ children, label, testId }: { children: ReactNode; label?: string; testId?: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [shift, setShift] = useState(0);
+  const [width, setWidth] = useState(TIP_WIDTH);
+  const id = useId();
+  const box = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !button.current) return;
+    const left = button.current.getBoundingClientRect().left;
+    // clientWidth, not innerWidth: on phones innerWidth can report a zoomed-out layout wider than the screen.
+    const screen = document.documentElement.clientWidth;
+    const w = Math.min(TIP_WIDTH, screen - 2 * TIP_GAP);
+    const clamped = Math.min(Math.max(left - 8, TIP_GAP), screen - w - TIP_GAP);
+    setWidth(w);
+    setShift(clamped - left);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <span ref={box} className="relative inline-flex align-middle">
+      <button
+        ref={button}
+        type="button"
+        aria-label={label ?? t('tax.info')}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={(e) => {
+          // inside a <summary> the tap must not fold the step
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className={cn(
+          '-my-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+          open && 'bg-muted text-foreground',
+        )}
+        data-testid={testId}
+      >
+        <Info className="size-4" aria-hidden />
+      </button>
+      {open && (
+        <span
+          id={id}
+          role="note"
+          className="absolute top-full z-30 mt-1 block space-y-2 rounded-lg border bg-card p-3 text-left text-sm font-normal whitespace-normal text-foreground shadow-lg"
+          style={{ left: shift, width }}
+          onClick={(e) => e.stopPropagation()}
+          data-testid={testId ? `${testId}-text` : undefined}
+        >
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** A heading with its explanation behind an ⓘ instead of a paragraph under it. */
+export function TitleInfo({
+  as: Tag = 'h3',
+  title,
+  info,
+  className,
+  testId,
+}: {
+  as?: 'h2' | 'h3' | 'span';
+  title: ReactNode;
+  info: ReactNode;
+  className?: string;
+  testId?: string;
+}) {
+  return (
+    <Tag className={cn('flex items-center gap-1 font-semibold', className)}>
+      <span>{title}</span>
+      <InfoTip testId={testId}>{info}</InfoTip>
+    </Tag>
+  );
+}
 
 /**
  * M9: where principal came from. Statements cover a period, so principal can be part recorded, part estimated; the

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from '@/db/dexie';
+import { getRealDb } from '@/db/dexie';
 
 export interface ImportState {
   documents: boolean;
@@ -13,7 +13,8 @@ export interface ImportState {
  */
 export function useImportState(): ImportState | undefined {
   return useLiveQuery(async () => {
-    const db = getDb();
+    // Always the user's own database: this decides whether a page shows the demo (tour).
+    const db = getRealDb();
     const [documents, notices] = await Promise.all([db.documents.count(), db.cancellations.count()]);
     return { documents: documents > 0, notices: notices > 0 };
   });

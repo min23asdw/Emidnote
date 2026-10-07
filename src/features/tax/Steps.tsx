@@ -10,7 +10,7 @@ import { YearForm } from './OverviewTab';
 import { MovementSection } from './RemitTab';
 import { CreditCard, DividendList } from './DividendsTab';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Note, principalKind, thb, usd, yearLabel } from './ui';
+import { InfoTip, Note, principalKind, thb, usd, yearLabel } from './ui';
 
 interface StepProps {
   n: number;
@@ -20,6 +20,8 @@ interface StepProps {
   summary: string;
   /** Shown above the content when something needs fixing in this step. */
   alert?: ReactNode;
+  /** What the step is about, behind an ⓘ next to the title (user feedback: too many paragraphs). */
+  info?: ReactNode;
   testId: string;
   children: ReactNode;
 }
@@ -29,7 +31,7 @@ interface StepProps {
  * summary line and opens on click.
  * A native <details>, so it works by keyboard and screen reader without extra code.
  */
-function Step({ n, title, done, summary, alert, testId, children }: StepProps) {
+function Step({ n, title, done, summary, alert, info, testId, children }: StepProps) {
   const { t } = useTranslation();
   const Icon = done ? CheckCircle2 : Circle;
   // Folded only if it was already done when the page opened; finishing a step must not close it under the user's
@@ -54,9 +56,12 @@ function Step({ n, title, done, summary, alert, testId, children }: StepProps) {
           {done ? <Icon className="size-4" /> : n}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold">
-            {title}
-            <span className="sr-only"> — {done ? t('tax.step.doneSr') : t('tax.step.todoSr')}</span>
+          <span className="flex items-center gap-1 font-semibold">
+            <span>
+              {title}
+              <span className="sr-only"> — {done ? t('tax.step.doneSr') : t('tax.step.todoSr')}</span>
+            </span>
+            {info && <InfoTip testId={`${testId}-info`}>{info}</InfoTip>}
           </span>
           <span className="block text-sm text-muted-foreground">{summary}</span>
         </span>
@@ -113,16 +118,15 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
     estUsd: usd(p.estimatedUSD),
     estThb: thb(p.estimatedTHB),
   };
-  const principalLine = t(`tax.step.principal${kind}`, split);
-  const hasPrincipal = new Decimal(model.principal.totalUSD).gt(0);
+  const hasPrincipal = new Decimal(p.totalUSD).gt(0);
+  // The step's line says only what it asks about: money brought home this year (user feedback: the principal figures
+  // were repeated three times on the page). Principal is explained inside the step.
   const moneySummary =
     confirmedNone && !broughtHome
-      ? `${principalLine} · ${t('tax.step.noHome', { year })}`
+      ? t('tax.step.noHome', { year })
       : moneyDone
-        ? `${principalLine} · ${t('tax.step.homeThisYear', { year, home: usd(sumUSD('USD_TO_THB').toFixed()) })}`
-        : hasPrincipal
-          ? `${principalLine} · ${t('tax.step.addHome')}`
-          : t('tax.step.moneyTodo');
+        ? t('tax.step.homeThisYear', { year, home: usd(sumUSD('USD_TO_THB').toFixed()) })
+        : t('tax.step.moneyTodo');
 
   // ③ dividends of the year (statement estimates and hand-entered)
   const divs = model.dividends.filter((d) => d.payDate.startsWith(String(result.year)));
@@ -158,6 +162,7 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
         title={t('tax.step.money')}
         done={moneyDone}
         summary={moneySummary}
+        info={t('tax.move.intro')}
         testId="step-money"
         alert={
           blocking.length > 0 ? (
@@ -167,14 +172,32 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
           ) : undefined
         }
       >
-        {estimated && (
-          <Note testId="principal-estimate">
-            {t(kind === 'Mixed' ? 'tax.step.estimateNoteMixed' : 'tax.step.estimateNote', split)}
-          </Note>
-        )}
-        <MovementSection data={data} year={result.year} broughtHome={broughtHome} />
+        <MovementSection
+          data={data}
+          year={result.year}
+          broughtHome={broughtHome}
+          principalNote={
+            hasPrincipal ? (
+              <p className="flex items-center gap-1 text-sm" data-testid="principal-estimate">
+                <span>{t(`tax.step.principalShort${kind}`, split)}</span>
+                {estimated && (
+                  <InfoTip testId="principal-info">
+                    {t(kind === 'Mixed' ? 'tax.step.estimateNoteMixed' : 'tax.step.estimateNote', split)}
+                  </InfoTip>
+                )}
+              </p>
+            ) : undefined
+          }
+        />
       </Step>
-      <Step n={3} title={t('tax.step.dividends')} done={divDone} summary={divSummary} testId="step-dividends">
+      <Step
+        n={3}
+        title={t('tax.step.dividends')}
+        done={divDone}
+        summary={divSummary}
+        info={t('tax.div.intro')}
+        testId="step-dividends"
+      >
         <DividendList data={data} />
         <CreditCard result={result} />
       </Step>

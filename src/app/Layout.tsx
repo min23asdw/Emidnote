@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router';
+import { Fragment, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   FileUp,
@@ -25,6 +25,8 @@ import { useImportState } from './useHasDocuments';
 import { useImportBusy } from '@/features/import/importBusy';
 import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
 import { lockNow, useVault } from './vaultState';
+import { DemoStrip } from './DemoStrip';
+import { setDemoActive } from '@/db/dexie';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -48,6 +50,12 @@ export function Layout() {
   const toDecide = useDecideCount();
   const imports = useImportState();
   const importing = useImportBusy((s) => s.busy);
+  // Tour (user feedback): a page that needs documents opens before any import, on the demo database. Decided here,
+  // before the page renders, so every getDb() in it reads the demo data; the key below remounts the page on a switch.
+  const routeKey = useLocation().pathname.split('/')[1] ?? '';
+  const onDemo = (key: string) => NEEDS_DOCUMENTS.has(key) && pageReady(key, imports) === false;
+  const demo = !importing && onDemo(routeKey);
+  setDemoActive(demo);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -123,14 +131,14 @@ export function Layout() {
         </div>
         <nav aria-label="main" className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2">
           {NAV.map(({ to, key, icon: Icon }) =>
-            importing || (NEEDS_DOCUMENTS.has(key) && pageReady(key, imports) === false) ? (
-              // Locked while an import runs (leaving would stop it), or until there is something to show.
+            importing ? (
+              // Locked while an import runs (leaving would stop it).
               <span
                 key={to}
                 role="link"
                 aria-disabled="true"
                 aria-current={importing && key === 'import' ? 'page' : undefined}
-                title={importing ? t('nav.importing') : t('nav.needsImport', { page: t(`nav.${key}`) })}
+                title={t('nav.importing')}
                 className={cn(
                   'relative flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap',
                   importing && key === 'import' ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground/60',
@@ -138,9 +146,7 @@ export function Layout() {
                 data-testid={`nav-${key}-disabled`}
               >
                 <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
-                <span className="sr-only">
-                  ({importing ? t('nav.importing') : t('nav.needsImport', { page: t(`nav.${key}`) })})
-                </span>
+                <span className="sr-only">({t('nav.importing')})</span>
               </span>
             ) : (
               <NavLink
@@ -155,6 +161,14 @@ export function Layout() {
                 }
               >
                 <Icon className="size-4" aria-hidden /> {t(`nav.${key}`)}
+                {onDemo(key) && (
+                  <span
+                    className="rounded-full bg-warn/30 px-1.5 text-[11px] leading-5 font-medium text-foreground/80"
+                    data-testid={`nav-${key}-demo`}
+                  >
+                    {t('demo.chip')}
+                  </span>
+                )}
                 {key === 'review' && toDecide > 0 && (
                   <span
                     className="num rounded-full bg-danger px-1.5 text-xs font-semibold text-danger-foreground"
@@ -169,6 +183,7 @@ export function Layout() {
             ),
           )}
         </nav>
+        {demo && <DemoStrip />}
       </header>
       {update && (
         <div role="status" className="bg-info/15 px-4 py-2 text-center text-sm">
@@ -179,7 +194,9 @@ export function Layout() {
         </div>
       )}
       <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6">
-        <Outlet />
+        <Fragment key={demo ? 'demo' : 'own'}>
+          <Outlet />
+        </Fragment>
       </main>
       <footer className="border-t px-4 py-4 text-center text-xs text-muted-foreground">{t('app.disclaimer')}</footer>
     </div>

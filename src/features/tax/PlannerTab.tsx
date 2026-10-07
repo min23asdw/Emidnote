@@ -4,23 +4,16 @@ import Decimal from 'decimal.js';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
-import { cn } from '@/lib/cn';
 import { taxTable } from '@/domain/tax/brackets';
 import { dividendCoveredByCredit, planScenarios, type FillYear, type Scenario } from '@/domain/tax/optimizer';
 import type { TaxYearResult } from '@/domain/tax/model';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Field, Note, pct, Select, SimpleTable, thb, yearLabel } from './ui';
+import { Field, InfoTip, Note, pct, Select, SimpleTable, thb, yearLabel } from './ui';
+import { abroadUSD, defaultFx, Legend, SplitBar } from './AbroadSplit';
 
 const DEC = /^\d*(\.\d*)?$/;
 /** A complete number: what DEC lets through while typing ("", ".", "5.") is not. */
 const NUM = /^\d+(\.\d+)?$/;
-
-/** The latest rate the user actually saw: last remittance, else the last offshore trade. */
-function defaultFx(data: TaxData): string {
-  const a = [...data.model.allocation.allocations].reverse().find((x) => new Decimal(x.fx).gt(0));
-  if (a) return new Decimal(a.fx).toFixed(2);
-  return data.model.lastTradeFx ? new Decimal(data.model.lastTradeFx).toFixed(2) : '';
-}
 
 /**
  * "Planner" (spec §7.5), written to be read top to bottom: what is still abroad, one question (how much do you want
@@ -37,13 +30,7 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
   const [span, setSpan] = useState(3);
   const [needNow, setNeedNow] = useState('');
 
-  const { exemptUSD, incomeUSD } = useMemo(() => {
-    const b = model.balances;
-    return {
-      exemptUSD: new Decimal(b.PRE2024).plus(b.PRINCIPAL).toFixed(),
-      incomeUSD: new Decimal(b.GAIN).plus(b.DIV).plus(b.INTEREST).toFixed(),
-    };
-  }, [model.balances]);
+  const { exemptUSD, incomeUSD } = useMemo(() => abroadUSD(data), [data]);
   const fxOk = NUM.test(fx) && new Decimal(fx).gt(0);
   const exemptTHB = fxOk ? new Decimal(exemptUSD).mul(fx) : null;
   const incomeTHB = fxOk ? new Decimal(incomeUSD).mul(fx) : null;
@@ -100,33 +87,36 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-3" data-testid="plan-abroad">
-        <CardTitle>{t('tax.plan.abroadTitle')}</CardTitle>
-        {totalTHB === null ? (
-          <Note tone="warn">{t('tax.plan.fxMissing')}</Note>
-        ) : totalTHB.isZero() ? (
-          <Note>{t(listedMovements(data).length > 0 ? 'tax.plan.abroadSpent' : 'tax.plan.abroadEmpty')}</Note>
-        ) : (
-          <>
-            <SplitBar exempt={exemptTHB!} taxable={incomeTHB!} />
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Legend
-                tone="exempt"
-                label={t('tax.plan.abroadExempt')}
-                sub={t('tax.plan.abroadExemptSub')}
-                value={exemptTHB!}
-              />
-              <Legend
-                tone="taxable"
-                label={t('tax.plan.abroadIncome')}
-                sub={t('tax.plan.abroadIncomeSub')}
-                value={incomeTHB!}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">{t('tax.plan.abroadNote', { fx })}</p>
-          </>
-        )}
-      </Card>
+      {/* The split itself is in the summary above (user feedback: shown twice); here only what blocks it. */}
+      {(totalTHB === null || totalTHB.isZero()) && (
+        <Card className="space-y-3" data-testid="plan-abroad">
+          <CardTitle>{t('tax.plan.abroadTitle')}</CardTitle>
+          {totalTHB === null ? (
+            <Note tone="warn">{t('tax.plan.fxMissing')}</Note>
+          ) : totalTHB.isZero() ? (
+            <Note>{t(listedMovements(data).length > 0 ? 'tax.plan.abroadSpent' : 'tax.plan.abroadEmpty')}</Note>
+          ) : (
+            <>
+              <SplitBar exempt={exemptTHB!} taxable={incomeTHB!} />
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Legend
+                  tone="exempt"
+                  label={t('tax.plan.abroadExempt')}
+                  sub={t('tax.plan.abroadExemptSub')}
+                  value={exemptTHB!}
+                />
+                <Legend
+                  tone="taxable"
+                  label={t('tax.plan.abroadIncome')}
+                  sub={t('tax.plan.abroadIncomeSub')}
+                  value={incomeTHB!}
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">{t('tax.plan.abroadNote', { fx })}</p>
+            </>
+          )}
+        </Card>
+      )}
 
       <Card className="space-y-3">
         <CardTitle>{t('tax.plan.ask')}</CardTitle>
@@ -207,51 +197,19 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
         </div>
       )}
 
-      <Note>
-        {dividendCoveredByCredit(result.planBase, taxTable(result.year).table.brackets)
-          ? t('tax.plan.divCovered')
-          : t('tax.plan.divNotCovered')}
-      </Note>
-      <Note tone="warn">{t('tax.plan.atm')}</Note>
-      <p className="text-xs text-muted-foreground">{t('tax.plan.assume')}</p>
-    </div>
-  );
-}
-
-/** Two-part bar: green = not income, amber = income. Labels sit beside it, so colour is never the only cue. */
-function SplitBar({ exempt, taxable }: { exempt: Decimal; taxable: Decimal }) {
-  const total = exempt.plus(taxable);
-  const share = total.gt(0) ? exempt.div(total).mul(100).toNumber() : 0;
-  return (
-    <div className="flex h-4 overflow-hidden rounded-full bg-muted" aria-hidden>
-      <div className="bg-positive" style={{ width: `${share}%` }} />
-      <div className="bg-warn" style={{ width: `${100 - share}%` }} />
-    </div>
-  );
-}
-
-function Legend({
-  tone,
-  label,
-  sub,
-  value,
-}: {
-  tone: 'exempt' | 'taxable';
-  label: string;
-  sub: string;
-  value: Decimal;
-}) {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border bg-background p-3">
-      <span
-        className={cn('mt-1.5 size-3 shrink-0 rounded-full', tone === 'exempt' ? 'bg-positive' : 'bg-warn')}
-        aria-hidden
-      />
-      <div className="min-w-0">
-        <div className="text-sm">{label}</div>
-        <div className="num text-lg font-semibold">{thb(value.toFixed())}</div>
-        <div className="text-xs text-muted-foreground">{sub}</div>
-      </div>
+      {/* Background to the answer, one tap away (user feedback: three notes under every plan). */}
+      <p className="flex items-center gap-1 text-sm text-muted-foreground">
+        <span>{t('tax.plan.notesShort')}</span>
+        <InfoTip testId="plan-notes">
+          <span className="block">
+            {dividendCoveredByCredit(result.planBase, taxTable(result.year).table.brackets)
+              ? t('tax.plan.divCovered')
+              : t('tax.plan.divNotCovered')}
+          </span>
+          <span className="block">{t('tax.plan.atm')}</span>
+          <span className="block">{t('tax.plan.assume')}</span>
+        </InfoTip>
+      </p>
     </div>
   );
 }

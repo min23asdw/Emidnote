@@ -12,7 +12,7 @@ import type { Dividend } from '@/domain/tax/types';
 import { dividendsWithoutTreaty } from '@/domain/tax/w8ben';
 import { deleteDividend, newId, saveDividend, TaxInputError } from './taxStore';
 import type { TaxData } from './useTaxData';
-import { Field, Note, pct, ScrollBox, SimpleTable, Stat, thb, usd, yearLabel } from './ui';
+import { Field, InfoTip, Note, pct, ScrollBox, SimpleTable, Stat, thb, TitleInfo, usd, yearLabel } from './ui';
 
 const DEC = /^\d*(\.\d*)?$/;
 
@@ -23,7 +23,20 @@ export function CreditCard({ result }: { result: TaxYearResult }) {
   const c = result.main.ftc;
   return (
     <Card className="space-y-3" data-testid="ftc-card">
-      <CardTitle>{t('tax.ftc.title', { year: yearLabel(result.year, locale) })}</CardTitle>
+      <TitleInfo
+        as="h2"
+        className="text-lg"
+        title={t('tax.ftc.title', { year: yearLabel(result.year, locale) })}
+        info={
+          <>
+            <span className="block">{t('tax.ftc.formula')}</span>
+            <span className="block">{t('tax.ftc.no47bis')}</span>
+            <span className="block">{t('tax.ftc.cashflow')}</span>
+            <span className="block">{t('tax.ftc.rdTool')}</span>
+          </>
+        }
+        testId="ftc-info"
+      />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label={t('tax.ftc.gross')} value={thb(f?.dividendGrossTHB ?? '0')} />
         <Stat label={t('tax.ftc.usTax')} value={thb(f?.dividendWhtTHB ?? '0')} />
@@ -35,10 +48,6 @@ export function CreditCard({ result }: { result: TaxYearResult }) {
           testId="ftc-credit"
         />
       </div>
-      <p className="text-xs text-muted-foreground">{t('tax.ftc.formula')}</p>
-      <Note tone="warn">{t('tax.ftc.no47bis')}</Note>
-      <Note>{t('tax.ftc.cashflow')}</Note>
-      <Note>{t('tax.ftc.rdTool')}</Note>
     </Card>
   );
 }
@@ -87,20 +96,22 @@ export function DividendList({ data }: { data: TaxData }) {
           </Button>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">{t('tax.div.intro')}</p>
       {suspicious.size > 0 && (
         <Note tone="danger" testId="div-30">
           {t('tax.div.thirty', { count: suspicious.size })}
         </Note>
       )}
       {sd.latest && (
-        <Note testId="div-statement-note">
-          {t('tax.div.statementNote', {
-            count: sd.estimates.length,
-            total: usd(sd.latest.dividendsToDateUSD),
-            date: formatDate(sd.latest.asOf, locale),
-          })}
-        </Note>
+        <p className="flex items-center gap-1 text-sm text-muted-foreground" data-testid="div-statement-note">
+          <span>{t('tax.div.statementShort')}</span>
+          <InfoTip testId="div-statement-info">
+            {t('tax.div.statementNote', {
+              count: sd.estimates.length,
+              total: usd(sd.latest.dividendsToDateUSD),
+              date: formatDate(sd.latest.asOf, locale),
+            })}
+          </InfoTip>
+        </p>
       )}
       {sd.warnings.map((w) => (
         <Note key={w.asOf} tone="warn">

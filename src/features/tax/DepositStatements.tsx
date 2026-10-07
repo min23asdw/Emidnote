@@ -3,7 +3,7 @@ import { usePrefs } from '@/app/prefs';
 import { formatDate } from '@/lib/formatDate';
 import type { DepositReport } from '@/domain/tax/depositStatements';
 import type { TaxData } from './useTaxData';
-import { Note, thb, usd } from './ui';
+import { InfoTip, Note, thb, TitleInfo, usd } from './ui';
 
 const PRODUCT = { SAVE: 'Dime! Save', FCD: 'Dime! FCD' } as const;
 
@@ -21,7 +21,18 @@ export function DepositStatements({ data }: { data: TaxData }) {
   const missing = (['SAVE', 'FCD'] as const).filter((p) => !products.has(p));
   return (
     <div className="space-y-2 rounded-lg border bg-background p-3 text-sm" data-testid="deposit-card">
-      <div className="font-medium">{t('tax.deposit.title')}</div>
+      <TitleInfo
+        as="span"
+        className="font-medium"
+        title={t('tax.deposit.title')}
+        info={
+          <>
+            <span className="block">{t('tax.deposit.howUsd')}</span>
+            <span className="block">{t('tax.deposit.coverage')}</span>
+          </>
+        }
+        testId="deposit-info"
+      />
       {/* One chip per statement, wrapping, instead of a line each (user feedback: step 2 was long). */}
       <ul className="flex flex-wrap gap-1.5 text-xs text-muted-foreground">
         {r.statements.map((s) => (
@@ -30,19 +41,21 @@ export function DepositStatements({ data }: { data: TaxData }) {
           </li>
         ))}
       </ul>
-      <p data-testid="deposit-summary">
-        {t('tax.deposit.summary', {
-          counted: r.counted,
-          skipped,
-          bank: r.skipped.FROM_OTHER_BANK,
-          interest: r.skipped.THAI_INTEREST,
-          payment: r.skipped.PAYMENT + r.skipped.OTHER,
-          exchange: r.skipped.EXCHANGE,
-        })}
-        {r.duplicateRows > 0 && ` ${t('tax.deposit.duplicates', { count: r.duplicateRows })}`}
+      {/* The count in one line; what was left out and why behind the ⓘ (user feedback: the line ran to two). */}
+      <p className="flex items-center gap-1" data-testid="deposit-summary">
+        <span>{t('tax.deposit.summaryShort', { counted: r.counted, skipped })}</span>
+        <InfoTip testId="deposit-summary-info">
+          {t('tax.deposit.summary', {
+            counted: r.counted,
+            skipped,
+            bank: r.skipped.FROM_OTHER_BANK,
+            interest: r.skipped.THAI_INTEREST,
+            payment: r.skipped.PAYMENT + r.skipped.OTHER,
+            exchange: r.skipped.EXCHANGE,
+          })}
+          {r.duplicateRows > 0 && ` ${t('tax.deposit.duplicates', { count: r.duplicateRows })}`}
+        </InfoTip>
       </p>
-      <p className="text-xs text-muted-foreground">{t('tax.deposit.howUsd')}</p>
-      <p className="text-xs text-muted-foreground">{t('tax.deposit.coverage')}</p>
       {missing.length > 0 && <Note tone="warn">{t('tax.deposit.missing', { product: PRODUCT[missing[0]!] })}</Note>}
       {r.review.map((x, i) => (
         <Note key={i} tone="warn" testId="deposit-review">

@@ -13,7 +13,7 @@ import { getDb } from '@/db/dexie';
 import { actionId } from '@/domain/corporateActions';
 import { updateTaxSettings } from './taxStore';
 import { cn } from '@/lib/cn';
-import { Note, ScrollBox, SimpleTable, usd } from './ui';
+import { InfoTip, Note, ScrollBox, SimpleTable, TitleInfo, usd } from './ui';
 
 const TONE: Record<MonthStatus, BadgeTone> = { ok: 'positive', timing: 'info', gap: 'negative', uncovered: 'neutral' };
 
@@ -26,14 +26,19 @@ export function CrossChecksTab({ data, year }: { data: TaxData; year: number }) 
   const c = data.model.crossChecks;
   return (
     <div className="space-y-4" data-testid="checks">
-      <p className="text-sm text-muted-foreground">{t('tax.checks.intro')}</p>
+      <p className="flex items-center gap-1 text-sm text-muted-foreground">
+        <span>{t('tax.checks.introShort')}</span>
+        <InfoTip testId="checks-intro-info">{t('tax.checks.intro')}</InfoTip>
+      </p>
       <Overview c={c} hasDeposits={data.model.deposits.statements.length > 0} />
       {/* M9 order (user feedback): what monthly statements alone can check first; the KKP statements are optional. */}
       <HoldingsSection c={c} data={data} />
-      <h3 className="pt-2 text-base font-semibold">{t('tax.checks.optionalTitle')}</h3>
-      <p className="text-sm text-muted-foreground" data-testid="checks-optional">
-        {t('tax.checks.optionalIntro')}
-      </p>
+      <TitleInfo
+        className="pt-2 text-base"
+        title={t('tax.checks.optionalTitle')}
+        info={t('tax.checks.optionalIntro')}
+        testId="checks-optional"
+      />
       <CashSection c={c} />
       <ContinuitySection c={c} hasDeposits={data.model.deposits.statements.length > 0} />
       <RatesSection c={c} />
@@ -125,11 +130,27 @@ function Overview({ c, hasDeposits }: { c: CrossChecks; hasDeposits: boolean }) 
   );
 }
 
-function Section({ n, title, testId, children }: { n: number; title: string; testId: string; children: ReactNode }) {
+function Section({
+  n,
+  title,
+  info,
+  testId,
+  children,
+}: {
+  n: number;
+  title: string;
+  /** How the check works, behind an ⓘ (user feedback: the paragraphs made the page hard to read). */
+  info?: ReactNode;
+  testId: string;
+  children: ReactNode;
+}) {
   return (
     <Card id={testId} className="scroll-mt-40 space-y-3" data-testid={testId}>
-      <CardTitle>
-        {n}. {title}
+      <CardTitle className="flex items-center gap-1">
+        <span>
+          {n}. {title}
+        </span>
+        {info && <InfoTip testId={`${testId}-info`}>{info}</InfoTip>}
       </CardTitle>
       {children}
     </Card>
@@ -145,8 +166,17 @@ function CashSection({ c }: { c: CrossChecks }) {
   const shown = all ? months : covered;
   const firstCovered = covered[0];
   return (
-    <Section n={2} title={t('tax.checks.cash.title')} testId="checks-cash">
-      <p className="text-sm text-muted-foreground">{t('tax.checks.cash.intro')}</p>
+    <Section
+      n={2}
+      title={t('tax.checks.cash.title')}
+      info={
+        <>
+          <span className="block">{t('tax.checks.cash.intro')}</span>
+          <span className="block">{t('tax.checks.cash.how')}</span>
+        </>
+      }
+      testId="checks-cash"
+    >
       {months.length === 0 ? (
         <Note>{t('tax.checks.cash.none')}</Note>
       ) : (
@@ -200,7 +230,6 @@ function CashSection({ c }: { c: CrossChecks }) {
               {firstCovered?.status === 'gap' ? t('tax.checks.cash.gapFirst') : t('tax.checks.cash.gap')}
             </Note>
           )}
-          <p className="text-xs text-muted-foreground">{t('tax.checks.cash.how')}</p>
         </>
       )}
     </Section>
@@ -260,8 +289,12 @@ function HoldingsSection({ c, data }: { c: CrossChecks; data: TaxData }) {
     }
   };
   return (
-    <Section n={1} title={t('tax.checks.holdings.title')} testId="checks-holdings">
-      <p className="text-sm text-muted-foreground">{t('tax.checks.holdings.intro')}</p>
+    <Section
+      n={1}
+      title={t('tax.checks.holdings.title')}
+      info={t('tax.checks.holdings.intro')}
+      testId="checks-holdings"
+    >
       {h.months.length === 0 ? (
         <Note>{t('tax.checks.holdings.none')}</Note>
       ) : (
@@ -408,8 +441,7 @@ function RatesSection({ c }: { c: CrossChecks }) {
   const flagged = c.rates.filter((r) => r.flagged);
   const pcts = rows.map((r) => Number(r.diffPct));
   return (
-    <Section n={4} title={t('tax.checks.rates.title')} testId="checks-rates">
-      <p className="text-sm text-muted-foreground">{t('tax.checks.rates.intro')}</p>
+    <Section n={4} title={t('tax.checks.rates.title')} info={t('tax.checks.rates.intro')} testId="checks-rates">
       {rows.length === 0 ? (
         <Note>{t('tax.checks.rates.none')}</Note>
       ) : (
@@ -442,8 +474,7 @@ function TopUpsSection({ c, hasDeposits }: { c: CrossChecks; hasDeposits: boolea
   const { locale } = usePrefs();
   const { unused, short } = c.topUps;
   return (
-    <Section n={5} title={t('tax.checks.topups.title')} testId="checks-topups">
-      <p className="text-sm text-muted-foreground">{t('tax.checks.topups.intro')}</p>
+    <Section n={5} title={t('tax.checks.topups.title')} info={t('tax.checks.topups.intro')} testId="checks-topups">
       {!hasDeposits ? (
         <Note>{t('tax.checks.needDeposits')}</Note>
       ) : unused.length === 0 && short.length === 0 ? (

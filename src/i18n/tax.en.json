@@ -146,7 +146,7 @@
   },
   "move": {
     "title": "USD account in and out",
-    "intro": "Foreign income is taxed when it is brought into Thailand, and the confirmation notes never show that. The easiest way is to import the Dime! Save / FCD statements below: the app finds the money in and out. Or add a USD → THB exchange by hand. Principal sent abroad is already estimated from your notes.",
+    "intro": "Tax arises when money comes home to Thailand, which confirmation notes do not show. The easiest way is to import the Dime! Save / FCD statements below and the app finds the transfers home, or press \"Add\" yourself.",
     "add": "Add",
     "edit": "Edit",
     "empty": "No movements yet",
@@ -164,7 +164,8 @@
     "noHome": "Nothing was brought into Thailand in {{year}}",
     "count_one": "{{count}} entry",
     "count_other": "{{count}} entries (scroll inside the box)",
-    "listLabel": "Money in and out"
+    "listLabel": "Money in and out",
+    "listToggle": "All exchanges and transfers ({{count}})"
   },
   "warn": {
     "SHORTFALL": "{{date}}: {{usd}} left the account beyond every pool — sources don't cover it; check for missing records.",
@@ -228,7 +229,8 @@
     "estimated": "estimate",
     "statementNote_one": "Dividends come from your monthly statements automatically ({{count}} period; running total {{total}} as of {{date}}). The gross amount is read from the statement; US withholding is not printed, so the 15% treaty rate is assumed. Where you enter dividends yourself, your figures are used for that period instead.",
     "statementNote_other": "Dividends come from your monthly statements automatically ({{count}} periods; running total {{total}} as of {{date}}). The gross amount is read from the statement; US withholding is not printed, so the 15% treaty rate is assumed. Where you enter dividends yourself, your figures are used for that period instead.",
-    "statementDrop": "The running dividend total on the {{date}} statement fell from {{from}} to {{to}}, so that period is left out. Check it in the Dime app."
+    "statementDrop": "The running dividend total on the {{date}} statement fell from {{from}} to {{to}}, so that period is left out. Check it in the Dime app.",
+    "statementShort": "Dividends are read from the Monthly statements (US tax assumed at 15%)"
   },
   "w8ben": {
     "dime": "Dime! files and renews your W-8BEN automatically at no cost, so there is no expiry date to track.",
@@ -280,7 +282,8 @@
     "atm": "Whether foreign cards or ATM withdrawals used in Thailand count as bringing money in is unclear. Don't assume they avoid the rules.",
     "assume": "All figures are estimates: the foreign tax credit is not included and one exchange rate is used for every year.",
     "fxHintNone": "No exchange to borrow a rate from yet; enter the rate you expect",
-    "abroadSpent": "According to your records, everything abroad has already been brought home; nothing is left to plan."
+    "abroadSpent": "According to your records, everything abroad has already been brought home; nothing is left to plan.",
+    "notesShort": "Worth knowing: dividends, foreign cards/ATMs, and what the figures assume"
   },
   "scenario": {
     "PRINCIPAL_FIRST": "Principal first (all this year)",
@@ -337,10 +340,9 @@
     "refund": "For {{year}} you get about {{v}} back",
     "none": "For {{year}} there is no extra tax to pay",
     "foreignIn": "Money from foreign shares brought into Thailand this year counts as {{v}} of income and adds {{delta}} of tax.",
-    "foreignNone": "No money from foreign shares has been brought into Thailand this year (no transfer home recorded), so there is no tax from foreign shares yet.",
-    "abroad": "About {{v}} of gains and dividends is still abroad; it is not taxed until it comes into Thailand.",
-    "planLink": "See what bringing it home would cost",
-    "empty": "No income to calculate yet. Start with step 1 below.",
+    "foreignNone": "No foreign profit or dividends brought home this year, so no tax on them yet (money abroad is not taxed until it comes home).",
+    "planLink": "Plan bringing money home →",
+    "empty": "No income to tax this year yet. Salary or other income goes in step 1; profit or dividends brought home go in step 2.",
     "other": "Other income (salary etc.)",
     "otherHint": "What you entered in step 1",
     "gain": "Foreign share gains brought into Thailand",
@@ -367,10 +369,7 @@
     "refundLine": "Refund",
     "homeAllPrincipal": "In {{year}} you brought home {{home}}. It does not exceed the principal you invested, so all of it counts as principal: no tax.",
     "homeMixed": "In {{year}} you brought home {{home}}: {{principal}} principal (no tax) and {{income}} gains/dividends (income).",
-    "principalEstimated": "Principal invested in total ≈ {{sent}} (estimated from purchases) · about {{left}} more can come home tax-free.",
-    "principalRecorded": "Principal invested in total {{sent}} · about {{left}} more can come home tax-free.",
-    "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\".",
-    "principalMixed": "Principal sent abroad in total {{sent}} (from statements / your records {{recorded}} + estimated from purchases where no statement covers {{estimated}}) · about {{left}} can still come home tax-free"
+    "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\"."
   },
   "step": {
     "title": "What to fill in for {{year}}",
@@ -378,8 +377,7 @@
     "yearSummary": "{{days}} days in Thailand · other income {{income}} · {{deductions}} extra allowances",
     "yearTodo": "Enter your days in Thailand and other income (e.g. salary)",
     "money": "Money brought into Thailand",
-    "moneySummary": "{{year}}: sent out {{out}} · brought home {{home}}",
-    "moneyTodo": "If money came home this year, record it (that is what makes the income taxable). If none did, just confirm it.",
+    "moneyTodo": "Did money come home this year? If so, record it; if not, tick to confirm.",
     "dividends": "Dividends",
     "divSummary": "{{year}}: gross dividends {{v}}",
     "divSummaryStatement": "{{year}}: gross dividends {{v}} · read from your monthly statements (latest {{date}})",
@@ -387,14 +385,13 @@
     "edit": "Edit",
     "doneSr": "done",
     "todoSr": "to do",
-    "principalEstimated": "principal sent ≈ {{usd}} ({{thb}}), estimated from purchases",
-    "principalRecorded": "principal sent {{usd}} ({{thb}}) as recorded",
     "homeThisYear": "{{year}}: brought home {{home}}",
     "estimateNote": "Principal sent abroad is already estimated from your notes: ≈ {{usd}} ({{thb}}), the part of purchases that sale proceeds and dividends in the account could not pay (reinvested proceeds are not counted twice). You do not need to record money sent out unless you want exact figures.",
-    "addHome": "Record money brought home, or confirm there was none",
     "noHome": "Nothing brought into Thailand in {{year}}",
-    "principalMixed": "Principal sent abroad {{usd}} ({{thb}}): from statements / records {{recUsd}} + estimated from purchases {{estUsd}}",
-    "estimateNoteMixed": "Principal sent abroad {{usd}} ({{thb}}): where deposit statements or your records cover, the real figures {{recUsd}} ({{recThb}}); elsewhere estimated from your confirmation notes {{estUsd}} ({{estThb}}). Import earlier statements to replace the estimate."
+    "estimateNoteMixed": "Principal sent abroad {{usd}} ({{thb}}): where deposit statements or your records cover, the real figures {{recUsd}} ({{recThb}}); elsewhere estimated from your confirmation notes {{estUsd}} ({{estThb}}). Import earlier statements to replace the estimate.",
+    "principalShortEstimated": "Principal sent abroad ≈ {{usd}} ({{thb}}), estimated from the purchase notes",
+    "principalShortMixed": "Principal sent abroad {{usd}} ({{thb}}), partly estimated from the purchase notes",
+    "principalShortRecorded": "Principal sent abroad {{usd}} ({{thb}}), from statements and your entries"
   },
   "tools": {
     "title": "More tools",
@@ -679,7 +676,8 @@
     "failed_one": "{{count}} could not be opened (see Review).",
     "failed_other": "{{count}} could not be opened (see Review).",
     "error": "The import failed. Try again.",
-    "importMore": "Import more statements (another period or the FCD account)"
+    "importMore": "Import more statements (another period or the FCD account)",
+    "summaryShort": "{{counted}} entries used · {{skipped}} skipped (not foreign investment money)"
   },
   "checks": {
     "intro": "Compares documents that overlap: confirmation notes, monthly statements and (if you have them) Dime! Save / FCD statements. Check 1 also adjusts cost automatically; the others never change a tax figure, they point at what to look at.",
@@ -787,7 +785,8 @@
       "needDeposits": "Needs deposit statements",
       "applied_one": "{{count}} adjusted automatically",
       "applied_other": "{{count}} adjusted automatically"
-    }
+    },
+    "introShort": "Checks that the confirmation notes, Monthly statements and bank statements agree."
   },
   "reread": {
     "text_one": "{{count}} statement was imported by an older version, so its cash and holdings (used to adjust cost for splits) were not read. Read it again from the stored file with one PDF password, or let the next import do it.",
@@ -803,5 +802,6 @@
     "money": "2 Money brought home",
     "dividends": "3 Dividends",
     "tools": "More tools"
-  }
+  },
+  "info": "Explanation"
 }

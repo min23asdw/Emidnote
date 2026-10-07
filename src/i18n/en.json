@@ -898,5 +898,13 @@
   "mask": {
     "label": "Hide numbers",
     "help": "Blur amounts and charts on every page, for screen sharing"
+  },
+  "demo": {
+    "chip": "Demo",
+    "title": "Viewing sample data",
+    "body": "Every figure here is made up, not yours. Click around freely; nothing you change touches your own data.",
+    "import": "Import your documents",
+    "reset": "Restart the demo",
+    "seeding": "Preparing the sample data…"
   }
 }

@@ -65,8 +65,38 @@ export function openDb(name = DB_NAME): EmidDB {
   return db;
 }
 
+/**
+ * Demo data for the tour (user feedback: Transactions, Review and Tax should open before any import, on sample data
+ * clearly marked as such). It lives in its own database, so nothing the user imports or backs up is ever mixed with it.
+ */
+export const DEMO_DB_NAME = 'emidnote-demo';
+
 let instance: EmidDB | undefined;
-export function getDb(): EmidDB {
+let demoInstance: EmidDB | undefined;
+let demoActive = false;
+
+/** The user's own database, whatever page is open (navigation, import, backup, settings). */
+export function getRealDb(): EmidDB {
   instance ??= openDb();
   return instance;
+}
+
+export function getDemoDb(): EmidDB {
+  demoInstance ??= openDb(DEMO_DB_NAME);
+  return demoInstance;
+}
+
+/**
+ * Set by the layout before a page renders: true while a page that needs documents is shown on demo data. Pages keep
+ * calling getDb() and read the demo database without knowing it.
+ */
+export function setDemoActive(on: boolean): void {
+  demoActive = on;
+}
+
+export const isDemoActive = (): boolean => demoActive;
+
+/** The database the current page works on: the user's own, or the demo one during the tour. */
+export function getDb(): EmidDB {
+  return demoActive ? getDemoDb() : getRealDb();
 }

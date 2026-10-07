@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
 import {
   ANNUAL_FIELDS,
@@ -17,7 +17,7 @@ import {
 import { deleteAnnualSummary, readAnnualSummaries, saveAnnualSummary } from './annualStore';
 import { TaxInputError } from './taxStore';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Field, Note, SaveState, SimpleTable, thb, usd, yearLabel } from './ui';
+import { Field, Note, SaveState, SimpleTable, thb, TitleInfo, usd, yearLabel } from './ui';
 
 const DEC = /^\d*(\.\d*)?$/;
 const TONE: Record<AnnualStatus, BadgeTone> = {
@@ -56,8 +56,22 @@ export function AnnualCard({ data, year }: { data: TaxData; year: number }) {
 
   return (
     <Card className="space-y-4" data-testid="annual-card">
-      <CardTitle>{t('tax.annual.title', { year: yearLabel(year, locale) })}</CardTitle>
-      <p className="text-sm text-muted-foreground">{t('tax.annual.intro')}</p>
+      <TitleInfo
+        as="h2"
+        className="text-lg"
+        title={t('tax.annual.title', { year: yearLabel(year, locale) })}
+        info={
+          <>
+            <span className="block">{t('tax.annual.intro')}</span>
+            <span className="block">{t('tax.annual.tolerance')}</span>
+            {data.model.principal.source === 'ESTIMATE' && (
+              <span className="block">{t('tax.annual.principalEstimated')}</span>
+            )}
+            {cmp.dividendsEstimated && <span className="block">{t('tax.annual.estimated')}</span>}
+          </>
+        }
+        testId="annual-info"
+      />
       <AnnualForm key={year} year={year} summary={summary} />
       <SimpleTable
         testId="annual-table"
@@ -80,14 +94,11 @@ export function AnnualCard({ data, year }: { data: TaxData; year: number }) {
           </Badge>,
         ])}
       />
-      <p className="text-xs text-muted-foreground">{t('tax.annual.tolerance')}</p>
       {[...hints.entries()].map(([group, l]) => (
         <Note key={group} tone={l.status === 'dimeMore' ? 'danger' : 'warn'} testId={`annual-hint-${group}`}>
           {t(`tax.annual.hint.${group}_${l.status}`, { diff: money(l, l.diff!.replace(/^-/, '')) })}
         </Note>
       ))}
-      {data.model.principal.source === 'ESTIMATE' && <Note>{t('tax.annual.principalEstimated')}</Note>}
-      {cmp.dividendsEstimated && <Note>{t('tax.annual.estimated')}</Note>}
     </Card>
   );
 }

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { getDb } from '@/db/dexie';
+import { getRealDb } from '@/db/dexie';
 import { readVaultMeta, VaultCorruptError } from '@/db/encryption';
 import { setVaultKeys, vaultKeys } from '@/db/vault';
 
@@ -32,7 +32,7 @@ export const announceVaultChange = (): void => channel?.postMessage('changed');
 
 export async function checkVault(): Promise<void> {
   try {
-    const meta = await readVaultMeta(getDb());
+    const meta = await readVaultMeta(getRealDb());
     useVault.getState().set({ enabled: !!meta, status: meta && !vaultKeys() ? 'locked' : 'open' });
   } catch (err) {
     // A damaged vault record: the rows may be sealed, so the app must not open as if they were not.

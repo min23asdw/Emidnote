@@ -9,7 +9,7 @@ import { pnd90Lines } from '@/domain/tax/pnd90';
 import { saveFile } from '@/export/download';
 import type { PackFormat } from '@/export/taxPack/make';
 import { requestTaxPack, type TaxData } from './useTaxData';
-import { Field, Note, SimpleTable, thb, yearLabel } from './ui';
+import { Field, Note, SimpleTable, thb, TitleInfo, yearLabel } from './ui';
 
 /**
  * "Report": the figures for ภ.ง.ด.90 (spec §7.6 item 10) and the tax pack (M7). Both read `pnd90Lines`, so the PDF
@@ -26,7 +26,13 @@ export function ReportTab({ data, result }: { data: TaxData; result: TaxYearResu
   return (
     <div className="space-y-4">
       <Card className="space-y-3" data-testid="report-card">
-        <CardTitle>{t('tax.report.title', { year: yearLabel(result.year, locale) })}</CardTitle>
+        <TitleInfo
+          as="h2"
+          className="text-lg"
+          title={t('tax.report.title', { year: yearLabel(result.year, locale) })}
+          info={t('tax.report.form')}
+          testId="report-info"
+        />
         <p className="text-sm text-muted-foreground">
           {t('tax.report.basis', {
             cost: t(`tax.settings.${data.raw.settings.costMethod === 'AVERAGE' ? 'average' : 'fifo'}`),
@@ -37,7 +43,6 @@ export function ReportTab({ data, result }: { data: TaxData; result: TaxYearResu
         {data.model.allocation.warnings.some((w) => w.kind === 'FX_MISSING' || w.kind === 'SHORTFALL') && (
           <Note tone="danger">{t('tax.report.incomplete')}</Note>
         )}
-        <Note>{t('tax.report.form')}</Note>
       </Card>
       <TaxPackCard data={data} year={result.year} />
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from '@/db/dexie';
+import { getRealDb, type EmidDB } from '@/db/dexie';
 import { readDataRev } from '@/db/dataRev';
 import { hashString } from '@/lib/hash';
 import { vaultKeys } from '@/db/vault';
@@ -40,7 +40,8 @@ export function ask(req: Request): Promise<DashFromWorker> {
  */
 export function useDbVersion(): string | undefined {
   return useLiveQuery(async () => {
-    const db = getDb();
+    // The dashboard worker reads the user's database; the nav badge must not follow a page on demo data (tour).
+    const db = getRealDb();
     const counts = await Promise.all([
       db.documents.count(),
       db.documents.where('parseStatus').equals('needs_review').count(),
@@ -97,7 +98,7 @@ export function useDashboardModel(filters: DashFilters, sample: boolean, today: 
 }
 
 /** The corporate actions the user turned off, as one short string (the kv record is small; no zod on first paint). */
-async function ignoredActionsSignature(db: ReturnType<typeof getDb>): Promise<string> {
+async function ignoredActionsSignature(db: EmidDB): Promise<string> {
   const v = (await db.kv.get('tax.settings'))?.value as { ignoredCorporateActions?: unknown } | undefined;
   const list = Array.isArray(v?.ignoredCorporateActions) ? (v.ignoredCorporateActions as unknown[]) : [];
   return hashString(list.map(String).sort().join(','));

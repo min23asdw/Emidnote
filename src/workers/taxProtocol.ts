@@ -18,6 +18,8 @@ export interface TaxToWorker {
   pack?: TaxPackRequest;
   /** M8: the record key while encryption at rest is unlocked (spec §9.3); the worker has no other copy. */
   vault?: Uint8Array | null;
+  /** The database to read: the user's own, or the demo one during the tour. */
+  db: string;
 }
 
 export interface TaxPackRequest {

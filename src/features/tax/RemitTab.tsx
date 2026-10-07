@@ -1,6 +1,6 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
@@ -24,24 +24,39 @@ const KINDS: PoolKind[] = ['PRE2024', 'PRINCIPAL', 'DIV', 'INTEREST', 'GAIN'];
 const DEC = /^\d*(\.\d*)?$/;
 const NUM = /^\d+(\.\d+)?$/;
 
-/** "การนำเงินเข้า": settings, cash movements, what each remittance was made of, and every policy side by side. */
-/** Step 2: the exchanges, what each remittance was made of, and anything that blocks the figures. */
-export function MovementSection({ data, year, broughtHome }: { data: TaxData; year: number; broughtHome: boolean }) {
+/** Lists longer than this start folded: 88 outgoing exchanges hid the step's one question (user feedback). */
+const LIST_OPEN_MAX = 10;
+
+/**
+ * Step 2, in the order a reader needs it (user feedback: "ใช้งานง่าย เข้าใจง่าย"): the one question (did money come
+ * home this year?), anything that blocks the figures, where principal came from, then the statements and the list.
+ */
+export function MovementSection({
+  data,
+  year,
+  broughtHome,
+  principalNote,
+}: {
+  data: TaxData;
+  year: number;
+  broughtHome: boolean;
+  principalNote?: ReactNode;
+}) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState<CashMovement | 'new' | null>(null);
   const { model } = data;
   const listed = listedMovements(data);
   const byMovement = new Map(model.allocation.allocations.map((a) => [a.movementId, a]));
+  // Open when short, when this year has money brought home, or when the user has typed rows of their own to edit.
+  const listOpen = listed.length <= LIST_OPEN_MAX || broughtHome || data.raw.movements.length > 0;
 
-  // M9 order (user feedback): money brought home is the step's subject; the Dime! Save / FCD statements that show it
-  // are imported right here, and a transfer can still be added by hand.
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">{t('tax.move.intro')}</p>
-      <Warnings warnings={model.allocation.warnings} movements={listed} />
       {!broughtHome && (
         <NoRemittance key={year} year={year} confirmed={data.raw.settings.noRemittanceYears.includes(year)} />
       )}
+      <Warnings warnings={model.allocation.warnings} movements={listed} />
+      {principalNote}
       {/* M9 (user feedback): the statements are imported here, where they are used. */}
       <DepositStatements data={data} />
       <DepositImport hasStatements={model.deposits.statements.length > 0} />
@@ -67,7 +82,15 @@ export function MovementSection({ data, year, broughtHome }: { data: TaxData; ye
           {t('tax.move.empty')}
         </p>
       ) : (
-        <MovementTable data={data} byMovement={byMovement} onEdit={setEditing} />
+        <details open={listOpen} className="group/list rounded-lg border" data-testid="move-list">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 transition-transform group-open/list:rotate-90" aria-hidden />
+            {t('tax.move.listToggle', { count: listed.length })}
+          </summary>
+          <div className="space-y-2 border-t p-3">
+            <MovementTable data={data} byMovement={byMovement} onEdit={setEditing} />
+          </div>
+        </details>
       )}
       <Unmatched data={data} />
     </div>
@@ -88,7 +111,10 @@ function NoRemittance({ year, confirmed }: { year: number; confirmed: boolean })
     }));
   };
   return (
-    <label className="flex min-h-11 items-center gap-2 text-sm" data-testid="no-remittance">
+    <label
+      className="flex min-h-11 items-center gap-3 rounded-lg border bg-muted/40 px-3 text-sm font-medium"
+      data-testid="no-remittance"
+    >
       <input type="checkbox" className="size-5" checked={checked} onChange={(e) => change(e.target.checked)} />
       {t('tax.move.noHome', { year: yearLabel(year, locale) })}
     </label>

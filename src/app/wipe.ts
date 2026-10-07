@@ -1,4 +1,5 @@
-import { getDb } from '@/db/dexie';
+import Dexie from 'dexie';
+import { DEMO_DB_NAME, getRealDb } from '@/db/dexie';
 import { wipeAll } from '@/db/repository';
 import { setVaultKeys } from '@/db/vault';
 import { announceVaultChange } from './vaultState';
@@ -9,7 +10,9 @@ import { announceVaultChange } from './vaultState';
  */
 export async function wipeEverything(): Promise<void> {
   setVaultKeys(null);
-  await wipeAll(getDb());
+  await wipeAll(getRealDb());
+  // The tour's sample data goes too (no user data in it, but "everything" means everything).
+  await Dexie.delete(DEMO_DB_NAME);
   // Then other tabs reload instead of showing (and holding a key for) data that is gone. Not before: a tab that
   // reloads mid-delete would open the database again.
   announceVaultChange();

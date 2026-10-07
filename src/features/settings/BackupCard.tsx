@@ -1,7 +1,7 @@
 import { useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DatabaseBackup, Fingerprint, Upload } from 'lucide-react';
-import { getDb } from '@/db/dexie';
+import { getRealDb } from '@/db/dexie';
 import {
   backupFile,
   BackupFormatError,
@@ -57,7 +57,7 @@ export function BackupCard() {
     setBusy(true);
     setStatus(t('settings.backupBuilding'));
     try {
-      const bytes = await backupFile(await exportBackup(getDb()), passphrase || undefined);
+      const bytes = await backupFile(await exportBackup(getRealDb()), passphrase || undefined);
       const ext = passphrase ? 'emidnote' : 'json';
       saveFile(
         bytes,
@@ -75,7 +75,7 @@ export function BackupCard() {
   const open = async (bytes: Uint8Array, pass?: string) => {
     try {
       const backup = await readBackupFile(bytes, pass);
-      setRestore({ step: 'plan', backup, plan: await planRestore(getDb(), backup) });
+      setRestore({ step: 'plan', backup, plan: await planRestore(getRealDb(), backup) });
       setUnlock('');
     } catch (e) {
       if (e instanceof PassphraseError) setRestore({ step: 'locked', bytes, wrong: e.reason === 'INCORRECT' });
@@ -95,7 +95,7 @@ export function BackupCard() {
   const apply = async (backup: Backup) => {
     setBusy(true);
     try {
-      await restoreBackup(getDb(), backup, policy);
+      await restoreBackup(getRealDb(), backup, policy);
       setRestore({ step: 'done' });
       setFingerprint(null);
     } catch {
@@ -157,7 +157,7 @@ export function BackupCard() {
           size="sm"
           variant="secondary"
           disabled={busy}
-          onClick={() => void hashDatabase(getDb()).then(setFingerprint)}
+          onClick={() => void hashDatabase(getRealDb()).then(setFingerprint)}
           data-testid="fingerprint-compute"
         >
           <Fingerprint className="size-4" aria-hidden /> {t('settings.fingerprintCompute')}

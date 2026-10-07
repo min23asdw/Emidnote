@@ -19,10 +19,13 @@ export const perfFixtures = (): string[] => fs.readdirSync(fixture('perf')).map(
 export async function freshApp(page: Page): Promise<void> {
   await page.goto('/');
   await page.evaluate(async () => {
-    await new Promise<void>((resolve) => {
-      const req = indexedDB.deleteDatabase('emidnote');
-      req.onsuccess = req.onerror = req.onblocked = () => resolve();
-    });
+    // the user's database and the tour's demo database
+    for (const name of ['emidnote', 'emidnote-demo']) {
+      await new Promise<void>((resolve) => {
+        const req = indexedDB.deleteDatabase(name);
+        req.onsuccess = req.onerror = req.onblocked = () => resolve();
+      });
+    }
     localStorage.clear();
   });
   await page.reload();

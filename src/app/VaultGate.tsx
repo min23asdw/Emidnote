@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
-import { getDb } from '@/db/dexie';
+import { getRealDb } from '@/db/dexie';
 import { unlock } from '@/db/encryption';
 import { checkVault, useVault } from './vaultState';
 import { wipeEverything } from './wipe';
@@ -34,7 +34,7 @@ function LockScreen({ corrupt }: { corrupt: boolean }) {
     e.preventDefault();
     if (!pass || state === 'busy') return;
     setState('busy');
-    const ok = await unlock(getDb(), pass, (done, total) => setProgress(t('vault.resume', { done, total })));
+    const ok = await unlock(getRealDb(), pass, (done, total) => setProgress(t('vault.resume', { done, total })));
     setPass('');
     if (!ok) return setState('wrong');
     // Unlocking may have finished an interrupted switch-off: read the vault again rather than assume it is on.

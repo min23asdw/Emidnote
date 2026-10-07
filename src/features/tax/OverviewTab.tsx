@@ -15,7 +15,7 @@ import { useChartTheme } from '@/features/dashboard/charts/theme';
 import { axisStyle, tooltipStyle } from '@/features/dashboard/fmt';
 import { newId, saveTaxYear, TaxInputError } from './taxStore';
 import type { TaxData } from './useTaxData';
-import { Field, Note, pct, SaveState, Select, SimpleTable, Stat, thb, yearLabel } from './ui';
+import { Field, InfoTip, Note, pct, SaveState, Select, SimpleTable, Stat, thb, yearLabel } from './ui';
 
 const SECTIONS: IncomeSection[] = ['40(1)', '40(2)', '40(4)', '40(5)', '40(6)', '40(7)', '40(8)'];
 const DEC = /^\d*(\.\d*)?$/;
@@ -289,8 +289,10 @@ export function YearForm({ record }: { record: TaxYear }) {
         </Button>
       </fieldset>
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">{t('tax.form.deductions')}</legend>
-        <p className="text-xs text-muted-foreground">{t('tax.form.personal')}</p>
+        <legend className="flex items-center gap-1 text-sm font-medium">
+          {t('tax.form.deductions')}
+          <InfoTip>{t('tax.form.personal')}</InfoTip>
+        </legend>
         {d.deductions.map((x, i) => (
           <div key={x.id} className="grid grid-cols-[1fr_8rem_auto] items-end gap-2">
             <Field
