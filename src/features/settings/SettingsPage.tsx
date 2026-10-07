@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
 import { wipeEverything } from '@/app/wipe';
+import { isWipeConfirmed, WIPE_WORD } from '@/lib/wipeConfirm';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs, type Theme } from '@/app/prefs';
@@ -127,14 +128,16 @@ export function SettingsPage() {
       <Card className="space-y-3">
         <CardTitle>{t('settings.data')}</CardTitle>
         <label className="block text-sm">
-          {t('settings.wipeConfirm')}
+          {t('settings.wipeConfirm', { word: WIPE_WORD })}
           <input
             className="mt-1 h-11 w-full rounded-xl border bg-background px-3"
             value={confirm}
+            autoCapitalize="characters"
+            autoComplete="off"
             onChange={(e) => setConfirm(e.target.value)}
           />
         </label>
-        <Button variant="danger" disabled={confirm !== 'ลบ'} onClick={() => void wipe()}>
+        <Button variant="danger" disabled={!isWipeConfirmed(confirm)} onClick={() => void wipe()}>
           {t('settings.wipe')}
         </Button>
         {wiped && <p role="status">{t('settings.wipeDone')}</p>}

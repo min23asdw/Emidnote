@@ -6,7 +6,7 @@ import type { Deduction, OtherIncome, TaxSettings } from './types';
 
 /** One year's personal income tax with foreign income brought in (spec §7.2, §7.4). */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 type Dec = InstanceType<typeof D>;
 const ZERO = new D(0);
 const str = (d: Dec): DecStr => d.toFixed();

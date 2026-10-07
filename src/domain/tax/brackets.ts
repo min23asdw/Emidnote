@@ -6,7 +6,7 @@ import t2026 from '@/config/taxTables/2026.json';
 
 /** Thai personal income tax tables and progressive tax (spec §7.2). */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 type Dec = InstanceType<typeof D>;
 const str = (d: Dec): DecStr => d.toFixed();
 

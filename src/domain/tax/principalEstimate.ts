@@ -10,7 +10,7 @@ import type { CashMovement, Dividend } from './types';
  * Reinvested proceeds are therefore never counted as principal twice.
  */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 type Dec = InstanceType<typeof D>;
 const ZERO = new D(0);
 

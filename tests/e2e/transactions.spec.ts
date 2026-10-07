@@ -14,8 +14,10 @@ async function importAll(page: Page): Promise<void> {
 }
 
 /** Rows in the current view (the table is virtualised, so the DOM holds only the rows on screen). */
+// Search filters in a deferred render, so wait until the count is for the text in the box.
+const settled = (page: Page) => expect(page.locator('[data-testid=tx-count]:not([aria-busy])')).toBeVisible();
 const rowCount = async (page: Page) => {
-  await expect(page.getByTestId('tx-count')).toBeVisible();
+  await settled(page);
   return Number(await page.getByTestId('tx-count').getAttribute('data-rows'));
 };
 const expectRows = (page: Page, n: number) =>
@@ -39,16 +41,20 @@ test('search, filters, multi-sort, grouping with sums, columns and the excluded 
   await page.getByTestId('show-excluded').check();
   await expectRows(page, total + 2);
   await page.getByTestId('tx-search').fill(dupCopy.taxInvoiceNo);
+  await settled(page);
   await expect(page.locator('[data-testid=tx-row][data-excluded=VOIDED]')).toHaveCount(2);
   await page.getByTestId('tx-search').fill('');
+  await settled(page);
   await page.getByTestId('show-excluded').uncheck();
 
   // fuzzy search on ticker / order id / invoice
   await page.getByTestId('tx-search').fill('sblk');
+  await settled(page);
   await expect(page.getByTestId('tx-row')).toHaveCount(1);
   await page.getByTestId('tx-search').fill(threeRows.taxInvoiceNo.slice(-4));
   await expectRows(page, threeRows.rows.length);
   await page.getByTestId('tx-search').fill('');
+  await settled(page);
 
   // per-column enum filter
   await page.getByTestId('toggle-filters').click();
@@ -99,6 +105,7 @@ test('row detail: PDF with the row highlighted and its raw text, edit with audit
 }) => {
   await importAll(page);
   await page.getByTestId('tx-search').fill('sblk');
+  await settled(page);
   await page.getByTestId('tx-row').first().click();
   const detail = page.getByTestId('tx-detail');
   await expect(detail).toContainText('SBLK');
@@ -116,14 +123,18 @@ test('row detail: PDF with the row highlighted and its raw text, edit with audit
   await expect(detail).toContainText('SBLK.X');
   await page.keyboard.press('Escape');
   await page.getByTestId('tx-search').fill('');
+  await settled(page);
   const before = await rowCount(page);
 
   await page.getByTestId('tx-search').fill('sblk.x');
+
+  await settled(page);
   await page.getByTestId('tx-row').first().click();
   await page.getByTestId('tx-delete').click();
   await page.getByTestId('tx-delete-confirm').click();
   await expect(page.getByTestId('tx-detail')).toHaveCount(0);
   await page.getByTestId('tx-search').fill('');
+  await settled(page);
   await expectRows(page, before - 1);
 
   // both decisions are in Review's history and can be undone
@@ -169,6 +180,8 @@ test('exports: styled Excel workbook and a CSV of the current view', async ({ pa
   expect(ws.getRow(voided).font?.strike).toBe(true);
 
   await page.getByTestId('tx-search').fill('tsm');
+
+  await settled(page);
   const shown = await rowCount(page);
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-csv').click()]);
   const text = fs.readFileSync(await csv.path(), 'utf8');

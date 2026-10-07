@@ -76,6 +76,8 @@ export interface TxTableState {
   leaves: TxRow[];
   search: string;
   setSearch(q: string): void;
+  /** The rows on screen are still for an earlier search; the new one follows in a moment. */
+  searching: boolean;
   filters: ColumnFiltersState;
   setFilters(f: ColumnFiltersState): void;
 }
@@ -173,5 +175,5 @@ export function useTxTable(rows: readonly TxRow[], init: TxTableInit = {}): TxTa
   const sortedModel = table.getSortedRowModel();
   const leaves = useMemo(() => collectLeaves(sortedModel.rows), [sortedModel]);
 
-  return { table, base, leaves, search, setSearch, filters, setFilters };
+  return { table, base, leaves, search, setSearch, searching: search !== deferredSearch, filters, setFilters };
 }

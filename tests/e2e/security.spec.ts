@@ -163,7 +163,7 @@ test('forgotten passphrase: everything can still be wiped from the lock screen',
   await page.reload();
   await page.getByText('ลืมรหัสผ่าน?').click();
   await expect(page.getByTestId('vault-wipe')).toBeDisabled();
-  await page.getByTestId('vault-wipe-confirm').fill('ลบ');
+  await page.getByTestId('vault-wipe-confirm').fill('DELETE');
   await page.getByTestId('vault-wipe').click();
   await expect(page.getByRole('navigation', { name: 'main' })).toBeVisible();
   await expect(page.getByTestId('lock-screen')).toHaveCount(0);

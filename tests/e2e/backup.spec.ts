@@ -9,7 +9,7 @@ async function fingerprint(page: Page): Promise<string> {
 }
 
 async function wipe(page: Page): Promise<void> {
-  await page.getByRole('textbox', { name: /พิมพ์คำว่า/ }).fill('ลบ');
+  await page.getByRole('textbox', { name: /พิมพ์คำว่า/ }).fill('DELETE');
   await page.getByRole('button', { name: 'ลบข้อมูลทั้งหมด' }).click();
   await page.waitForURL('/');
   await page.goto('/settings');
@@ -26,7 +26,11 @@ test('encrypted backup → wipe → restore gives byte-identical data', async ({
 
   await page.goto('/settings');
   const before = await fingerprint(page);
+  await page.getByTestId('backup-passphrase').fill('abc');
+  await expect(page.getByTestId('backup-passphrase-short')).toBeVisible();
+  await expect(page.getByTestId('backup-create')).toBeDisabled();
   await page.getByTestId('backup-passphrase').fill('my backup phrase');
+  await expect(page.getByTestId('backup-passphrase-short')).toHaveCount(0);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('backup-create').click()]);
   expect(download.suggestedFilename()).toMatch(/^emidnote-backup-\d{4}-\d{2}-\d{2}\.emidnote$/);
   const file = await download.path();

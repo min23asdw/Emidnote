@@ -4,7 +4,7 @@ import { deltaTax, marginalRate, roomInBracket, type Bracket } from './brackets'
 
 /** Scenario planner and optimizer (spec §7.5). */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 type Dec = InstanceType<typeof D>;
 const ZERO = new D(0);
 const str = (d: Dec): DecStr => d.toFixed();

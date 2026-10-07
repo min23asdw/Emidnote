@@ -19,7 +19,7 @@ import type {
 
 /** Builds the tax pack of one year from the Tax page's own model (spec §7.6). Pure, so it is tested in Node. */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 type Dec = InstanceType<typeof D>;
 const ZERO = new D(0);
 const str = (d: Dec): DecStr => d.toFixed();

@@ -4,7 +4,7 @@ import { plainBlob, storeBlob } from './blobCrypto';
 import { yieldToUi } from '@/lib/yieldToUi';
 import { VAULT_KEY } from './encryption';
 import { sha256Hex } from '@/lib/hash';
-import { decryptBytes, encryptBytes, isEncrypted, PassphraseError } from './crypto';
+import { decryptBytes, encryptBytes, isEncrypted, isReadableHeader, PassphraseError } from './crypto';
 import { DB_VERSION, SCHEMA_V2, type EmidDB } from './dexie';
 import { reconcileLedger } from './repository';
 
@@ -226,6 +226,8 @@ export class BackupFormatError extends Error {
 export async function readBackupFile(data: Uint8Array, passphrase?: string): Promise<Backup> {
   let bytes = data;
   if (isEncrypted(data)) {
+    // Refuse a bad header before asking for the passphrase, not after the person has typed it.
+    if (!isReadableHeader(data)) throw new BackupFormatError(['unsupported encryption header']);
     if (!passphrase) throw new PassphraseError('NEED');
     bytes = await decryptBytes(data, passphrase);
   }

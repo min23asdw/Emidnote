@@ -1,10 +1,17 @@
 /**
- * Passphrase encryption for `.emidnote` backups (spec §9.5): PBKDF2-SHA256 (310,000 iterations, spec §9.3) derives
+ * Passphrase encryption for `.emidnote` backups (spec §9.5): PBKDF2-SHA256 (600,000 iterations, as the vault) derives
  * an AES-GCM 256 key. File layout: "EMIDNOTE" | version 1 | iterations (u32 BE) | salt 16 | iv 12 | ciphertext.
  * WebCrypto only — works in browsers, workers and Node ≥ 20.
  */
 export const MAGIC = new TextEncoder().encode('EMIDNOTE');
-export const PBKDF2_ITERATIONS = 310_000;
+export const PBKDF2_ITERATIONS = 600_000;
+/** Shortest backup passphrase. The file is guarded by this alone once it leaves the device. */
+export const MIN_BACKUP_PASSPHRASE = 4;
+/**
+ * The most iterations a file may ask for. The count is read from the file, so a damaged or hostile one could
+ * otherwise keep "open file" busy for hours; this is 3× what we write, and older files (310,000) stay readable.
+ */
+export const MAX_READ_ITERATIONS = 2_000_000;
 const VERSION = 1;
 const SALT = 16;
 const IV = 12;
@@ -19,6 +26,13 @@ export class PassphraseError extends Error {
 
 export function isEncrypted(bytes: Uint8Array): boolean {
   return bytes.length >= HEADER && MAGIC.every((b, i) => bytes[i] === b);
+}
+
+/** Whether an encrypted file's header is one we write: our version and a sane iteration count. Checked on pick. */
+export function isReadableHeader(bytes: Uint8Array): boolean {
+  if (!isEncrypted(bytes) || bytes[MAGIC.length] !== VERSION) return false;
+  const iterations = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(MAGIC.length + 1);
+  return iterations >= 1 && iterations <= MAX_READ_ITERATIONS;
 }
 
 async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
@@ -39,6 +53,7 @@ export async function encryptBytes(
   passphrase: string,
   iterations = PBKDF2_ITERATIONS,
 ): Promise<Uint8Array<ArrayBuffer>> {
+  if (passphrase.length < MIN_BACKUP_PASSPHRASE) throw new Error('backup passphrase too short');
   const salt = crypto.getRandomValues(new Uint8Array(SALT));
   const iv = crypto.getRandomValues(new Uint8Array(IV));
   const key = await deriveKey(passphrase, salt, iterations);
@@ -55,7 +70,7 @@ export async function encryptBytes(
 
 /** Throws PassphraseError('INCORRECT') when the passphrase is wrong (AES-GCM authentication fails). */
 export async function decryptBytes(data: Uint8Array, passphrase: string): Promise<Uint8Array<ArrayBuffer>> {
-  if (!isEncrypted(data) || data[MAGIC.length] !== VERSION) throw new Error('not an EmidNote encrypted backup');
+  if (!isReadableHeader(data)) throw new Error('not an EmidNote encrypted backup');
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const iterations = view.getUint32(MAGIC.length + 1);
   const salt = data.slice(MAGIC.length + 5, MAGIC.length + 5 + SALT);

@@ -90,7 +90,7 @@ function TxList() {
         : {}),
     };
   });
-  const { table, leaves, search, setSearch, filters, setFilters, base } = useTxTable(rows, init);
+  const { table, leaves, search, setSearch, searching, filters, setFilters, base } = useTxTable(rows, init);
   const [panel, setPanel] = useState<'filters' | 'columns' | null>(init.filters ? 'filters' : null);
   const phone = useMediaQuery('(max-width: 767px)');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -162,7 +162,12 @@ function TxList() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-sm text-muted-foreground" data-testid="tx-count" data-rows={leaves.length}>
+          <p
+            className="text-sm text-muted-foreground"
+            data-testid="tx-count"
+            data-rows={leaves.length}
+            aria-busy={searching || undefined}
+          >
             {t('tx.showing', { shown: leaves.length, total: inScope })}
             {' · '}
             <span className="num" data-testid="tx-sum" title={t('tx.flowHint')}>

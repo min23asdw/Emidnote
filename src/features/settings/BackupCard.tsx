@@ -15,7 +15,7 @@ import {
   type ConflictPolicy,
   type RestorePlan,
 } from '@/db/backup';
-import { PassphraseError } from '@/db/crypto';
+import { MIN_BACKUP_PASSPHRASE, PassphraseError } from '@/db/crypto';
 import { fileDate, saveFile } from '@/export/download';
 import { useVault } from '@/app/vaultState';
 import { formatDateTime } from '@/lib/format';
@@ -52,6 +52,7 @@ export function BackupCard() {
   const vaultOn = useVault((v) => v.enabled);
   const [plainOk, setPlainOk] = useState(false);
   const needsChoice = vaultOn && !passphrase && !plainOk;
+  const short = passphrase.length > 0 && passphrase.length < MIN_BACKUP_PASSPHRASE;
 
   const createBackup = async () => {
     setBusy(true);
@@ -73,6 +74,7 @@ export function BackupCard() {
   };
 
   const open = async (bytes: Uint8Array, pass?: string) => {
+    setBusy(true);
     try {
       const backup = await readBackupFile(bytes, pass);
       setRestore({ step: 'plan', backup, plan: await planRestore(getRealDb(), backup) });
@@ -81,6 +83,8 @@ export function BackupCard() {
       if (e instanceof PassphraseError) setRestore({ step: 'locked', bytes, wrong: e.reason === 'INCORRECT' });
       else if (e instanceof BackupFormatError) setRestore({ step: 'error', message: t('settings.restoreInvalid') });
       else setRestore({ step: 'error', message: t('settings.restoreFailed') });
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -119,13 +123,20 @@ export function BackupCard() {
             className={input}
             value={passphrase}
             onChange={(e) => setPassphrase(e.target.value)}
+            aria-invalid={short || undefined}
+            aria-describedby={short ? 'backup-passphrase-short' : undefined}
             data-testid="backup-passphrase"
           />
         </label>
-        <Button disabled={busy || needsChoice} onClick={() => void createBackup()} data-testid="backup-create">
+        <Button disabled={busy || needsChoice || short} onClick={() => void createBackup()} data-testid="backup-create">
           <DatabaseBackup className="size-4" aria-hidden /> {t('settings.backupCreate')}
         </Button>
       </div>
+      {short && (
+        <p id="backup-passphrase-short" className="-mt-2 text-sm text-danger" data-testid="backup-passphrase-short">
+          {t('settings.backupPassphraseShort', { min: MIN_BACKUP_PASSPHRASE })}
+        </p>
+      )}
       {vaultOn && !passphrase && (
         <label className="flex items-start gap-2 rounded-lg bg-warn/15 p-3 text-sm" data-testid="backup-plain-warning">
           <input
@@ -197,7 +208,9 @@ export function BackupCard() {
                 data-testid="restore-passphrase"
               />
             </label>
-            <Button type="submit">{t('settings.restoreUnlock')}</Button>
+            <Button type="submit" disabled={busy || !unlock}>
+              {t('settings.restoreUnlock')}
+            </Button>
             {restore.wrong && (
               <p role="alert" className="basis-full text-sm text-danger">
                 {t('settings.restoreWrongPassphrase')}

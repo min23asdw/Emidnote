@@ -11,7 +11,16 @@ import {
   readBackupFile,
   restoreBackup,
 } from '@/db/backup';
-import { decryptBytes, encryptBytes, isEncrypted, PassphraseError } from '@/db/crypto';
+import {
+  decryptBytes,
+  encryptBytes,
+  isEncrypted,
+  isReadableHeader,
+  MAX_READ_ITERATIONS,
+  MIN_BACKUP_PASSPHRASE,
+  PassphraseError,
+  PBKDF2_ITERATIONS,
+} from '@/db/crypto';
 import { parseDocument } from '@/parsers';
 import { voidDocument } from '@/review/actions';
 import { buildTxRows } from '@/export/txRows';
@@ -203,6 +212,26 @@ describe('encryption (spec §9.3/§9.5)', () => {
     expect(isEncrypted(enc)).toBe(true);
     expect(new TextDecoder().decode(await decryptBytes(enc, 'correct horse'))).toBe('{"hello":"ไทย"}');
     await expect(decryptBytes(enc, 'wrong')).rejects.toBeInstanceOf(PassphraseError);
+  });
+  it('writes 600,000 iterations and refuses a passphrase under 4 characters', async () => {
+    const plain = new TextEncoder().encode('{}');
+    await expect(encryptBytes(plain, 'abc', 1000)).rejects.toThrow('too short');
+    expect(PBKDF2_ITERATIONS).toBe(600_000);
+    expect(MIN_BACKUP_PASSPHRASE).toBe(4);
+  });
+  it('refuses a file asking for too many iterations before the passphrase is typed, keeps old files readable', async () => {
+    const enc = await encryptBytes(new TextEncoder().encode('{}'), 'abcd', 1000);
+    const withIterations = (n: number) => {
+      const copy = enc.slice();
+      new DataView(copy.buffer).setUint32(9, n); // "EMIDNOTE" | version | iterations
+      return copy;
+    };
+    expect(isReadableHeader(withIterations(310_000))).toBe(true); // backups made before 600,000
+    expect(isReadableHeader(withIterations(MAX_READ_ITERATIONS))).toBe(true);
+    expect(isReadableHeader(withIterations(MAX_READ_ITERATIONS + 1))).toBe(false);
+    expect(isReadableHeader(withIterations(0))).toBe(false);
+    await expect(readBackupFile(withIterations(0xffffffff))).rejects.toBeInstanceOf(BackupFormatError);
+    await expect(decryptBytes(withIterations(0xffffffff), 'abcd')).rejects.toThrow('not an EmidNote');
   });
 });
 

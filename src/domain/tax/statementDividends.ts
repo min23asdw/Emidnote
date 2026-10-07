@@ -9,7 +9,7 @@ import type { Dividend } from './types';
  * entry is marked as an estimate.
  */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 
 /** Thailand–US treaty rate with a W-8BEN on file (Dime renews it for its customers). */
 export const ASSUMED_WHT_RATE = '0.15';

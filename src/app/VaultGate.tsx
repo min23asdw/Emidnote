@@ -6,6 +6,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { getRealDb } from '@/db/dexie';
 import { unlock } from '@/db/encryption';
 import { checkVault, useVault } from './vaultState';
+import { isWipeConfirmed, WIPE_WORD } from '@/lib/wipeConfirm';
 import { wipeEverything } from './wipe';
 
 /**
@@ -85,15 +86,22 @@ function LockScreen({ corrupt }: { corrupt: boolean }) {
         <details open={forgot} onToggle={(e) => setForgot(e.currentTarget.open)} className="text-sm">
           <summary className="cursor-pointer text-muted-foreground">{t('vault.forgot')}</summary>
           <div className="mt-2 space-y-2">
-            <p>{t('vault.forgotBody')}</p>
+            <p>{t('vault.forgotBody', { word: WIPE_WORD })}</p>
             <input
               className="h-11 w-full rounded-lg border bg-background px-3"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
-              aria-label={t('settings.wipeConfirm')}
+              aria-label={t('settings.wipeConfirm', { word: WIPE_WORD })}
+              autoCapitalize="characters"
+              autoComplete="off"
               data-testid="vault-wipe-confirm"
             />
-            <Button variant="danger" disabled={confirm !== 'ลบ'} onClick={() => void wipe()} data-testid="vault-wipe">
+            <Button
+              variant="danger"
+              disabled={!isWipeConfirmed(confirm)}
+              onClick={() => void wipe()}
+              data-testid="vault-wipe"
+            >
               {t('vault.wipe')}
             </Button>
           </div>

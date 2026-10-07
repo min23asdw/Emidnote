@@ -10,7 +10,7 @@ import type { PrincipalEstimate } from './principalEstimate';
  * proceeds at the sale rate — the THB reference valuation; tax itself uses the rate of the day money comes home.
  */
 
-const D = Decimal.clone({ precision: 40 });
+const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 type Dec = InstanceType<typeof D>;
 const ZERO = new D(0);
 const str = (d: Dec) => d.toFixed();
