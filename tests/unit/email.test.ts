@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { htmlToText, parseCancellationText } from '@/email/cancellation';
 import { MboxSplitter, MAX_MESSAGE_BYTES } from '@/email/mbox';
-import { isDimeHeader, readDimeEmail } from '@/email/dimeEmail';
+import { isDimeHeader, readDimeEmail, readEmlFile } from '@/email/dimeEmail';
 
 // Wording follows the two real notices (spec §4.6); invoice numbers and dates are fake.
 const CANCEL_EN =
@@ -142,6 +142,19 @@ function eml(opts: { from: string; subject: string; body?: string; html?: string
   return enc(parts.join('\r\n'));
 }
 
+/** What Outlook on the web saves: the user's own draft with e-mails attached as message/rfc822. */
+function wrapper(boundary: string, emails: Uint8Array[]): Uint8Array {
+  const head = ['Subject: test', 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${boundary}"`, ''];
+  const parts = emails.flatMap((e) => [
+    `--${boundary}`,
+    'Content-Type: message/rfc822',
+    'Content-Disposition: attachment',
+    '',
+    dec(e),
+  ]);
+  return enc([...head, ...parts, `--${boundary}--`, ''].join('\r\n'));
+}
+
 describe('readDimeEmail (guide B3)', () => {
   it('prefilters on From dime.co.th or an encoded [Dime!] subject', () => {
     expect(isDimeHeader(enc('From: Dime! <no-reply@dime.co.th>\r\nSubject: x\r\n\r\n'))).toBe(true);
@@ -183,6 +196,26 @@ describe('readDimeEmail (guide B3)', () => {
       emailDate: '2025-08-01T03:00:00.000Z',
     });
     expect(r.cancellation.id).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('reads the e-mails an Outlook wrapper .eml carries (guide: Outlook, experimental)', async () => {
+    const dime = eml({ from: 'Dime! <no-reply@dime.co.th>', subject: '[Dime!] note', body: 'x', pdfName: 'a.pdf' });
+    const shop = eml({ from: 'news@shop.test', subject: 'Sale', body: 'x', pdfName: 'flyer.pdf' });
+    const forwarded = wrapper('w2', [dime]); // a forwarded e-mail inside the wrapper
+    const r = await readEmlFile(wrapper('w1', [dime, shop, forwarded]));
+    expect(r.map((x) => x.kind)).toEqual(['pdfs', 'not_dime', 'pdfs']);
+    if (r[0]?.kind !== 'pdfs') return;
+    expect(r[0].pdfs[0]).toMatchObject({ fileName: 'a.pdf', emailDate: '2025-08-01T03:00:00.000Z' });
+  });
+
+  it('reads a plain .eml as one e-mail and stops unwrapping past two levels', async () => {
+    const dime = eml({ from: 'Dime! <no-reply@dime.co.th>', subject: '[Dime!] note', body: 'x', pdfName: 'a.pdf' });
+    expect((await readEmlFile(dime)).map((x) => x.kind)).toEqual(['pdfs']);
+    expect(await readEmlFile(eml({ from: 'news@shop.test', subject: 'Sale', body: 'x' }))).toEqual([
+      { kind: 'not_dime' },
+    ]);
+    const deep = wrapper('w1', [wrapper('w2', [wrapper('w3', [dime])])]);
+    expect(await readEmlFile(deep)).toEqual([{ kind: 'not_dime' }]);
   });
 
   it('drops mail that is not from Dime without parsing it', async () => {

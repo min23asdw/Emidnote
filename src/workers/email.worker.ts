@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { MboxSplitter } from '@/email/mbox';
-import { readDimeEmail, type DimeEmailResult } from '@/email/dimeEmail';
+import { readDimeEmail, readEmlFile, type DimeEmailResult } from '@/email/dimeEmail';
 import type { EmailFromWorker, EmailToWorker } from './emailProtocol';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -37,8 +37,15 @@ async function readOne(raw: Uint8Array): Promise<void> {
 
 async function readFile(file: File, onBytes: (n: number) => void): Promise<void> {
   if (/\.eml$/i.test(file.name)) {
-    stats.emails++;
-    await readOne(new Uint8Array(await file.arrayBuffer()));
+    // One .eml may wrap many e-mails (Outlook guide), so each one found is counted.
+    try {
+      const results = await readEmlFile(new Uint8Array(await file.arrayBuffer()));
+      stats.emails += results.length;
+      results.forEach(emit);
+    } catch {
+      stats.emails++;
+      stats.unreadable++;
+    }
     onBytes(file.size);
     return;
   }

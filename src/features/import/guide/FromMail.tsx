@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 
 /**
  * On the Import page: where the files come from (user feedback). Two buttons, one per mailbox, each opening its
- * guide; Outlook is marked as not supported yet.
+ * guide; Outlook is marked experimental.
  */
 export function FromMail() {
   const { t } = useTranslation();
@@ -47,7 +47,7 @@ export function FromMail() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2 font-medium">
-              {t('guide.fromMail.outlook')} <Badge tone="warn">{t('guide.fromMail.soon')}</Badge>
+              {t('guide.fromMail.outlook')} <Badge tone="info">{t('guide.fromMail.soon')}</Badge>
             </span>
             <span className="block text-sm text-muted-foreground">{t('guide.fromMail.outlookSub')}</span>
           </span>

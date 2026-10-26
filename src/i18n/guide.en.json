@@ -5,8 +5,8 @@
     "gmail": "Import from Gmail",
     "gmailSub": "10 steps with pictures, ~5 min",
     "outlook": "Import from Outlook",
-    "outlookSub": "Outlook / Hotmail is not supported yet; see the alternatives",
-    "soon": "Not supported yet",
+    "outlookSub": "Experimental: gather the e-mails into one .eml in Outlook on the web",
+    "soon": "Experimental",
     "recommended": "Recommended"
   },
   "back": "Back to Import",
@@ -95,19 +95,52 @@
   },
   "outlook": {
     "title": "Import from Outlook",
-    "badge": "Not supported yet",
-    "lead": "Exporting all of Dime's e-mails from Outlook / Hotmail at once isn't possible yet.",
-    "why": "Microsoft has no service like Google Takeout that exports chosen e-mails as an .mbox file. Outlook's mailbox export is a .pst file, which EmidNote can't read yet.",
-    "meanwhile": "Meanwhile, two ways",
-    "pdf": {
-      "title": "Download the attached PDFs yourself",
-      "body": "Search for no-reply@dime.co.th in Outlook, open each e-mail and download its PDF into one folder, then drop the whole folder on the Import page. Fine for a few e-mails."
+    "badge": "Experimental",
+    "lead": "Outlook has nothing like Google Takeout, but you can drag all of Dime's e-mails into one new mail and download it as a .eml file. EmidNote takes the PDFs from every e-mail inside.",
+    "experiment": "Why experimental: we receive Dime's e-mails in Gmail, so this hasn't been tried with Dime's e-mails in Outlook. The way itself does pull out the attached PDFs, so if Dime sends the same PDFs as to Gmail it should work. If the import fails, please tell us.",
+    "chips": {
+      "time": "~3 min"
     },
-    "eml": {
-      "title": "Save the e-mails as .eml files",
-      "body": "In Outlook on the web, open an e-mail from Dime → ⋯ menu → Download (save as .eml). EmidNote reads .eml files, including Dime's cancellation notices that carry no PDF."
+    "part1": {
+      "title": "Find Dime's e-mails"
     },
-    "gmailToo": "If a Gmail account also receives Dime's e-mails, the Gmail guide is much faster.",
-    "toGmail": "See the Gmail guide"
+    "part2": {
+      "title": "Put them in one file"
+    },
+    "part3": {
+      "title": "Import"
+    },
+    "s1": {
+      "action": "Open **Outlook on the web** on a computer, paste this in the **Search** box and press Enter",
+      "open": "Open Outlook"
+    },
+    "s2": {
+      "action": "Tick the box before **Results** to select every result"
+    },
+    "s3": {
+      "action": "Click **New mail**. No recipient needed"
+    },
+    "s4": {
+      "action": "Drag the selected e-mails onto **Drop messages here**. Each one becomes an **Outlook Item**",
+      "warn": "Don't send it"
+    },
+    "s5": {
+      "action": "Open the **Options** tab → **Download** to get one **.eml** file"
+    },
+    "s6": {
+      "action": "On the Import page, drop the **.eml** file in the box and enter the PDF password · importing again never counts twice"
+    },
+    "help": {
+      "title": "Stuck? Try these",
+      "forward": "Dragging doesn't work: select the e-mails → right-click → Forward as attachment gives a new mail with them attached; carry on from step 5",
+      "size": "Not all attached, or Outlook says it's too large: do it in parts, e.g. one year at a time (add received:2025 to the search). Several .eml files can be dropped together",
+      "noPdf": "Imported but no trades: check that the draft carries Dime's e-mails, not just their PDFs. If you only have PDFs, download them and drop them on the Import page",
+      "desktop": "Classic Outlook for Windows: dragging e-mails to the desktop makes .msg files, which EmidNote can't read yet; use Outlook on the web instead"
+    },
+    "gmailToo": "If a Gmail account also receives Dime's e-mails, the Gmail guide is tested.",
+    "toGmail": "See the Gmail guide",
+    "video": {
+      "alt": "Demo: gathering e-mails in Outlook on the web and downloading them as one .eml file"
+    }
   }
 }

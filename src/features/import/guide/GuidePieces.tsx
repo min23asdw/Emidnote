@@ -125,7 +125,8 @@ interface StepProps {
   n: number;
   /** The action itself, one line ("**bold**" marks what to click). */
   action: string;
-  shot: { src: string; alt: string; small?: boolean };
+  /** Left out where there is no screenshot yet (Outlook guide). */
+  shot?: { src: string; alt: string; small?: boolean };
   /** Lines between the action and its screenshot (a caution, a button). */
   children?: ReactNode;
   /** A sub-step, after the screenshot it follows from. */
@@ -154,12 +155,14 @@ export function GuideStep({ n, action, shot, children, sub }: StepProps) {
             <Rich text={action} />
           </h3>
           {children}
-          <Shot
-            src={shot.src}
-            alt={shot.alt}
-            title={`${stepN} · ${plain(action)}`}
-            className={shot.small ? 'w-fit max-w-full' : undefined}
-          />
+          {shot && (
+            <Shot
+              src={shot.src}
+              alt={shot.alt}
+              title={`${stepN} · ${plain(action)}`}
+              className={shot.small ? 'w-fit max-w-full' : undefined}
+            />
+          )}
           {sub}
         </div>
       </div>

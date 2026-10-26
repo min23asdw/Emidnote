@@ -35,13 +35,20 @@ test('Import links to the Gmail guide: 10 steps with pictures that enlarge, and 
   await expect(page.getByTestId('file-input')).toBeAttached();
 });
 
-test('Outlook says it is not supported yet and offers what works', async ({ page }) => {
+test('Outlook is marked experimental and walks through the .eml way', async ({ page }) => {
   await page.goto('/import');
-  await expect(page.getByTestId('from-outlook')).toContainText('ยังไม่รองรับ');
+  await expect(page.getByTestId('from-outlook')).toContainText('ทดลอง');
   await page.getByTestId('from-outlook').click();
   const guide = page.getByTestId('outlook-guide');
-  await expect(guide).toContainText('ยังไม่รองรับ');
-  await expect(guide).toContainText('.pst');
+  await expect(guide).toContainText('ทดลอง');
+  await expect(guide).toContainText('from:no-reply@dime.co.th hasattachments:yes');
+  await expect(guide.getByTestId('guide-step-6')).toBeVisible();
+  // The demo video: beside the steps on a computer, above them on a phone.
+  const video = await guide.getByTestId('outlook-video').boundingBox();
+  const step1 = await guide.getByTestId('guide-step-1').boundingBox();
+  const wide = page.viewportSize()!.width >= 1024;
+  if (wide) expect(video!.x).toBeGreaterThan(step1!.x + step1!.width - 1);
+  else expect(video!.y + video!.height).toBeLessThanOrEqual(step1!.y);
   await guide.getByRole('link', { name: 'ดูคู่มือ Gmail' }).click();
   await expect(page.getByTestId('gmail-guide')).toBeVisible();
 });

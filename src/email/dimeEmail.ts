@@ -100,3 +100,24 @@ export async function readDimeEmail(raw: Uint8Array): Promise<DimeEmailResult> {
     cancellation: { ...fields, id, emailDate: emailDate ?? '', status: 'UNRESOLVED' },
   };
 }
+
+/** Outlook's wrapper (a draft or a "forward as attachment") holding e-mails, which may hold forwarded ones too. */
+const MAX_WRAP_DEPTH = 2;
+const RFC822_RE = /message\/rfc822/i;
+
+/**
+ * Read one .eml file: a Dime e-mail, or an e-mail that only carries other e-mails as attachments (the Outlook way to
+ * export many at once). The wrapper is the user's own e-mail, so its sender is not checked; each e-mail inside is read
+ * like any other, and anything not from Dime is still dropped. One result per e-mail found.
+ */
+export async function readEmlFile(raw: Uint8Array, depth = 0): Promise<DimeEmailResult[]> {
+  if (isDimeHeader(raw)) return [await readDimeEmail(raw)];
+  // Cheap check first, so ordinary mail is not parsed (guide B3).
+  if (depth >= MAX_WRAP_DEPTH || !RFC822_RE.test(new TextDecoder('latin1').decode(raw))) return [{ kind: 'not_dime' }];
+  const wrapper = await PostalMime.parse(raw, { forceRfc822Attachments: true });
+  const inner = wrapper.attachments.filter((a) => RFC822_RE.test(a.mimeType) && typeof a.content !== 'string');
+  if (inner.length === 0) return [{ kind: 'not_dime' }];
+  const results: DimeEmailResult[] = [];
+  for (const a of inner) results.push(...(await readEmlFile(new Uint8Array(a.content as ArrayBuffer), depth + 1)));
+  return results;
+}
