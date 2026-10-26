@@ -4,7 +4,8 @@
     "tagline": "An investment journal from your Dime! documents, on your device",
     "localOnly": "Your data stays on this device",
     "disclaimer": "Works with Dime! documents · Not affiliated with KKP Dime Securities · Not tax advice",
-    "skip": "Skip to main content"
+    "skip": "Skip to main content",
+    "source": "Source code on GitHub"
   },
   "nav": {
     "dashboard": "Dashboard",

@@ -26,6 +26,7 @@ import { useImportBusy } from '@/features/import/importBusy';
 import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
 import { lockNow, useVault } from './vaultState';
 import { DemoStrip } from './DemoStrip';
+import { GithubMark } from './GithubMark';
 import { setDemoActive } from '@/db/dexie';
 
 const NAV = [
@@ -36,6 +37,9 @@ const NAV = [
   { to: '/tax', key: 'tax', icon: Landmark },
   { to: '/settings', key: 'settings', icon: Settings },
 ] as const;
+
+/** The project's source (user feedback: a GitHub link beside the language switch). */
+const SOURCE_URL = 'https://github.com/min23asdw/EmidwebNull';
 
 const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
@@ -127,6 +131,17 @@ export function Layout() {
             >
               {locale === 'th' ? 'EN' : 'ไทย'}
             </Button>
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t('app.source')}
+              title={t('app.source')}
+              className="inline-flex h-9 min-w-11 items-center justify-center rounded-xl px-3 transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              data-testid="source-link"
+            >
+              <GithubMark className="size-4" />
+            </a>
           </div>
         </div>
         <nav aria-label="main" className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2">
