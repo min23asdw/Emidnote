@@ -22,6 +22,9 @@ const GmailGuidePage = lazy(() =>
 const OutlookGuidePage = lazy(() =>
   import('@/features/import/guide/OutlookGuidePage').then((m) => ({ default: m.OutlookGuidePage })),
 );
+const ExperimentalPage = lazy(() =>
+  import('@/features/experimental/ExperimentalPage').then((m) => ({ default: m.ExperimentalPage })),
+);
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 const page = (node: ReactNode) => (
@@ -65,6 +68,7 @@ const router = createBrowserRouter([
           </NeedsDocuments>,
         ),
       },
+      { path: 'experimental', element: page(<ExperimentalPage />) },
       { path: 'settings', element: page(<SettingsPage />) },
     ],
   },

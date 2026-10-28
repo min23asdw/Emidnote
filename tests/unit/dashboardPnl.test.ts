@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { runLedger } from '@/domain/lots';
+import { buildPnl, type StatementDoc } from '@/features/dashboard/pnlModel';
+import { buildDashboard } from '@/features/dashboard/model';
+import { sampleTransactions } from '@/features/dashboard/sample';
+import { tx } from './domain.helpers';
+
+const trades = [
+  tx({ date: '2025-01-02', type: 'BUY', symbol: 'AAPL', units: '10', gross: ['1000.00', '33000.00'] }),
+  tx({ date: '2025-02-03', type: 'BUY', symbol: 'MSFT', units: '2', gross: ['800.00', '27200.00'] }),
+  tx({ date: '2025-03-03', type: 'SEL', symbol: 'AAPL', units: '5', gross: ['600.00', '19800.00'] }),
+];
+const statement: Partial<StatementDoc> = {
+  docType: 'OFFSHORE_MONTHLY_STATEMENT',
+  statement: {
+    asOf: '2025-03-31',
+    dividendsToDateUSD: '0',
+    dividendsToDateTHB: '0',
+    fxBot: '34',
+    holdings: [
+      { symbol: 'AAPL', shares: '5', avgCostUSD: '100', priceUSD: '130' },
+      { symbol: 'MSFT', shares: '2', avgCostUSD: '400', priceUSD: '380' },
+    ],
+  },
+};
+const months = ['2025-01', '2025-02', '2025-03'];
+const base = {
+  ledger: runLedger({ transactions: trades, method: 'FIFO' }),
+  trades,
+  currency: 'THB' as const,
+  months,
+  asOf: '2025-04-10',
+  sectorFor: {},
+};
+
+describe('offline P&L charts', () => {
+  const p = buildPnl({ ...base, docs: [statement] });
+
+  it('folds each sale into one point with its FIFO holding period and return', () => {
+    expect(p.sells).toEqual([
+      { txId: trades[2]!.id, symbol: 'AAPL', date: '2025-03-03', days: 60, cost: 16500, gain: 3300, returnPct: 0.2 },
+    ]);
+    expect(p.holdBuckets.find((b) => b.key === 'quarter')).toEqual({ key: 'quarter', count: 1, wins: 1, gain: 3300 });
+    expect(p.monthlyRealized.gain).toEqual([0, 0, 3300]);
+    expect(p.activity).toEqual({ months, buys: [1, 1, 0], sells: [0, 0, 1] });
+  });
+
+  it('values holdings at the statement price and rate, return in USD', () => {
+    expect(p.prices).toEqual({ statement: 2, lastTrade: 0, statementAsOf: '2025-03-31' });
+    expect(p.held.map((h) => [h.symbol, h.value, h.returnPct])).toEqual([
+      ['AAPL', 22100, 0.3],
+      ['MSFT', 25840, -0.05],
+    ]);
+    expect(p.tickers.map((x) => [x.symbol, x.realized, x.unrealized, x.total])).toEqual([
+      ['AAPL', 3300, 5600, 8900],
+      ['MSFT', 0, -1360, -1360],
+    ]);
+  });
+
+  it('groups by sector: return on money bought, weight by value held', () => {
+    const tech = p.themes.find((x) => x.name === 'Technology')!;
+    expect(tech.bought).toBe(60200);
+    expect(tech.total).toBe(7540);
+    expect(tech.returnPct).toBeCloseTo(7540 / 60200, 10);
+    expect(tech.value).toBe(47940);
+  });
+
+  it('ignores a statement after the period, or older than an own trade, and falls back to the last trade price', () => {
+    const early = buildPnl({ ...base, docs: [statement], asOf: '2025-03-15' });
+    expect(early.prices).toEqual({ statement: 0, lastTrade: 2, statementAsOf: null });
+    expect(early.held.find((h) => h.symbol === 'AAPL')!.returnPct).toBeCloseTo(0.2, 10);
+  });
+
+  it('counts sales from the period start only', () => {
+    expect(buildPnl({ ...base, docs: [], from: '2025-03-04' }).sells).toEqual([]);
+  });
+
+  it('is part of the dashboard model, with every sale accounted for', () => {
+    const sample = sampleTransactions('2026-10-04');
+    const m = buildDashboard(sample, [], { symbols: [], market: 'OFFSHORE', currency: 'THB' }, '2026-10-04');
+    const sales = sample.filter((t) => t.type === 'SEL').length;
+    expect(m.pnl.sells.length).toBe(sales);
+    expect(m.pnl.holdBuckets.reduce((s, b) => s + b.count, 0)).toBe(sales);
+    expect(m.pnl.activity.sells.reduce((s, n) => s + n, 0)).toBe(sales);
+    const realized = m.pnl.tickers.reduce((s, x) => s + x.realized, 0);
+    expect(m.pnl.monthlyRealized.gain.reduce((s, g) => s + g, 0)).toBeCloseTo(realized, 4);
+  });
+});

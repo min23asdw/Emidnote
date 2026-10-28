@@ -277,14 +277,14 @@ export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.sizes.title')}
       info={t('dash.sizes.info')}
       empty={m.kpis.buys === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-6"
+      className="col-span-full lg:col-span-4"
       table={() => ({ columns: [t('dash.sizes.bin'), t('dash.col.buys')], rows: bins.map((b) => [label(b), b.count]) })}
     >
       {(ref) => (
         <EChart
           ref={ref}
           option={option}
-          height={chartHeight(phone, 240)}
+          height={chartHeight(phone, 220)}
           label={t('dash.sizes.title')}
           theme={theme}
           testId="chart-sizes"
@@ -314,7 +314,7 @@ export function WeekdayWidget({ m, theme, phone }: WidgetProps) {
       title={t('dash.weekday.title')}
       info={t('dash.weekday.info')}
       empty={m.kpis.buys === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-6"
+      className="col-span-full lg:col-span-4"
       table={() => ({
         columns: [t('dash.weekday.day'), t('dash.col.buys')],
         rows: days.map((d, i) => [d, m.weekdays[i] ?? 0]),
@@ -324,7 +324,7 @@ export function WeekdayWidget({ m, theme, phone }: WidgetProps) {
         <EChart
           ref={ref}
           option={option}
-          height={chartHeight(phone, 240)}
+          height={chartHeight(phone, 220)}
           label={t('dash.weekday.title')}
           theme={theme}
           testId="chart-weekday"

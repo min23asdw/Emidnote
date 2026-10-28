@@ -1,0 +1,234 @@
+import type { ISODate, SourceDocument, Transaction } from '@/domain/types';
+import type { LedgerResult, RealizedMatch } from '@/domain/lots';
+import { unrealized, type PriceSource } from '@/domain/pnl';
+import { sectorOf, type Sector } from '@/config/sectors';
+
+/**
+ * Profit and trading-behaviour charts that need no network: realized P&L from the cost lots, unrealized P&L valued
+ * with the prices spec §5.3 allows offline (the latest monthly statement on or before the period's end, else the last
+ * own trade price). "Theme" is the ticker's sector (bundled table + the user's choices in Settings).
+ */
+
+export type StatementDoc = Pick<SourceDocument, 'docType' | 'statement' | 'ignoredAt' | 'voidedBy'>;
+
+export interface TickerPnl {
+  symbol: string;
+  realized: number;
+  unrealized: number;
+  total: number;
+  held: boolean;
+}
+
+export interface HeldReturn {
+  symbol: string;
+  value: number;
+  cost: number;
+  /** Price vs average cost in the trade currency (USD offshore), as a fraction. */
+  returnPct: number | null;
+  priceSource: PriceSource;
+  priceAsOf: ISODate;
+}
+
+export interface ThemePnl {
+  name: Sector | 'Unknown';
+  bought: number;
+  total: number;
+  /** total ÷ bought; null when nothing was bought in the period. */
+  returnPct: number | null;
+  /** Value held now; 0 when nothing of it is held. */
+  value: number;
+}
+
+export interface SellPoint {
+  txId: string;
+  symbol: string;
+  date: ISODate;
+  /** Cost-weighted days from purchase to sale over the lots this sale closed (FIFO). */
+  days: number;
+  cost: number;
+  gain: number;
+  returnPct: number | null;
+}
+
+export interface HoldBucket {
+  key: 'week' | 'month' | 'quarter' | 'year' | 'longer';
+  count: number;
+  wins: number;
+  gain: number;
+}
+
+export interface PnlModel {
+  tickers: TickerPnl[];
+  held: HeldReturn[];
+  themes: ThemePnl[];
+  monthlyRealized: { months: string[]; gain: number[]; count: number[] };
+  sells: SellPoint[];
+  holdBuckets: HoldBucket[];
+  activity: { months: string[]; buys: number[]; sells: number[] };
+  /** Where the held positions' prices came from (shown next to every unrealized figure, spec §5.3). */
+  prices: { statement: number; lastTrade: number; statementAsOf: ISODate | null };
+}
+
+export interface PnlInput {
+  ledger: Pick<LedgerResult, 'matches' | 'positions'>;
+  /** Counted trades inside the filters. */
+  trades: readonly Transaction[];
+  docs: readonly Partial<StatementDoc>[];
+  currency: 'THB' | 'USD';
+  months: string[];
+  from?: ISODate;
+  /** The period's end: statements after it are not used. */
+  asOf: ISODate;
+  sectorFor: Readonly<Record<string, Sector | 'Unknown'>>;
+}
+
+const DAY_MS = 86_400_000;
+const days = (from: ISODate, to: ISODate) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+const ratio = (a: number, b: number): number | null => (b > 0 ? a / b : null);
+
+/** The latest statement on or before `asOf` that lists holdings. */
+function latestStatement(docs: PnlInput['docs'], asOf: ISODate) {
+  let best: NonNullable<StatementDoc['statement']> | null = null;
+  for (const d of docs) {
+    const s = d.statement;
+    if (d.docType !== 'OFFSHORE_MONTHLY_STATEMENT' || d.ignoredAt || d.voidedBy || !s?.holdings) continue;
+    if (s.asOf <= asOf && (!best || s.asOf > best.asOf)) best = s;
+  }
+  return best;
+}
+
+function bucketOf(d: number): HoldBucket['key'] {
+  if (d <= 7) return 'week';
+  if (d <= 30) return 'month';
+  if (d <= 90) return 'quarter';
+  if (d <= 365) return 'year';
+  return 'longer';
+}
+
+/** One point per sale: the FIFO matches of a sale folded together. */
+function sellPoints(matches: readonly RealizedMatch[], thb: boolean, from?: ISODate): SellPoint[] {
+  const bySale = new Map<string, RealizedMatch[]>();
+  for (const m of matches) {
+    if (from && m.sellDate < from) continue;
+    bySale.set(m.sellTxId, [...(bySale.get(m.sellTxId) ?? []), m]);
+  }
+  return [...bySale].map(([txId, ms]) => {
+    const cost = ms.reduce((s, m) => s + Number(thb ? m.costTHB : m.costCcy), 0);
+    const gain = ms.reduce((s, m) => s + Number(thb ? m.gainTHB : m.gainCcy), 0);
+    const dated = ms.filter((m) => m.openDate);
+    const weight = dated.reduce((s, m) => s + Math.abs(Number(m.costCcy)), 0);
+    const held = dated.reduce((s, m) => s + Math.abs(Number(m.costCcy)) * days(m.openDate!, m.sellDate), 0);
+    return {
+      txId,
+      symbol: ms[0]!.symbol,
+      date: ms[0]!.sellDate,
+      days: weight > 0 ? Math.round(held / weight) : 0,
+      cost,
+      gain,
+      returnPct: ratio(gain, cost),
+    };
+  });
+}
+
+export function buildPnl(p: PnlInput): PnlModel {
+  const thb = p.currency === 'THB';
+  const statement = latestStatement(p.docs, p.asOf);
+  const statementPrices: Record<string, { price: string; asOf: ISODate }> = {};
+  for (const h of statement?.holdings ?? []) {
+    const pos = p.ledger.positions.find((x) => x.symbol === h.symbol);
+    // An own trade after the statement is newer than its month-end price.
+    if (h.priceUSD && pos && statement!.asOf >= pos.lastTradeDate) {
+      statementPrices[h.symbol] = { price: h.priceUSD, asOf: statement!.asOf };
+    }
+  }
+  const lastTrade = p.ledger.positions.reduce((m, x) => (x.lastTradeDate > m ? x.lastTradeDate : m), '');
+  const fxNow = statement?.fxBot && statement.asOf >= lastTrade ? statement.fxBot : undefined;
+  const open = unrealized(p.ledger.positions, { statement: statementPrices, ...(fxNow ? { fxNow } : {}) });
+
+  const held: HeldReturn[] = open
+    .map((u, i) => {
+      const pos = p.ledger.positions[i]!;
+      return {
+        symbol: u.symbol,
+        value: Number(thb ? u.marketValueTHB : u.marketValueCcy),
+        cost: Number(thb ? pos.costBasisTHB : pos.costBasisCcy),
+        returnPct: ratio(Number(u.unrealizedCcy), Number(pos.costBasisCcy)),
+        priceSource: u.priceSource,
+        priceAsOf: u.priceAsOf,
+      };
+    })
+    .sort((a, b) => (b.returnPct ?? -Infinity) - (a.returnPct ?? -Infinity));
+
+  const sells = sellPoints(p.ledger.matches, thb, p.from);
+  const realizedBy = new Map<string, number>();
+  for (const s of sells) realizedBy.set(s.symbol, (realizedBy.get(s.symbol) ?? 0) + s.gain);
+  const unrealizedBy = new Map(open.map((u) => [u.symbol, Number(thb ? u.unrealizedTHB : u.unrealizedCcy)]));
+  const tickers = [...new Set([...realizedBy.keys(), ...unrealizedBy.keys()])]
+    .map((symbol) => {
+      const r = realizedBy.get(symbol) ?? 0;
+      const u = unrealizedBy.get(symbol) ?? 0;
+      return { symbol, realized: r, unrealized: u, total: r + u, held: unrealizedBy.has(symbol) };
+    })
+    .sort((a, b) => b.total - a.total || a.symbol.localeCompare(b.symbol));
+
+  const themeOf = (s: string) => p.sectorFor[s] ?? sectorOf(s) ?? 'Unknown';
+  const themes = new Map<ThemePnl['name'], { bought: number; total: number; value: number }>();
+  const theme = (s: string) => {
+    const k = themeOf(s);
+    if (!themes.has(k)) themes.set(k, { bought: 0, total: 0, value: 0 });
+    return themes.get(k)!;
+  };
+  const amount = (t: Transaction) => Number((thb ? t.total.thb : t.total.ccy) ?? 0);
+  for (const t of p.trades) if (t.type === 'BUY') theme(t.symbol).bought += amount(t);
+  for (const x of tickers) theme(x.symbol).total += x.total;
+  for (const h of held) theme(h.symbol).value += h.value;
+
+  const index = new Map(p.months.map((m, i) => [m, i]));
+  const gain = p.months.map(() => 0);
+  const count = p.months.map(() => 0);
+  for (const s of sells) {
+    const i = index.get(s.date.slice(0, 7));
+    if (i === undefined) continue;
+    gain[i]! += s.gain;
+    count[i]!++;
+  }
+  const buys = p.months.map(() => 0);
+  const sold = p.months.map(() => 0);
+  for (const t of p.trades) {
+    const i = index.get(t.tradeDate.slice(0, 7));
+    if (i === undefined) continue;
+    if (t.type === 'BUY') buys[i]!++;
+    else if (t.type === 'SEL') sold[i]!++;
+  }
+
+  const buckets: HoldBucket[] = (['week', 'month', 'quarter', 'year', 'longer'] as const).map((key) => ({
+    key,
+    count: 0,
+    wins: 0,
+    gain: 0,
+  }));
+  for (const s of sells) {
+    const b = buckets.find((x) => x.key === bucketOf(s.days))!;
+    b.count++;
+    b.gain += s.gain;
+    if (s.gain > 0) b.wins++;
+  }
+
+  return {
+    tickers,
+    held,
+    themes: [...themes]
+      .map(([name, v]) => ({ name, ...v, returnPct: ratio(v.total, v.bought) }))
+      .sort((a, b) => b.value - a.value || b.bought - a.bought),
+    monthlyRealized: { months: p.months, gain, count },
+    sells: sells.sort((a, b) => a.date.localeCompare(b.date)),
+    holdBuckets: buckets,
+    activity: { months: p.months, buys, sells: sold },
+    prices: {
+      statement: held.filter((h) => h.priceSource === 'STATEMENT').length,
+      lastTrade: held.filter((h) => h.priceSource === 'LAST_TRADE').length,
+      statementAsOf: Object.keys(statementPrices).length ? statement!.asOf : null,
+    },
+  };
+}

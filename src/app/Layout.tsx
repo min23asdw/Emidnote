@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
   FileUp,
+  Globe,
   Landmark,
   LayoutDashboard,
   ListChecks,
@@ -27,6 +28,7 @@ import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
 import { lockNow, useVault } from './vaultState';
 import { DemoStrip } from './DemoStrip';
 import { GithubMark } from './GithubMark';
+import { PerfJobPill } from '@/features/experimental/PerfJobPill';
 import { setDemoActive } from '@/db/dexie';
 
 const NAV = [
@@ -35,6 +37,8 @@ const NAV = [
   { to: '/transactions', key: 'transactions', icon: Table2 },
   { to: '/review', key: 'review', icon: ListChecks },
   { to: '/tax', key: 'tax', icon: Landmark },
+  // The one page that may use the network (weekly prices, opt-in): see DECISIONS "Experimental network use".
+  { to: '/experimental', key: 'experimental', icon: Globe },
   { to: '/settings', key: 'settings', icon: Settings },
 ] as const;
 
@@ -213,6 +217,7 @@ export function Layout() {
           <Outlet />
         </Fragment>
       </main>
+      <PerfJobPill />
       <footer className="border-t px-4 py-4 text-center text-xs text-muted-foreground">{t('app.disclaimer')}</footer>
     </div>
   );

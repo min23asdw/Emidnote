@@ -49,7 +49,7 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.treemap.title')}
       info={t('dash.treemap.info')}
       empty={!c ? t('dash.empty.noHoldings') : null}
-      className="col-span-full lg:col-span-6"
+      className="col-span-full"
       extra={
         c && (
           <span className="flex flex-wrap gap-1" data-testid="concentration-badges">
@@ -163,12 +163,19 @@ export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
   const sectorName = useCallback((s: string) => t(`dash.sector.${s}`), [t]);
   const option = useMemo(() => {
-    const pie = (data: { name: string; value: number }[], center: string) => ({
+    // Side by side in a half-width card; one above the other on a phone, where side by side left no room for labels.
+    const at = (i: 0 | 1): [string, string] => (phone ? ['50%', i ? '76%' : '28%'] : [i ? '75%' : '25%', '55%']);
+    const pie = (data: { name: string; value: number }[], center: [string, string]) => ({
       type: 'pie',
-      radius: phone ? ['38%', '62%'] : ['45%', '70%'],
-      center: [center, '55%'],
+      radius: phone ? ['22%', '34%'] : ['36%', '56%'],
+      center,
       itemStyle: { borderColor: theme.card, borderWidth: 2 },
-      label: { color: theme.fg, fontSize: 11, formatter: '{b}\n{d}%' },
+      label: { color: theme.fg, fontSize: 11, formatter: '{b}\n{d}%', width: 80, overflow: 'truncate' },
+      labelLine: { length: 6, length2: 6 },
+      // Slices under ~4% keep their tooltip but get no label; the rest are nudged apart, never drawn on each other.
+      minShowLabelAngle: 14,
+      avoidLabelOverlap: true,
+      labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
       data,
     });
     return {
@@ -180,28 +187,28 @@ export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
       title: [
         {
           text: t('dash.breakdown.exchange'),
-          left: '25%',
-          top: 0,
+          left: at(0)[0],
+          top: phone ? '2%' : 0,
           textAlign: 'center',
           textStyle: { color: theme.muted, fontSize: 12, fontWeight: 500 },
         },
         {
           text: t('dash.breakdown.sector'),
-          left: '75%',
-          top: 0,
+          left: at(1)[0],
+          top: phone ? '50%' : 0,
           textAlign: 'center',
           textStyle: { color: theme.muted, fontSize: 12, fontWeight: 500 },
         },
       ],
       series: [
-        pie(m.exchanges, '25%'),
+        pie(m.exchanges, at(0)),
         pie(
           m.sectors.map((s) => ({
             name: sectorName(s.name),
             value: s.value,
             itemStyle: { color: sectorColor(s.name) },
           })),
-          '75%',
+          at(1),
         ),
       ],
     };
@@ -225,7 +232,7 @@ export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
         <EChart
           ref={ref}
           option={option}
-          height={chartHeight(phone, 300)}
+          height={phone ? 480 : 300}
           label={t('dash.breakdown.title', { ccy: m.currency })}
           theme={theme}
           testId="chart-breakdown"

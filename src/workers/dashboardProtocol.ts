@@ -1,5 +1,6 @@
 import type { ISODate } from '@/domain/types';
 import type { DashboardModel, DashFilters } from '@/features/dashboard/model';
+import type { PerfSplit, PerfTrade } from '@/domain/performance';
 
 /** Ledger facts shown above the Dashboard (and used by tests). */
 export interface LedgerStats {
@@ -16,6 +17,8 @@ export interface LedgerStats {
 export type DashToWorker = (
   | { type: 'model'; id: number; version: string; filters: DashFilters; today: ISODate; sample: boolean }
   | { type: 'decide'; id: number; version: string }
+  /** Experimental network page: offshore trades after ticker changes, with the splits the ledger applies. */
+  | { type: 'perf'; id: number; version: string }
 ) & {
   /** M8: the record key while encryption at rest is unlocked (spec §9.3); the worker has no other copy. */
   vault?: Uint8Array | null;
@@ -36,4 +39,5 @@ export type DashFromWorker =
       ms: { read: number; build: number };
     }
   | { type: 'decide'; id: number; count: number }
+  | { type: 'perf'; id: number; trades: PerfTrade[]; splits: PerfSplit[] }
   | { type: 'error'; id: number; message: string };

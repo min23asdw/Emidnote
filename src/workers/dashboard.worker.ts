@@ -11,6 +11,7 @@ import { hashString } from '@/lib/hash';
 import { ensureColors, readColorStore, sectorOverrides, tickersOf } from '@/features/colors/colorStore';
 import { assignColors, EMPTY_STORE, resolveColors, type SectorKey } from '@/features/colors/tickerColors';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from './dashboardProtocol';
+import type { PerfTrade } from '@/domain/performance';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -126,6 +127,42 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
         cancellations: snap.cancellations,
       });
       post({ type: 'decide', id: msg.id, count: countBySeverity(items).decide });
+      return;
+    }
+    if (msg.type === 'perf') {
+      // Options are left out: no weekly price for a contract, and valuing it at its last trade price would last forever.
+      const offshore = snap.transactions.filter(
+        (t) => !t.excludedReason && t.market === 'OFFSHORE' && t.instrument !== 'OPTION',
+      );
+      const adjusted = applyCorporateActions(offshore, snap.actions);
+      const KIND: Partial<Record<Transaction['type'], PerfTrade['type']>> = {
+        BUY: 'BUY',
+        SEL: 'SEL',
+        REW: 'IN',
+        EXC: 'IN',
+        EXP: 'OUT',
+      };
+      const trades = adjusted.transactions.flatMap((t): PerfTrade[] => {
+        const type = KIND[t.type];
+        if (!type) return [];
+        return [
+          {
+            date: t.tradeDate,
+            symbol: t.symbol,
+            type,
+            units: Number(t.units),
+            flowTHB: t.total.thb === null ? null : Number(t.total.thb),
+            flowUSD: Number(t.total.ccy),
+            price: Number(t.effectivePrice),
+          },
+        ];
+      });
+      post({
+        type: 'perf',
+        id: msg.id,
+        trades,
+        splits: adjusted.splits.map((s) => ({ symbol: s.symbol, date: s.date, ratio: Number(s.ratio) })),
+      });
       return;
     }
     let txs = snap.transactions;

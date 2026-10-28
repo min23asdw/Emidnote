@@ -20,9 +20,11 @@ import {
   GridComponent,
   LegendComponent,
   MarkLineComponent,
+  TitleComponent,
   TooltipComponent,
   VisualMapComponent,
 } from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
 
 echarts.use([
@@ -40,8 +42,12 @@ echarts.use([
   GridComponent,
   LegendComponent,
   MarkLineComponent,
+  // The breakdown card names its two pies with `title`; without it ECharts drops the option silently.
+  TitleComponent,
   TooltipComponent,
   VisualMapComponent,
+  // `labelLayout` (pie labels kept apart: hideOverlap / moveOverlap) is a feature that must be registered too.
+  LabelLayout,
   CanvasRenderer,
 ]);
 

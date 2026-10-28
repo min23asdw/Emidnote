@@ -1,0 +1,74 @@
+import { useSyncExternalStore } from 'react';
+import type { PerfResult } from '@/domain/performance';
+import type { PerfAnalytics } from '@/domain/perfAnalytics';
+
+/**
+ * State of the app-wide price fetch (`perfJob`), kept apart from the fetch code so the layout's progress pill can
+ * read it without loading the fetcher (zod, IndexedDB) into the first-paint bundle.
+ */
+
+export interface TrailItem {
+  symbol: string;
+  /** NET: asked the provider · STORED: already on this device · MISSING: the provider doesn't have it. */
+  source: 'NET' | 'STORED' | 'MISSING';
+}
+
+export type PerfStatus =
+  | { kind: 'idle' }
+  | {
+      kind: 'loading';
+      done: number;
+      total: number;
+      current: string;
+      /** Epoch ms when the per-minute quota frees a slot; null while not waiting. */
+      waitUntil: number | null;
+      trail: TrailItem[];
+    }
+  | {
+      kind: 'ready';
+      result: PerfResult | null;
+      analytics: PerfAnalytics | null;
+      requests: number;
+      seen: boolean;
+      /** Drawn from stored prices only (on arrival), without asking the network. */
+      fromStore: boolean;
+      /** fromStore: some series lack newer weeks; "update prices" would fetch them. */
+      stale: boolean;
+    }
+  | { kind: 'error'; error: PerfErrorKind; message: string };
+
+/** Why a fetch failed (mirrors PriceError's kinds, plus anything unexpected). */
+export type PerfErrorKind = 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'UNKNOWN';
+
+let status: PerfStatus = { kind: 'idle' };
+let controller: AbortController | null = null;
+const listeners = new Set<() => void>();
+
+export const getController = (): AbortController | null => controller;
+export const setController = (c: AbortController | null): void => {
+  controller = c;
+};
+
+export function setPerfStatus(next: PerfStatus): void {
+  status = next;
+  for (const l of listeners) l();
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+export const usePerfJob = (): PerfStatus => useSyncExternalStore(subscribe, () => status);
+export const perfJobStatus = (): PerfStatus => status;
+
+/** The Experimental page has shown the result (the layout pill stops offering it). */
+export function markPerfSeen(): void {
+  if (status.kind === 'ready' && !status.seen) setPerfStatus({ ...status, seen: true });
+}
+
+export function cancelPerfJob(): void {
+  controller?.abort();
+  controller = null;
+  setPerfStatus({ kind: 'idle' });
+}

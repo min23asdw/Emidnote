@@ -14,6 +14,7 @@
     "review": "Review",
     "tax": "Tax",
     "settings": "Settings",
+    "experimental": "Experimental network use",
     "needsImport": "Import your Dime documents first to use {{page}}",
     "importing": "Importing — wait until it finishes"
   },
@@ -601,7 +602,7 @@
     "title": "Settings",
     "appearance": "Appearance",
     "privacy": "Privacy",
-    "privacyBody": "EmidNote never sends data off this device. Its Content-Security-Policy sets connect-src to 'none', which blocks every network connection. Check it yourself in DevTools → Network.",
+    "privacyBody": "EmidNote never sends data off this device. Its Content-Security-Policy allows one destination only, api.twelvedata.com, used by the Experimental network use page after you enter an API key and agree; every other connection is blocked. Check it yourself in DevTools → Network.",
     "cspActive": "CSP is active",
     "cspMissing": "No CSP found (development mode)",
     "data": "Data",
@@ -864,6 +865,71 @@
     "monthlySell": {
       "title": "Sold per month ({{ccy}})",
       "info": "Money received from sales (after fees) per month for your top 8 tickers sold; the rest is \"Other\". The line is the running total (right axis). This is not profit."
+    },
+    "pnl": {
+      "realized": "Realized",
+      "unrealized": "Unrealized",
+      "total": "Total P&L",
+      "bought": "Bought",
+      "value": "Value",
+      "cost": "Cost",
+      "return": "Return",
+      "theme": "Theme (sector)",
+      "source": "Price source",
+      "buys": "Buys",
+      "sells": "Sales",
+      "wins": "Winning sales",
+      "period": "Held",
+      "sellCount": "{{n}} sales",
+      "days": "held {{n}} days",
+      "daysAxis": "Days held",
+      "winRate": "{{n}} sales · {{rate}} at a gain",
+      "priceStatement": "Prices: statement as of {{date}} ({{n}}) · last own trade ({{last}})",
+      "priceLastTrade": "Prices: your last own trade price (no statement)",
+      "sources": {
+        "MANUAL": "manual",
+        "STATEMENT": "statement",
+        "LAST_TRADE": "last own trade"
+      },
+      "buckets": {
+        "week": "≤ 1 week",
+        "month": "≤ 1 month",
+        "quarter": "1–3 mo",
+        "year": "3–12 mo",
+        "longer": "> 1 year"
+      },
+      "tickers": {
+        "title": "Who made money, who lost it",
+        "info": "Total P&L per ticker = realized from sales in this period (FIFO) + unrealized on what is still held. The best and worst 12. Dividends not included. Current prices are the latest monthly statement's month-end prices, or your last own trade price when there is none or it is older (no network prices)."
+      },
+      "themeReturn": {
+        "title": "Return by theme",
+        "info": "Total P&L (realized + unrealized) ÷ everything bought in that theme in this period. The theme is the ticker's sector, editable in Settings."
+      },
+      "themeWeight": {
+        "title": "Weight of each theme",
+        "info": "Share of the value held at the end of the period, by sector."
+      },
+      "held": {
+        "title": "P&L per held ticker (%)",
+        "info": "Current price vs average cost (fees included) in the trade currency (USD offshore), so currency moves are left out. Best first."
+      },
+      "monthly": {
+        "title": "Realized gain per month ({{ccy}})",
+        "info": "Gain from each month's sales against the FIFO cost of the lots sold."
+      },
+      "scatter": {
+        "title": "Every sale: holding period vs return",
+        "info": "One dot per sale. Holding period is weighted by the cost of the lots sold (FIFO); log scale. Dot size follows cost. The y axis is cut at −100% to +300% (points beyond sit on the edge)."
+      },
+      "hold": {
+        "title": "How long before selling",
+        "info": "Bars are the realized gain of sales in each holding period; the label is the number of sales and the share sold at a gain."
+      },
+      "activity": {
+        "title": "Trades per month",
+        "info": "Number of buys and sales each month."
+      }
     }
   },
   "vault": {
@@ -908,5 +974,125 @@
     "import": "Import your documents",
     "reset": "Restart the demo",
     "seeding": "Preparing the sample data…"
+  },
+  "exp": {
+    "title": "Experimental network use",
+    "note": {
+      "title": "This page uses the network only to fetch historical prices",
+      "body": "When you press the button below, the app sends the tickers you have traded, QQQ, SPY, GLD, USD/THB, a start date and your API key to {{host}} to get weekly closes. No units, amounts, documents or personal data are sent; all calculations stay on this device. Prices are kept on this device (IndexedDB); later runs fetch only the new weeks, at most once a day, and never again for tickers sold out. Every other page still uses no network."
+    },
+    "key": {
+      "label": "Twelve Data API key",
+      "help": "Your own free key (8 symbols a minute, 800 a day), kept in this browser only. Get one at"
+    },
+    "consent": "I agree to send about {{n}} ticker symbols to Twelve Data to fetch historical prices",
+    "run": "Fetch prices and draw",
+    "update": "Update prices",
+    "fromStore": "Drawn from prices stored on this device (no network used).",
+    "stale": "Newer weeks are missing; “Update prices” fetches just those.",
+    "cancel": "Stop",
+    "clearCache": "Clear stored prices",
+    "progress": "{{done}}/{{total}} fetched · fetching {{symbol}}",
+    "waiting": "waiting {{s}} s for the per-minute quota",
+    "noTrades": "No offshore trades yet",
+    "ownPrice": "No market price for {{symbols}} (delisted, renamed or on a paid plan only), so they are valued at your last own trade price",
+    "error": {
+      "KEY": "The API key is wrong or not active",
+      "LIMIT": "Twelve Data quota reached (8 a minute / 800 a day). Try again later; prices fetched so far are kept and the next run carries on.",
+      "NOT_FOUND": "Ticker not found",
+      "NETWORK": "Could not reach Twelve Data (offline or blocked)",
+      "BAD_RESPONSE": "Twelve Data answered in an unknown format",
+      "UNKNOWN": "Something went wrong while fetching prices"
+    },
+    "portfolio": "Portfolio",
+    "invested": "Money in",
+    "bench": {
+      "QQQ": "QQQ",
+      "SPY": "SPY",
+      "GLD": "Gold (GLD)"
+    },
+    "twr": {
+      "title": "Time-weighted return (TWR)",
+      "info": "Stock-picking skill alone, whatever the timing of your money, against QQQ, SPY and gold (GLD), all in baht. Weekly Modified Dietz returns (money in taken mid-week, money out at the week's end), chained. Benchmarks are price × USD/THB without dividends; the portfolio leaves dividends out too, and options and Thai stocks."
+    },
+    "equity": {
+      "title": "Money in vs portfolio value vs buying QQQ instead",
+      "info": "The QQQ/SPY/gold lines are shadow portfolios: every time you buy or sell, the same baht goes into or out of QQQ/SPY/gold that week (floored at 0). The gap between the portfolio and money-in lines is the gain still in the portfolio."
+    },
+    "stack": {
+      "title": "Value of each holding over time",
+      "info": "Weekly value of what you hold today (the 8 largest), stacked; the rest and everything sold are folded into “Other / sold”, so the top edge is the whole portfolio. Switch to % to see shares. Units follow the splits read from monthly statements, times closes not adjusted for splits.",
+      "other": "Other / sold",
+      "total": "Total",
+      "mode": "Chart unit",
+      "baht": "Baht",
+      "share": "%"
+    },
+    "stage": {
+      "title": "Fetching price history",
+      "done": "done",
+      "fetching": "Fetching {{symbol}}",
+      "hint": "Weekly closes, stored on this device as they arrive",
+      "background": "Feel free to leave this page; fetching carries on in the background",
+      "source": {
+        "NET": "from Twelve Data",
+        "STORED": "already on this device",
+        "MISSING": "no market price"
+      }
+    },
+    "pill": {
+      "loading": "Prices {{done}}/{{total}}",
+      "ready": "Prices ready · see charts",
+      "error": "Price fetch stopped · details"
+    },
+    "risk": {
+      "cagr": "Per year (CAGR)",
+      "maxDd": "Worst drop",
+      "vol": "Volatility/yr",
+      "beta": "Beta (vs QQQ)",
+      "note": "Time-weighted return over the whole period, in baht. Per year shown once there is more than a year of data. Volatility is the standard deviation of weekly returns × √52. A beta of 1.3 means a 1% QQQ move tends to come with ~1.3% in the portfolio."
+    },
+    "yearly": {
+      "title": "Return by calendar year",
+      "year": "Year",
+      "info": "Time-weighted return within each calendar year (the first and current years only cover the weeks there is data for), against QQQ, SPY and gold, all in baht."
+    },
+    "dd": {
+      "title": "Distance from the peak (drawdown)",
+      "info": "How far below its previous peak each line was each week (from the TWR, so money in and out doesn't count). Deep, long dips are the stretches that took patience."
+    },
+    "path": {
+      "title": "{{symbol}} price and your trades",
+      "info": "Weekly closes (USD) in today's share terms (adjusted for splits). Green dots are buys, red diamonds sales, sized by amount, at the prices you actually got (split-adjusted). Pick a ticker above the chart.",
+      "price": "Weekly close",
+      "buy": "Buy",
+      "sell": "Sale",
+      "side": "Side",
+      "priceUsd": "Price (USD)",
+      "pick": "Pick a ticker"
+    },
+    "contrib": {
+      "title": "Who moved the portfolio (market prices)",
+      "info": "Gain per ticker in baht at the latest market price = value held + money from sales − money spent buying, currency included. Unlike the Dashboard chart, which uses statement or own trade prices."
+    },
+    "hind": {
+      "title": "If I hadn't sold",
+      "proceeds": "Received when sold",
+      "worth": "Worth today if kept",
+      "info": "Tickers you sold: today's worth of the shares sold (split-adjusted) minus what the sales brought in. Amber = sold too early (worth more now), green = a good sale. Ignores what the money did next."
+    },
+    "timing": {
+      "title": "Buy timing: the next quarter vs QQQ",
+      "ret": "Ticker",
+      "empty": "Needs buys at least 3 months old",
+      "badge": "Beat QQQ in {{n}} of buys · {{m}} of the money",
+      "info": "One dot per buy: the ticker's return over the next {{weeks}} weeks minus QQQ's over the same weeks (USD prices, split-adjusted). Above 0 = the buy beat the index. Dot size follows the amount."
+    },
+    "beta": {
+      "title": "How closely the portfolio follows the Nasdaq",
+      "empty": "Needs at least 8 weeks of data",
+      "badge": "Beta {{beta}} · R² {{r2}}",
+      "info": "One dot per week: QQQ's return across, the portfolio's up (both in baht). The line's slope is the beta (above 1 = swings harder than the market); an R² near 1 means the portfolio mostly moves with the Nasdaq."
+    }
   }
 }

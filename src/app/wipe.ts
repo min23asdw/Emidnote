@@ -3,6 +3,7 @@ import { DEMO_DB_NAME, getRealDb } from '@/db/dexie';
 import { wipeAll } from '@/db/repository';
 import { setVaultKeys } from '@/db/vault';
 import { announceVaultChange } from './vaultState';
+import { deletePriceDb } from '@/features/experimental/priceStore';
 
 /**
  * Spec §9.5 "Wipe all": the database, localStorage, the service worker and its caches. Works while locked too: a
@@ -13,6 +14,8 @@ export async function wipeEverything(): Promise<void> {
   await wipeAll(getRealDb());
   // The tour's sample data goes too (no user data in it, but "everything" means everything).
   await Dexie.delete(DEMO_DB_NAME);
+  // Weekly prices from the Experimental network page (the tickers in it say what the user held).
+  await deletePriceDb();
   // Then other tabs reload instead of showing (and holding a key for) data that is gone. Not before: a tab that
   // reloads mid-delete would open the database again.
   announceVaultChange();

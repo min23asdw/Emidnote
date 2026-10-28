@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test';
+import { freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
+
+// Experimental network use: nothing leaves the device until the user enters a key and agrees; then only
+// api.twelvedata.com is asked, for weekly closes (answered here by a stub, so the test never touches the network).
+/** A stub for Twelve Data: rising weekly closes since 2020 (USD/THB flat at 34), each answer after `delayMs`. */
+async function stubTwelveData(page: Page, delayMs = 0): Promise<URL[]> {
+  const asked: URL[] = [];
+  await page.route('https://api.twelvedata.com/**', async (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url);
+    const symbol = url.searchParams.get('symbol')!;
+    const values: { datetime: string; close: string }[] = [];
+    for (let d = new Date('2019-12-30T00:00:00Z'); d <= new Date(); d.setUTCDate(d.getUTCDate() + 7)) {
+      const close = symbol === 'USD/THB' ? 34 : 100 + values.length * 0.2;
+      values.push({ datetime: d.toISOString().slice(0, 10), close: String(close) });
+    }
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+    await route.fulfill({ json: { meta: { symbol }, status: 'ok', values } });
+  });
+  return asked;
+}
+
+async function importAndOpen(page: Page): Promise<void> {
+  await freshApp(page);
+  const nav = page.getByRole('navigation', { name: 'main' });
+  await nav.getByRole('link', { name: 'นำเข้า', exact: true }).click();
+  await page.getByTestId('file-input').setInputFiles(pdfFixtures());
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+
+  await nav.getByRole('link', { name: 'Experimental network use', exact: true }).click();
+  await expect(page.getByTestId('exp-network-note')).toBeVisible();
+}
+
+test('fetches weekly prices only after consent and draws the three performance charts', async ({ page }) => {
+  const asked = await stubTwelveData(page);
+  await importAndOpen(page);
+  const run = page.getByTestId('exp-run');
+  await page.getByTestId('exp-api-key').fill('test-key');
+  await expect(run).toBeDisabled();
+  expect(asked).toEqual([]);
+
+  await page.getByTestId('exp-consent').check();
+  await run.click();
+  await expect(page.getByTestId('exp-risk')).toBeVisible({ timeout: 30_000 });
+  const charts = ['twr', 'equity', 'stack', 'yearly', 'drawdown', 'path', 'contrib', 'hindsight', 'timing', 'beta'];
+  for (const id of charts.map((c) => `exp-${c}`)) {
+    await expect(page.getByTestId(`widget-${id}`)).toBeVisible({ timeout: 30_000 });
+  }
+  const symbols = asked.map((u) => u.searchParams.get('symbol'));
+  expect(symbols).toEqual(expect.arrayContaining(['USD/THB', 'QQQ', 'SPY', 'GLD']));
+  expect(
+    asked.every((u) => u.searchParams.get('interval') === '1week' && u.searchParams.get('apikey') === 'test-key'),
+  ).toBe(true);
+  // Only symbols and dates go out: no units, amounts or anything else.
+  const keys = new Set(asked.flatMap((u) => [...u.searchParams.keys()]));
+  expect([...keys].sort()).toEqual(['adjust', 'apikey', 'interval', 'order', 'outputsize', 'start_date', 'symbol']);
+
+  // Stored in IndexedDB and fresh today: a second run asks nothing.
+  const before = asked.length;
+  await run.click();
+  await expect(page.getByTestId('widget-exp-stack')).toBeVisible();
+  expect(asked.length).toBe(before);
+
+  // Coming back after a reload: the charts are drawn from the stored prices at once, with no request and no click.
+  await page.reload();
+  await expect(page.getByTestId('exp-from-store')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('widget-exp-twr')).toBeVisible();
+  await expect(page.getByTestId('exp-consent')).toBeChecked();
+  await expect(run).toHaveText('อัปเดตราคา');
+  expect(asked.length).toBe(before);
+});
+
+test('keeps fetching on other pages, with a progress pill that leads back to the charts', async ({ page }) => {
+  await stubTwelveData(page, 700);
+  await importAndOpen(page);
+  await page.getByTestId('exp-api-key').fill('test-key');
+  await page.getByTestId('exp-consent').check();
+  await page.getByTestId('exp-run').click();
+  await expect(page.getByTestId('exp-stage')).toBeVisible();
+  await expect(page.getByTestId('exp-progress')).toContainText('กำลังดึง');
+
+  const nav = page.getByRole('navigation', { name: 'main' });
+  await nav.getByRole('link', { name: 'ภาพรวม', exact: true }).click();
+  const pill = page.getByTestId('exp-pill');
+  await expect(pill).toContainText('ดึงราคา');
+  await expect(pill).toContainText('ดึงราคาเสร็จแล้ว', { timeout: 30_000 });
+  await pill.click();
+  await expect(page.getByTestId('widget-exp-stack')).toBeVisible();
+  // Seen: the pill is gone on the way back.
+  await nav.getByRole('link', { name: 'ภาพรวม', exact: true }).click();
+  await expect(pill).toHaveCount(0);
+});

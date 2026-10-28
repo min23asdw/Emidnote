@@ -4,9 +4,19 @@ import type { DashboardModel } from './model';
 import { CapitalWidget, FeesWidget, FxWidget, HeatmapWidget, MonthlySellWidget, MonthlyWidget } from './widgets/flow';
 import { BreakdownWidget, SankeyWidget, TimelineWidget, TreemapWidget } from './widgets/portfolio';
 import { DbiWidget, DcaWidget, SizesWidget, WeekdayWidget } from './widgets/behaviour';
+import {
+  ActivityWidget,
+  HeldReturnWidget,
+  HoldPeriodWidget,
+  MonthlyRealizedWidget,
+  SellScatterWidget,
+  ThemeReturnWidget,
+  ThemeWeightWidget,
+  TickerPnlWidget,
+} from './widgets/pnl';
 
 /**
- * The chart grid (spec §6.2 #2–#13, in that order): 12 columns from 1024px, one column below (spec §6.1).
+ * The chart grid (spec §6.2 #2–#13, in that order; the P&L and trading-behaviour charts sit before #5): 12 columns from 1024px, one column below (spec §6.1).
  * Loaded lazily so ECharts never blocks the first paint of the KPI strip.
  */
 export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th' | 'en' }) {
@@ -21,15 +31,26 @@ export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th'
         <MonthlySellWidget {...p} />
       </div>
       <TimelineWidget {...p} />
-      <TreemapWidget {...p} />
+      <TickerPnlWidget {...p} />
       <BreakdownWidget {...p} />
+      <ThemeReturnWidget {...p} />
+      <ThemeWeightWidget {...p} />
+      <HeldReturnWidget {...p} />
+      {/* The held-ticker bars run tall: the two monthly charts stack beside them. */}
+      <div className="col-span-full flex min-w-0 flex-col gap-4 lg:col-span-6">
+        <MonthlyRealizedWidget {...p} />
+        <ActivityWidget {...p} />
+      </div>
+      <SellScatterWidget {...p} />
+      <HoldPeriodWidget {...p} />
+      <SizesWidget {...p} />
+      <WeekdayWidget {...p} />
+      <TreemapWidget {...p} />
       <DbiWidget {...p} />
       <DcaWidget {...p} />
       <FeesWidget {...p} />
       <FxWidget {...p} />
       <CapitalWidget {...p} />
-      <SizesWidget {...p} />
-      <WeekdayWidget {...p} />
       <SankeyWidget {...p} />
     </div>
   );

@@ -17,6 +17,7 @@ import {
 } from '@/domain/metrics';
 import { sectorOf, type Sector } from '@/config/sectors';
 import { buildInsights, type Insight } from './insights';
+import { buildPnl, type PnlModel, type StatementDoc } from './pnlModel';
 
 /**
  * Everything the Dashboard draws (spec §6.2), built in one pure pass from the ledger. Chart values are plain numbers
@@ -75,6 +76,8 @@ export interface DashboardModel {
   sizes: { from: number; to: number | null; count: number }[];
   weekdays: number[];
   sankey: { nodes: { name: string }[]; links: { source: string; target: string; value: number }[] };
+  /** Realized/unrealized P&L and trading behaviour, valued without network prices. */
+  pnl: PnlModel;
   insights: Insight[];
   /** Ticker → colour, the same in every chart (filled by the dashboard worker from the stored colours). */
   colors: Record<string, string>;
@@ -174,7 +177,7 @@ function timelines(trades: Transaction[], amount: (t: Transaction) => number) {
 
 export function buildDashboard(
   all: readonly Transaction[],
-  docs: readonly Pick<SourceDocument, 'fxNote' | 'effectiveDate' | 'voidedBy'>[],
+  docs: readonly (Pick<SourceDocument, 'fxNote' | 'effectiveDate' | 'voidedBy'> & Partial<StatementDoc>)[],
   f: DashFilters,
   today: ISODate,
   /**
@@ -315,6 +318,16 @@ export function buildDashboard(
     sizes: once('sizes', () => tradeSizeHistogram(trades)),
     weekdays: once('weekdays', () => buysByWeekday(trades)),
     sankey: { nodes: nodeNames.map((name) => ({ name })), links },
+    pnl: buildPnl({
+      ledger,
+      trades,
+      docs,
+      currency,
+      months,
+      ...(f.from ? { from: f.from } : {}),
+      asOf: f.to ?? today,
+      sectorFor,
+    }),
   };
   return { ...model, insights: buildInsights(model, trades, today), colors: {} };
 }

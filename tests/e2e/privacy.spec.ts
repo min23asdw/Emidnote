@@ -25,7 +25,8 @@ test('makes no request outside its own origin, before or after load', async ({ p
   await submitPassword(page, E2E_PASSWORD);
   await expect(page.getByTestId('import-summary')).toBeVisible();
   // Every page, once there is data (Transactions, Review and Tax are disabled before an import).
-  for (const name of ['รายการ', 'ตรวจทาน', 'ภาษี', 'ตั้งค่า', 'ภาพรวม']) {
+  // Experimental network use included: it must not fetch anything until the user enters a key and agrees.
+  for (const name of ['รายการ', 'ตรวจทาน', 'ภาษี', 'Experimental network use', 'ตั้งค่า', 'ภาพรวม']) {
     await nav.getByRole('link', { name, exact: true }).click();
   }
 
@@ -40,7 +41,8 @@ test('makes no request outside its own origin, before or after load', async ({ p
 test('ships a CSP that blocks network connections', async ({ page }) => {
   await page.goto('/');
   const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
-  expect(csp).toContain("connect-src 'none'");
+  // The one exception: the opt-in Experimental network page may reach Twelve Data, nothing else.
+  expect(csp).toContain('connect-src https://api.twelvedata.com;');
   expect(csp).toContain("default-src 'self'");
   const blocked = await page.evaluate(async () => {
     try {

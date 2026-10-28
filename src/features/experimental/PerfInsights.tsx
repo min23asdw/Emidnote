@@ -1,0 +1,537 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/cn';
+import { ChartCard } from '@/features/dashboard/ChartCard';
+import { EChart } from '@/features/dashboard/charts/EChart';
+import { axisStyle, chartHeight, compact, money, pct, tooltipStyle } from '@/features/dashboard/fmt';
+import { colorOf } from '@/features/dashboard/widgets/types';
+import { TIMING_WEEKS, type PerfAnalytics } from '@/domain/perfAnalytics';
+import { BENCH_COLOR, lineSeries, timeAxis, type ChartProps } from './PerfCharts';
+
+/**
+ * The charts that make the wait worth it: risk figures, calendar years, drawdowns, each ticker's price with the
+ * user's trades on it, contribution at market prices, "if I hadn't sold", buy timing and beta.
+ */
+
+interface InsightProps extends ChartProps {
+  a: PerfAnalytics;
+}
+
+const TOP = 12;
+const pctAxis = (theme: ChartProps['theme'], locale: ChartProps['locale']) => ({
+  type: 'value',
+  ...axisStyle(theme),
+  axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
+});
+const bahtAxis = (theme: ChartProps['theme'], locale: ChartProps['locale']) => ({
+  type: 'value',
+  ...axisStyle(theme),
+  axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+});
+
+function useSeriesName() {
+  const { t } = useTranslation();
+  return (s: string) => (s === 'PORTFOLIO' ? t('exp.portfolio') : t(`exp.bench.${s}`));
+}
+
+function seriesColor(theme: ChartProps['theme'], s: string): string {
+  return s === 'PORTFOLIO' ? theme.primary : (BENCH_COLOR(theme)[s] ?? theme.muted);
+}
+
+/** Return, annual rate, worst drop, volatility and beta: the portfolio against each benchmark. */
+export function RiskStrip({ a, locale }: InsightProps) {
+  const { t } = useTranslation();
+  const name = useSeriesName();
+  return (
+    <div className="col-span-full grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="exp-risk">
+      {a.risk.map((x) => (
+        <div
+          key={x.symbol}
+          className={cn(
+            'rounded-card border bg-card p-4',
+            x.symbol === 'PORTFOLIO' && 'border-primary/40 bg-primary/5 ring-1 ring-primary/20',
+          )}
+        >
+          <p className="text-sm text-muted-foreground">{name(x.symbol)}</p>
+          <p className={cn('num mt-1 text-3xl font-semibold', x.twr >= 0 ? 'text-positive' : 'text-negative')}>
+            {pct(x.twr, locale)}
+          </p>
+          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+            <dt className="text-muted-foreground">{t('exp.risk.cagr')}</dt>
+            <dd className="num text-right">{pct(x.cagr, locale)}</dd>
+            <dt className="text-muted-foreground">{t('exp.risk.maxDd')}</dt>
+            <dd className="num text-right text-negative">{pct(x.maxDrawdown, locale)}</dd>
+            <dt className="text-muted-foreground">{t('exp.risk.vol')}</dt>
+            <dd className="num text-right">{pct(x.volatility, locale)}</dd>
+            <dt className="text-muted-foreground">{t('exp.risk.beta')}</dt>
+            <dd className="num text-right">{x.beta === null ? '–' : x.beta.toFixed(2)}</dd>
+          </dl>
+        </div>
+      ))}
+      <p className="col-span-full text-xs text-muted-foreground">{t('exp.risk.note')}</p>
+    </div>
+  );
+}
+
+/** Calendar-year returns, side by side. */
+export function YearlyChart({ a, theme, locale, phone }: InsightProps) {
+  const { t } = useTranslation();
+  const name = useSeriesName();
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        ...tooltipStyle(theme),
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        valueFormatter: (v: number | null) => pct(v, locale),
+      },
+      legend: { top: 0, textStyle: { color: theme.fg } },
+      grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
+      xAxis: { type: 'category', data: a.yearly.years.map(String), ...axisStyle(theme) },
+      yAxis: pctAxis(theme, locale),
+      series: a.yearly.series.map((s) => ({
+        name: name(s.symbol),
+        type: 'bar',
+        data: s.values,
+        itemStyle: { color: seriesColor(theme, s.symbol), borderRadius: [4, 4, 0, 0] },
+        barMaxWidth: 28,
+      })),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- name() only reads t
+    [a.yearly, theme, locale, t],
+  );
+  return (
+    <ChartCard
+      id="exp-yearly"
+      title={t('exp.yearly.title')}
+      info={t('exp.yearly.info')}
+      className="col-span-full lg:col-span-6"
+      table={() => ({
+        columns: [t('exp.yearly.year'), ...a.yearly.series.map((s) => name(s.symbol))],
+        rows: a.yearly.years.map((y, i) => [y, ...a.yearly.series.map((s) => pct(s.values[i] ?? null, locale))]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 300)}
+          label={t('exp.yearly.title')}
+          theme={theme}
+          testId="chart-exp-yearly"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** How far below its last peak each line was, week by week. */
+export function DrawdownChart({ a, r, theme, locale, phone }: InsightProps) {
+  const { t } = useTranslation();
+  const name = useSeriesName();
+  const option = useMemo(
+    () => ({
+      tooltip: { ...tooltipStyle(theme), trigger: 'axis', valueFormatter: (v: number | null) => pct(v, locale) },
+      legend: { top: 0, textStyle: { color: theme.fg } },
+      grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
+      xAxis: timeAxis(theme),
+      yAxis: { ...pctAxis(theme, locale), max: 0 },
+      series: a.drawdown.map((d) =>
+        lineSeries(
+          name(d.symbol),
+          d.values,
+          r.weeks,
+          seriesColor(theme, d.symbol),
+          d.symbol === 'PORTFOLIO'
+            ? {
+                areaStyle: { color: theme.negative, opacity: 0.15 },
+                lineStyle: { color: theme.negative, width: 2 },
+                itemStyle: { color: theme.negative },
+              }
+            : { lineStyle: { color: seriesColor(theme, d.symbol), width: 1.5, opacity: 0.8 } },
+        ),
+      ),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- name() only reads t
+    [a.drawdown, r.weeks, theme, locale, t],
+  );
+  return (
+    <ChartCard
+      id="exp-drawdown"
+      title={t('exp.dd.title')}
+      info={t('exp.dd.info')}
+      className="col-span-full"
+      table={() => ({
+        columns: [t('dash.col.date'), ...a.drawdown.map((d) => name(d.symbol))],
+        rows: r.weeks.map((w, i) => [w, ...a.drawdown.map((d) => pct(d.values[i] ?? null, locale))]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 300)}
+          label={t('exp.dd.title')}
+          theme={theme}
+          testId="chart-exp-drawdown"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** One ticker's weekly price (today's share terms) with every own buy and sale on it. */
+export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightProps) {
+  const { t } = useTranslation();
+  const [picked, setPicked] = useState<string | null>(null);
+  const path = a.paths.find((p) => p.symbol === picked) ?? a.paths[0];
+  const option = useMemo(() => {
+    if (!path) return {};
+    const maxAmt = Math.max(1, ...path.trades.map((x) => x.amountTHB));
+    const dot = (type: 'BUY' | 'SEL') =>
+      path.trades
+        .filter((x) => x.type === type)
+        .map((x) => ({
+          value: [x.date, x.price],
+          symbolSize: 7 + 18 * Math.sqrt(x.amountTHB / maxAmt),
+          amount: x.amountTHB,
+        }));
+    const color = colorOf(colors, theme, path.symbol);
+    return {
+      tooltip: {
+        ...tooltipStyle(theme),
+        trigger: 'item',
+        formatter: (p: { seriesName: string; value: [string, number]; data: { amount?: number } }) =>
+          `${p.seriesName} · ${p.value[0]}<br/>$${money(p.value[1], locale)}${p.data.amount ? ` · ฿${money(p.data.amount, locale, 0)}` : ''}`,
+      },
+      legend: { top: 0, textStyle: { color: theme.fg } },
+      grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
+      xAxis: timeAxis(theme),
+      yAxis: { type: 'value', scale: true, ...axisStyle(theme) },
+      series: [
+        lineSeries(t('exp.path.price'), path.close, r.weeks, color, {
+          areaStyle: { color, opacity: 0.08 },
+          lineStyle: { color, width: 2 },
+        }),
+        {
+          name: t('exp.path.buy'),
+          type: 'scatter',
+          data: dot('BUY'),
+          itemStyle: { color: theme.positive, borderColor: theme.card, borderWidth: 1.5 },
+        },
+        {
+          name: t('exp.path.sell'),
+          type: 'scatter',
+          data: dot('SEL'),
+          symbol: 'diamond',
+          itemStyle: { color: theme.negative, borderColor: theme.card, borderWidth: 1.5 },
+        },
+      ],
+    };
+  }, [path, r.weeks, theme, locale, t, colors]);
+  if (!path) return null;
+  return (
+    <ChartCard
+      id="exp-path"
+      title={t('exp.path.title', { symbol: path.symbol })}
+      info={t('exp.path.info')}
+      className="col-span-full"
+      table={() => ({
+        columns: [t('dash.col.date'), t('exp.path.side'), t('exp.path.priceUsd'), 'THB'],
+        rows: path.trades.map((x) => [
+          x.date,
+          t(x.type === 'BUY' ? 'exp.path.buy' : 'exp.path.sell'),
+          money(x.price, locale),
+          money(x.amountTHB, locale),
+        ]),
+      })}
+    >
+      {(ref) => (
+        <>
+          <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={t('exp.path.pick')}>
+            {a.paths.map((p) => (
+              <button
+                key={p.symbol}
+                type="button"
+                role="tab"
+                aria-selected={p.symbol === path.symbol}
+                onClick={() => setPicked(p.symbol)}
+                className={cn(
+                  'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition',
+                  p.symbol === path.symbol ? 'border-transparent bg-primary text-primary-foreground' : 'hover:bg-muted',
+                )}
+              >
+                {p.symbol}
+              </button>
+            ))}
+          </div>
+          <EChart
+            ref={ref}
+            option={option}
+            height={chartHeight(phone, 340)}
+            label={t('exp.path.title', { symbol: path.symbol })}
+            theme={theme}
+            testId="chart-exp-path"
+          />
+        </>
+      )}
+    </ChartCard>
+  );
+}
+
+function barRows<T>(all: T[]): T[] {
+  return (all.length <= TOP * 2 ? all : [...all.slice(0, TOP), ...all.slice(-TOP)]).slice().reverse();
+}
+
+/** Gain per ticker at market prices (value now + money out − money in). */
+export function ContributionChart({ a, theme, locale, phone }: InsightProps) {
+  const { t } = useTranslation();
+  const rows = useMemo(() => barRows(a.contribution), [a.contribution]);
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        ...tooltipStyle(theme),
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        valueFormatter: (v: number) => `฿${money(v, locale, 0)}`,
+      },
+      grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
+      xAxis: bahtAxis(theme, locale),
+      yAxis: { type: 'category', data: rows.map((x) => x.symbol), ...axisStyle(theme) },
+      series: [
+        {
+          type: 'bar',
+          data: rows.map((x) => ({
+            value: x.gain,
+            itemStyle: { color: x.gain >= 0 ? theme.positive : theme.negative },
+          })),
+        },
+      ],
+    }),
+    [rows, theme, locale],
+  );
+  return (
+    <ChartCard
+      id="exp-contrib"
+      title={t('exp.contrib.title')}
+      info={t('exp.contrib.info')}
+      empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
+      className="col-span-full lg:col-span-6"
+      table={() => ({
+        columns: [t('dash.col.symbol'), 'THB'],
+        rows: a.contribution.map((x) => [x.symbol, money(x.gain, locale)]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={Math.max(chartHeight(phone, 300), rows.length * 18 + 20)}
+          label={t('exp.contrib.title')}
+          theme={theme}
+          testId="chart-exp-contrib"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** Sold tickers: today's worth of the shares sold minus what the sales brought in. */
+export function HindsightChart({ a, theme, locale, phone }: InsightProps) {
+  const { t } = useTranslation();
+  const rows = useMemo(() => barRows(a.hindsight), [a.hindsight]);
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        ...tooltipStyle(theme),
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (ps: { dataIndex: number }[]) => {
+          const x = rows[ps[0]!.dataIndex]!;
+          return `${x.symbol}<br/>${t('exp.hind.proceeds')} ฿${money(x.proceeds, locale, 0)}<br/>${t('exp.hind.worth')} ฿${money(x.worthNow, locale, 0)}`;
+        },
+      },
+      grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
+      xAxis: bahtAxis(theme, locale),
+      yAxis: { type: 'category', data: rows.map((x) => x.symbol), ...axisStyle(theme) },
+      series: [
+        {
+          type: 'bar',
+          data: rows.map((x) => {
+            const d = x.worthNow - x.proceeds;
+            // Worth more now: sold too early (amber); worth less: a good sale (green).
+            return { value: d, itemStyle: { color: d > 0 ? theme.accent : theme.positive } };
+          }),
+        },
+      ],
+    }),
+    [rows, theme, locale, t],
+  );
+  return (
+    <ChartCard
+      id="exp-hindsight"
+      title={t('exp.hind.title')}
+      info={t('exp.hind.info')}
+      empty={rows.length === 0 ? t('dash.empty.noSells') : null}
+      className="col-span-full lg:col-span-6"
+      table={() => ({
+        columns: [t('dash.col.symbol'), t('exp.hind.proceeds'), t('exp.hind.worth')],
+        rows: a.hindsight.map((x) => [x.symbol, money(x.proceeds, locale), money(x.worthNow, locale)]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={Math.max(chartHeight(phone, 300), rows.length * 18 + 20)}
+          label={t('exp.hind.title')}
+          theme={theme}
+          testId="chart-exp-hindsight"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** Each buy: how the ticker did over the next quarter, minus QQQ over the same weeks. */
+export function TimingChart({ a, theme, locale, phone, colors }: InsightProps) {
+  const { t } = useTranslation();
+  const pts = a.timing;
+  const total = pts.reduce((s, p) => s + p.amountTHB, 0);
+  const beat = pts.filter((p) => p.ret > p.bench);
+  const share = pts.length ? beat.length / pts.length : null;
+  const moneyShare = total > 0 ? beat.reduce((s, p) => s + p.amountTHB, 0) / total : null;
+  const option = useMemo(() => {
+    const maxAmt = Math.max(1, ...pts.map((p) => p.amountTHB));
+    return {
+      tooltip: {
+        ...tooltipStyle(theme),
+        formatter: (p: { dataIndex: number }) => {
+          const x = pts[p.dataIndex]!;
+          return `${x.symbol} · ${x.date}<br/>${t('exp.timing.ret')} ${pct(x.ret, locale)} · QQQ ${pct(x.bench, locale)}<br/>฿${money(x.amountTHB, locale, 0)}`;
+        },
+      },
+      grid: { left: 8, right: 16, top: 16, bottom: 8, containLabel: true },
+      xAxis: timeAxis(theme),
+      yAxis: pctAxis(theme, locale),
+      series: [
+        {
+          type: 'scatter',
+          data: pts.map((p) => ({
+            value: [p.date, p.ret - p.bench],
+            symbolSize: 5 + 16 * Math.sqrt(p.amountTHB / maxAmt),
+            itemStyle: { color: colorOf(colors, theme, p.symbol), opacity: 0.75 },
+          })),
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            label: { show: false },
+            lineStyle: { color: theme.muted },
+            data: [{ yAxis: 0 }],
+          },
+        },
+      ],
+    };
+  }, [pts, theme, locale, t, colors]);
+  return (
+    <ChartCard
+      id="exp-timing"
+      title={t('exp.timing.title')}
+      info={t('exp.timing.info', { weeks: TIMING_WEEKS })}
+      empty={pts.length === 0 ? t('exp.timing.empty') : null}
+      className="col-span-full"
+      extra={
+        share !== null && (
+          <Badge tone={share >= 0.5 ? 'positive' : 'warn'}>
+            {t('exp.timing.badge', { n: pct(share, locale, 0), m: pct(moneyShare, locale, 0) })}
+          </Badge>
+        )
+      }
+      table={() => ({
+        columns: [t('dash.col.date'), t('dash.col.symbol'), 'THB', t('exp.timing.ret'), 'QQQ'],
+        rows: pts.map((p) => [p.date, p.symbol, money(p.amountTHB, locale), pct(p.ret, locale), pct(p.bench, locale)]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 300)}
+          label={t('exp.timing.title')}
+          theme={theme}
+          testId="chart-exp-timing"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** Weekly returns: portfolio against QQQ, with the fitted line (slope = beta). */
+export function BetaChart({ a, theme, locale, phone }: InsightProps) {
+  const { t } = useTranslation();
+  const { points, beta, alpha, r2 } = a.beta;
+  const option = useMemo(() => {
+    const xs = points.map((p) => p[0]);
+    const lo = Math.min(0, ...xs);
+    const hi = Math.max(0, ...xs);
+    return {
+      tooltip: {
+        ...tooltipStyle(theme),
+        formatter: (p: { value: [number, number] }) =>
+          `QQQ ${pct(p.value[0], locale)} · ${t('exp.portfolio')} ${pct(p.value[1], locale)}`,
+      },
+      grid: { left: 8, right: 16, top: 16, bottom: 24, containLabel: true },
+      xAxis: {
+        ...pctAxis(theme, locale),
+        name: 'QQQ',
+        nameLocation: 'middle',
+        nameGap: 24,
+        nameTextStyle: { color: theme.muted },
+      },
+      yAxis: pctAxis(theme, locale),
+      series: [
+        { type: 'scatter', data: points, symbolSize: 6, itemStyle: { color: theme.primary, opacity: 0.55 } },
+        ...(beta !== null && alpha !== null
+          ? [
+              {
+                type: 'line',
+                symbol: 'none',
+                silent: true,
+                data: [
+                  [lo, alpha + beta * lo],
+                  [hi, alpha + beta * hi],
+                ],
+                lineStyle: { color: theme.accent, width: 2 },
+              },
+            ]
+          : []),
+      ],
+    };
+  }, [points, beta, alpha, theme, locale, t]);
+  return (
+    <ChartCard
+      id="exp-beta"
+      title={t('exp.beta.title')}
+      info={t('exp.beta.info')}
+      empty={beta === null ? t('exp.beta.empty') : null}
+      className="col-span-full lg:col-span-6"
+      extra={beta !== null && <Badge>{t('exp.beta.badge', { beta: beta.toFixed(2), r2: (r2 ?? 0).toFixed(2) })}</Badge>}
+      table={() => ({
+        columns: ['QQQ', t('exp.portfolio')],
+        rows: points.map(([q, p]) => [pct(q, locale), pct(p, locale)]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 300)}
+          label={t('exp.beta.title')}
+          theme={theme}
+          testId="chart-exp-beta"
+        />
+      )}
+    </ChartCard>
+  );
+}

@@ -5,7 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
 
 /**
- * Spec §9.1 zero egress. Injected only into the production build: the dev server needs inline scripts and a
+ * Spec §9.1 zero egress, with one exception: the Experimental network page may reach Twelve Data for weekly prices,
+ * and only after the user enters a key and agrees (DECISIONS "Experimental network use"). Injected only into the production build: the dev server needs inline scripts and a
  * websocket for HMR. frame-ancestors cannot be set from <meta>, so it lives in public/_headers instead.
  */
 export const CSP = [
@@ -15,7 +16,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'none'",
+  'connect-src https://api.twelvedata.com',
   "form-action 'none'",
   "base-uri 'none'",
   "object-src 'none'",

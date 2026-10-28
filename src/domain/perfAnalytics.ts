@@ -1,0 +1,283 @@
+import type { ISODate } from './types';
+import type { PerfResult, PerfSplit, PerfTrade } from './performance';
+
+/**
+ * What the weekly series say beyond the three main charts (Experimental network page): risk and return figures,
+ * calendar-year returns, drawdowns, each ticker's price path with the user's own trades on it, what each ticker
+ * contributed at market prices, what sold shares would be worth today, how buys did in the following quarter, and
+ * how the portfolio moves with the Nasdaq-100. Pure; plain numbers (charting).
+ */
+
+const WEEKS_PER_YEAR = 52.18;
+/** "The following quarter" for buy timing. */
+export const TIMING_WEEKS = 13;
+const DAY = 86_400_000;
+
+export interface RiskFigures {
+  /** 'PORTFOLIO' or the benchmark symbol. */
+  symbol: string;
+  twr: number;
+  cagr: number | null;
+  maxDrawdown: number;
+  maxDrawdownWeek: ISODate | null;
+  volatility: number | null;
+  /** Against QQQ; null for QQQ itself or when there is too little data. */
+  beta: number | null;
+}
+
+export interface TickerPath {
+  symbol: string;
+  /** Weekly close in today's share terms (divided by later splits), USD; null before the series starts. */
+  close: (number | null)[];
+  trades: { date: ISODate; type: 'BUY' | 'SEL'; price: number; amountTHB: number }[];
+}
+
+export interface TimingPoint {
+  date: ISODate;
+  symbol: string;
+  amountTHB: number;
+  /** Price return of the ticker over the next TIMING_WEEKS weeks (USD, split-adjusted). */
+  ret: number;
+  /** QQQ over the same weeks. */
+  bench: number;
+}
+
+export interface PerfAnalytics {
+  risk: RiskFigures[];
+  drawdown: { symbol: string; values: (number | null)[] }[];
+  yearly: { years: number[]; series: { symbol: string; values: (number | null)[] }[] };
+  paths: TickerPath[];
+  /** Gain per ticker in THB at market prices: value now + money taken out − money put in. */
+  contribution: { symbol: string; gain: number }[];
+  /** Per ticker sold: what the shares sold would be worth now vs what the sales brought in (THB). */
+  hindsight: { symbol: string; proceeds: number; worthNow: number }[];
+  timing: TimingPoint[];
+  /** Weekly returns: [QQQ, portfolio] pairs, and the fitted line. */
+  beta: { points: [number, number][]; beta: number | null; alpha: number | null; r2: number | null };
+}
+
+export interface AnalyticsInput {
+  trades: readonly PerfTrade[];
+  splits: readonly PerfSplit[];
+  result: PerfResult;
+}
+
+const mean = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+
+function regression(points: readonly [number, number][]): { beta: number; alpha: number; r2: number } | null {
+  if (points.length < 8) return null;
+  const mx = mean(points.map((p) => p[0]));
+  const my = mean(points.map((p) => p[1]));
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
+  for (const [x, y] of points) {
+    sxx += (x - mx) ** 2;
+    sxy += (x - mx) * (y - my);
+    syy += (y - my) ** 2;
+  }
+  if (sxx <= 0 || syy <= 0) return null;
+  const beta = sxy / sxx;
+  return { beta, alpha: my - beta * mx, r2: (sxy * sxy) / (sxx * syy) };
+}
+
+/** Week-on-week returns of a cumulative-return series (null where either end is missing). */
+function returnsOf(cumulative: readonly (number | null)[]): (number | null)[] {
+  return cumulative.map((c, i) => {
+    const prev = cumulative[i - 1];
+    return i === 0 || c === null || prev === null || prev === undefined ? null : (1 + c) / (1 + prev) - 1;
+  });
+}
+
+function drawdownOf(cumulative: readonly (number | null)[]): (number | null)[] {
+  let peak = -Infinity;
+  return cumulative.map((c) => {
+    if (c === null) return null;
+    peak = Math.max(peak, 1 + c);
+    return (1 + c) / peak - 1;
+  });
+}
+
+function riskOf(
+  symbol: string,
+  weeks: readonly ISODate[],
+  cumulative: readonly (number | null)[],
+  qqqReturns: readonly (number | null)[] | null,
+): RiskFigures {
+  const idx = cumulative.map((c, i) => [c, i] as const).filter(([c]) => c !== null) as [number, number][];
+  const first = idx[0];
+  const last = idx.at(-1);
+  const twr = last ? (1 + last[0]) / (1 + first![0]) - 1 : 0;
+  const years = first && last ? (last[1] - first[1]) / WEEKS_PER_YEAR : 0;
+  const dd = drawdownOf(cumulative);
+  let worst = 0;
+  let worstAt: ISODate | null = null;
+  dd.forEach((d, i) => {
+    if (d !== null && d < worst) {
+      worst = d;
+      worstAt = weeks[i]!;
+    }
+  });
+  const rets = returnsOf(cumulative);
+  const valid = rets.filter((r): r is number => r !== null);
+  const vol =
+    valid.length >= 8
+      ? Math.sqrt(valid.reduce((s, r) => s + (r - mean(valid)) ** 2, 0) / (valid.length - 1)) *
+        Math.sqrt(WEEKS_PER_YEAR)
+      : null;
+  const pairs = qqqReturns
+    ? (rets.map((r, i) => [qqqReturns[i], r]).filter(([q, r]) => q !== null && r !== null) as [number, number][])
+    : [];
+  return {
+    symbol,
+    twr,
+    // An annual rate over less than a year mostly magnifies noise.
+    cagr: years >= 1 ? (1 + twr) ** (1 / years) - 1 : null,
+    maxDrawdown: worst,
+    maxDrawdownWeek: worstAt,
+    volatility: vol,
+    beta: qqqReturns ? (regression(pairs)?.beta ?? null) : null,
+  };
+}
+
+function yearly(weeks: readonly ISODate[], series: { symbol: string; cumulative: readonly (number | null)[] }[]) {
+  const years = [...new Set(weeks.map((w) => Number(w.slice(0, 4))))];
+  return {
+    years,
+    series: series.map(({ symbol, cumulative }) => ({
+      symbol,
+      values: years.map((y) => {
+        // From the last week of the year before (or the first week there is) to the last week of this year.
+        const inYear = weeks.map((w, i) => [w, i] as const).filter(([w]) => w.startsWith(String(y)));
+        const end = cumulative[inYear.at(-1)![1]];
+        const startIdx = inYear[0]![1] - 1;
+        const start = startIdx >= 0 ? cumulative[startIdx] : cumulative[inYear[0]![1]];
+        return end === null || end === undefined || start === null || start === undefined
+          ? null
+          : (1 + end) / (1 + start) - 1;
+      }),
+    })),
+  };
+}
+
+/** Product of the split ratios of `symbol` dated after `date`: turns old shares and prices into today's terms. */
+function laterSplits(splits: readonly PerfSplit[], symbol: string, date: ISODate): number {
+  return splits.filter((s) => s.symbol === symbol && s.date > date).reduce((f, s) => f * s.ratio, 1);
+}
+
+const fridayOf = (monday: ISODate) => new Date(Date.parse(`${monday}T00:00:00Z`) + 4 * DAY).toISOString().slice(0, 10);
+
+export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): PerfAnalytics {
+  const qqq = r.benchmarks.find((b) => b.symbol === 'QQQ') ?? null;
+  const qqqReturns = qqq ? returnsOf(qqq.twr) : null;
+  const all = [
+    { symbol: 'PORTFOLIO', cumulative: r.twr as (number | null)[] },
+    ...r.benchmarks.map((b) => ({ symbol: b.symbol, cumulative: b.twr })),
+  ];
+
+  const risk = all.map((s) => riskOf(s.symbol, r.weeks, s.cumulative, s.symbol === 'QQQ' ? null : qqqReturns));
+
+  const index = new Map(r.weeks.map((w, i) => [w, i]));
+  const weekOf = (date: ISODate) => {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return index.get(d.toISOString().slice(0, 10));
+  };
+
+  const fxAt = (i: number) => r.fx[i] ?? 0;
+  const last = r.weeks.length - 1;
+
+  const symbols = [...new Set(trades.map((t) => t.symbol))];
+  const paths: TickerPath[] = symbols
+    .filter((s) => r.market[s]?.some((c) => c !== null))
+    .map((symbol) => ({
+      symbol,
+      close: r.market[symbol]!.map((c, i) =>
+        c === null ? null : c / laterSplits(splits, symbol, fridayOf(r.weeks[i]!)),
+      ),
+      trades: trades
+        .filter((t) => t.symbol === symbol && (t.type === 'BUY' || t.type === 'SEL'))
+        .map((t) => ({
+          date: t.date,
+          type: t.type as 'BUY' | 'SEL',
+          price: t.price / laterSplits(splits, symbol, t.date),
+          amountTHB: Math.abs(t.flowTHB ?? t.flowUSD * fxAt(weekOf(t.date) ?? last)),
+        })),
+    }))
+    .sort((a, b) => b.trades.length - a.trades.length || a.symbol.localeCompare(b.symbol));
+
+  const valueNow = new Map(r.stack.map((s) => [s.symbol, s.values[last] ?? 0]));
+  /** THB value held now; null when it is held but has no market price (its gain can't be told). */
+  const perSymbolNow = (s: string): number | null => {
+    // The stack folds small and sold tickers into OTHER: value them directly instead.
+    if (valueNow.has(s)) return valueNow.get(s)!;
+    const units = trades
+      .filter((t) => t.symbol === s)
+      .reduce(
+        (u, t) => u + (t.type === 'SEL' || t.type === 'OUT' ? -1 : 1) * t.units * laterSplits(splits, s, t.date),
+        0,
+      );
+    if (units <= 1e-9) return 0;
+    const close = r.market[s]?.[last];
+    return close ? units * close * fxAt(last) : null;
+  };
+  const contribution = Object.entries(r.netFlow)
+    .flatMap(([symbol, net]) => {
+      const now = perSymbolNow(symbol);
+      return now === null ? [] : [{ symbol, gain: now - net }];
+    })
+    .sort((a, b) => b.gain - a.gain);
+
+  const hindsight = symbols
+    .map((symbol) => {
+      const sales = trades.filter((t) => t.symbol === symbol && t.type === 'SEL');
+      const close = r.market[symbol]?.[last];
+      if (!sales.length || !close) return null;
+      const proceeds = sales.reduce((s, t) => s + Math.abs(t.flowTHB ?? t.flowUSD * fxAt(weekOf(t.date) ?? last)), 0);
+      const shares = sales.reduce((s, t) => s + t.units * laterSplits(splits, symbol, t.date), 0);
+      return { symbol, proceeds, worthNow: shares * close * fxAt(last) };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null)
+    .sort((a, b) => b.worthNow - b.proceeds - (a.worthNow - a.proceeds));
+
+  const timing: TimingPoint[] = [];
+  for (const t of trades) {
+    if (t.type !== 'BUY') continue;
+    const i = weekOf(t.date);
+    const series = r.market[t.symbol];
+    if (i === undefined || !series || i + TIMING_WEEKS > last) continue;
+    const a = series[i];
+    const b = series[i + TIMING_WEEKS];
+    if (!a || !b) continue;
+    const split =
+      laterSplits(splits, t.symbol, fridayOf(r.weeks[i]!)) /
+      laterSplits(splits, t.symbol, fridayOf(r.weeks[i + TIMING_WEEKS]!));
+    const qa = qqq ? qqq.twr[i] : null;
+    const qb = qqq ? qqq.twr[i + TIMING_WEEKS] : null;
+    const fxMove = fxAt(i) > 0 ? fxAt(i + TIMING_WEEKS) / fxAt(i) : 1;
+    timing.push({
+      date: t.date,
+      symbol: t.symbol,
+      amountTHB: Math.abs(t.flowTHB ?? t.flowUSD * fxAt(i)),
+      ret: (b * split) / a - 1,
+      // QQQ's series here is in THB; take the currency back out so both are USD price returns.
+      bench: qa !== null && qb !== null && qa !== undefined && qb !== undefined ? (1 + qb) / (1 + qa) / fxMove - 1 : 0,
+    });
+  }
+
+  const points = (qqqReturns ?? [])
+    .map((q, i) => [q, i > 0 && r.value[i - 1]! > 0 ? r.weekReturns[i]! : null] as const)
+    .filter(([q, p]) => q !== null && p !== null) as [number, number][];
+  const fit = regression(points);
+
+  return {
+    risk,
+    drawdown: all.map((s) => ({ symbol: s.symbol, values: drawdownOf(s.cumulative) })),
+    yearly: yearly(r.weeks, all),
+    paths,
+    contribution,
+    hindsight,
+    timing,
+    beta: { points, beta: fit?.beta ?? null, alpha: fit?.alpha ?? null, r2: fit?.r2 ?? null },
+  };
+}
