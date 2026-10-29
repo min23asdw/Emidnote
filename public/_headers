@@ -4,3 +4,9 @@
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+
+# The service worker runs under its own script's CSP, and precaching is fetch(), so it needs connect-src 'self'
+# (with the page's policy the install failed and the app never worked offline). It reaches only the app's own files.
+/sw.js
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'
