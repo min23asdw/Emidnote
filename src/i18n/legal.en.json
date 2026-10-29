@@ -1,0 +1,74 @@
+{
+  "title": "Privacy, terms and legal",
+  "updated": "Last updated 29 October 2026",
+  "lead": "EmidNote's Privacy Notice, Terms of Use and legal notes, on one page and in plain words. This is not legal advice.",
+  "toc": "On this page",
+  "sections": [
+    {
+      "id": "summary",
+      "title": "In short",
+      "items": [
+        "EmidNote is **not affiliated** with KKP Dime Securities Co., Ltd. (Dime!) or Kiatnakin Phatra Financial Group.",
+        "EmidNote is a **note-taking tool**. It does what you would do by opening your own e-mail, downloading the documents and typing the numbers into Excel, only faster.",
+        "All data **stays in this browser on this device**. There is no server, no account and no analytics. The developer never sees your data.",
+        "It is free and provided as is. Tax figures are **estimates**, not tax or investment advice."
+      ]
+    },
+    {
+      "id": "affiliation",
+      "title": "Not affiliated with Dime!",
+      "items": [
+        "EmidNote is an independent developer's personal project. It is not endorsed, sponsored or commissioned by KKP Dime Securities or its group companies.",
+        "\"Dime!\" appears in the app only to say that it **reads documents from Dime!**. The names and trademarks belong to their owners. The app does not use the Dime! or KKP logos.",
+        "EmidNote **does not access Dime!'s systems**. It does not log in for you, scrape the app or website, reverse-engineer an API, or send data to Dime! or any third party.",
+        "For anything about your account, orders or documents, contact Dime! directly. Dime! is not responsible for EmidNote, and EmidNote cannot answer for Dime!."
+      ]
+    },
+    {
+      "id": "how",
+      "title": "How EmidNote works (like Excel)",
+      "items": [
+        "Dime! already e-mails you your confirmation notes and statements. Those documents are yours.",
+        "You download them yourself (for example with Google Takeout) and pick the files in EmidNote.",
+        "EmidNote reads the numbers from the PDFs **on your device**, puts them in a table and works out cost, profit and loss and a tax estimate, like formulas in a spreadsheet.",
+        "The result is your own ledger. You can export it to Excel, CSV, PDF or a backup file at any time; it is not locked into the app."
+      ]
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy Notice",
+      "items": [
+        "**The developer collects no personal data.** The app is a set of static web files. There is no server that receives data, no tracking cookies, no analytics and no error reporting.",
+        "**What the app keeps in this browser:** your transactions, the imported documents and the text read from them (in IndexedDB), and small preferences such as language, theme and ticker colours (in localStorage). You can encrypt the data with your own passphrase in Settings.",
+        "**The PDF password** (your date of birth, as Dime! sets it) is held in memory only while an import runs. It is never saved or sent anywhere.",
+        "**What can leave the device:** only the Experimental network use page, which is off by default. If you enter your own Twelve Data API key and tick the consent box, the app sends **ticker symbols and a start date** to api.twelvedata.com to get weekly closing prices. No share counts, amounts or personal details are sent. Twelve Data's own policies apply to that request. The API key is kept in this device's localStorage.",
+        "**External links** (GitHub, Ko-fi, Gmail, Google Takeout) open those sites only when you click them, and those sites' policies apply from then on. The PromptPay QR is served by the app itself.",
+        "The app's Content-Security-Policy blocks every connection except api.twelvedata.com. You can check it in Settings and in DevTools → Network.",
+        "**Deleting your data:** use \"Wipe all\" in Settings, or clear this site's data in your browser. There is no copy anywhere else; after a wipe, only a backup file you exported can bring it back.",
+        "**PDPA (Thailand):** organising your own documents on your own device is personal use (Personal Data Protection Act B.E. 2562, section 4(1)), and the developer does not collect or process your data. Keeping your device and backup files safe is up to you.",
+        "If a future feature ever sends data off the device, it will be described here and will always ask for your consent first."
+      ]
+    },
+    {
+      "id": "terms",
+      "title": "Terms of Use",
+      "items": [
+        "By using EmidNote you accept these terms. If you don't, please stop using it and delete your data as described above.",
+        "EmidNote is free and **provided as is**, without warranty of any kind, including accuracy, completeness or fitness for a particular purpose.",
+        "**It is not tax, financial or investment advice.** Tax figures are estimates based on the rules as the developer understood them when written. Laws and their interpretation change. Before filing, check against the original documents, the Revenue Department or a professional.",
+        "**You are responsible** for your tax filing, your investment decisions, checking figures against the original documents, and backing up your data.",
+        "You should read Dime!'s current terms of service and privacy notice yourself, and use EmidNote only with documents that are **your own** or that you are allowed to use.",
+        "To the extent the law allows, the developer is not liable for any loss from using or being unable to use the app, including lost data, wrong figures, penalties or extra tax.",
+        "**Support** (PromptPay or Ko-fi) is a voluntary gift to the developer. It is not a purchase of goods or services, gives no special rights, and is not refundable.",
+        "The developer may change the app or this page without notice. The date at the top says when it last changed."
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "Contact",
+      "items": [
+        "Report problems, suggestions or requests from trademark owners on the project's GitHub (the link at the top right). The developer is happy to change any name or wording that could mislead."
+      ]
+    }
+  ]
+}

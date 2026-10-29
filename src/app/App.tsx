@@ -25,6 +25,7 @@ const OutlookGuidePage = lazy(() =>
 const ExperimentalPage = lazy(() =>
   import('@/features/experimental/ExperimentalPage').then((m) => ({ default: m.ExperimentalPage })),
 );
+const LegalPage = lazy(() => import('@/features/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 const page = (node: ReactNode) => (
@@ -70,6 +71,7 @@ const router = createBrowserRouter([
       },
       { path: 'experimental', element: page(<ExperimentalPage />) },
       { path: 'settings', element: page(<SettingsPage />) },
+      { path: 'legal', element: page(<LegalPage />) },
     ],
   },
 ]);

@@ -225,7 +225,10 @@ export function Layout() {
       </div>
       {/* Extra bottom room on phones so the support button doesn't cover the disclaimer. */}
       <footer className="border-t px-4 pt-4 pb-20 text-center text-xs text-muted-foreground sm:pb-4">
-        {t('app.disclaimer')}
+        {t('app.disclaimer')} ·{' '}
+        <NavLink to="/legal" className="underline underline-offset-2 hover:text-foreground" data-testid="legal-link">
+          {t('app.legal')}
+        </NavLink>
       </footer>
     </div>
   );

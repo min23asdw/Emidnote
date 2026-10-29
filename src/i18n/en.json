@@ -10,7 +10,8 @@
     "supportLead": "EmidNote is free. If it helps you, a coffee is welcome",
     "promptpay": "PromptPay QR, scan with a Thai banking app",
     "kofi": "Support me on Ko-fi",
-    "close": "Close"
+    "close": "Close",
+    "legal": "Privacy & terms"
   },
   "nav": {
     "dashboard": "Dashboard",
