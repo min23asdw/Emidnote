@@ -62,7 +62,15 @@ export default defineConfig({
         // Precache everything, workers and fonts included, so the app runs offline (spec §2 PWA row).
         globPatterns: ['**/*.{js,mjs,css,html,png,svg,webp,woff2,woff,json}'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
-        navigateFallback: '/index.html',
+        // Cloudflare Pages answers /index.html with a 308 to /, and Workbox refuses a redirected response, which
+        // failed the whole install. Precache the page as / instead, which every host serves directly.
+        manifestTransforms: [
+          (entries) => ({
+            manifest: entries.map((e) => (e.url === 'index.html' ? { ...e, url: '/' } : e)),
+            warnings: [],
+          }),
+        ],
+        navigateFallback: '/',
       },
     }),
   ],

@@ -213,7 +213,9 @@ export function Layout() {
           </button>
         </div>
       )}
-      <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6">
+      {/* At least a screen tall: the footer starts below the fold, so the Dashboard filling in after its first
+          paint doesn't push a visible footer down (Lighthouse CLS). */}
+      <main id="main" className="mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6">
         <Fragment key={demo ? 'demo' : 'own'}>
           <Outlet />
         </Fragment>
