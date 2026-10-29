@@ -5,7 +5,12 @@
     "localOnly": "Your data stays on this device",
     "disclaimer": "Works with Dime! documents · Not affiliated with KKP Dime Securities · Not tax advice",
     "skip": "Skip to main content",
-    "source": "Source code on GitHub"
+    "source": "Source code on GitHub",
+    "support": "Support the developer",
+    "supportLead": "EmidNote is free. If it helps you, a coffee is welcome",
+    "promptpay": "PromptPay QR, scan with a Thai banking app",
+    "kofi": "Support me on Ko-fi",
+    "close": "Close"
   },
   "nav": {
     "dashboard": "Dashboard",

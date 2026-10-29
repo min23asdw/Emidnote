@@ -28,6 +28,7 @@ import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
 import { lockNow, useVault } from './vaultState';
 import { DemoStrip } from './DemoStrip';
 import { GithubMark } from './GithubMark';
+import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
 import { setDemoActive } from '@/db/dexie';
 
@@ -217,8 +218,15 @@ export function Layout() {
           <Outlet />
         </Fragment>
       </main>
-      <PerfJobPill />
-      <footer className="border-t px-4 py-4 text-center text-xs text-muted-foreground">{t('app.disclaimer')}</footer>
+      {/* Bottom-right stack: the price-fetch pill (when running) sits above the support button. */}
+      <div className="pointer-events-none fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
+        <PerfJobPill />
+        <SupportBubble />
+      </div>
+      {/* Extra bottom room on phones so the support button doesn't cover the disclaimer. */}
+      <footer className="border-t px-4 pt-4 pb-20 text-center text-xs text-muted-foreground sm:pb-4">
+        {t('app.disclaimer')}
+      </footer>
     </div>
   );
 }

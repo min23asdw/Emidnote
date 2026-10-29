@@ -48,7 +48,7 @@ function LockScreen({ corrupt }: { corrupt: boolean }) {
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md items-center px-4" id="main">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-4" id="main">
       <Card className="w-full space-y-4" data-testid="lock-screen">
         <CardTitle className="flex items-center gap-2">
           <KeyRound className="size-5" aria-hidden /> {t('vault.title')}
@@ -107,6 +107,8 @@ function LockScreen({ corrupt }: { corrupt: boolean }) {
           </div>
         </details>
       </Card>
+      {/* The first screen with encryption on, so it carries the same disclaimer as the Layout footer. */}
+      <p className="text-center text-xs text-muted-foreground">{t('app.disclaimer')}</p>
     </main>
   );
 }

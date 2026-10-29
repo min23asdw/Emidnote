@@ -19,7 +19,7 @@ export function PerfJobPill() {
   return (
     <Link
       to="/experimental"
-      className="fs-pill fixed right-4 bottom-4 z-40 flex items-center gap-3 rounded-full py-2 pr-4 pl-2 text-sm"
+      className="fs-pill pointer-events-auto flex items-center gap-3 rounded-full py-2 pr-4 pl-2 text-sm"
       data-testid="exp-pill"
       aria-live="polite"
     >

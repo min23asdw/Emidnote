@@ -45,7 +45,7 @@ export default defineConfig({
       manifest: {
         name: 'EmidNote',
         short_name: 'EmidNote',
-        description: 'จดบันทึกการลงทุนจากเอกสาร Dime! ในเครื่องของคุณเท่านั้น',
+        description: 'จดบันทึกการลงทุนจากเอกสาร Dime! ในเครื่องของคุณเท่านั้น · ไม่มีส่วนเกี่ยวข้องกับ บล. เคเคพี ไดม์',
         lang: 'th',
         start_url: '/',
         scope: '/',
