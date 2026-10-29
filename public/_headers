@@ -5,6 +5,11 @@
   X-Content-Type-Options: nosniff
   Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
 
+# Vite names these files by content hash, so a file at a given URL never changes: browsers can keep it for a year
+# instead of asking again on every visit.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # The service worker runs under its own script's CSP, and precaching is fetch(), so it needs connect-src 'self'
 # (with the page's policy the install failed and the app never worked offline). It reaches only the app's own files.
 /sw.js
