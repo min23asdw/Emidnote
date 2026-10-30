@@ -70,6 +70,14 @@
   --color-negative: var(--negative);
   --radius-card: var(--radius);
   --font-sans: 'IBM Plex Sans Thai', ui-sans-serif, system-ui, sans-serif;
+  /* The "new version" card slides up into the corner (the reduced-motion rule below switches it off). */
+  --animate-rise: rise 0.35s ease-out;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
 }
 
 @layer base {

@@ -21,6 +21,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
+import { UpdatePrompt } from './UpdatePrompt';
 import { useDecideCount } from '@/features/review/useDecideCount';
 import { useImportState } from './useHasDocuments';
 import { useImportBusy } from '@/features/import/importBusy';
@@ -53,7 +54,7 @@ export function Layout() {
   const { t } = useTranslation();
   const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
   const vaultOn = useVault((v) => v.enabled);
-  const [update, setUpdate] = useState<(() => void) | null>(null);
+  const [update, setUpdate] = useState<(() => Promise<void>) | null>(null);
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
@@ -205,14 +206,6 @@ export function Layout() {
         </nav>
         {demo && <DemoStrip />}
       </header>
-      {update && (
-        <div role="status" className="bg-info/15 px-4 py-2 text-center text-sm">
-          New version available ·{' '}
-          <button className="underline" onClick={update}>
-            reload
-          </button>
-        </div>
-      )}
       {/* At least a screen tall: the footer starts below the fold, so the Dashboard filling in after its first
           paint doesn't push a visible footer down (Lighthouse CLS). */}
       <main id="main" className="mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6">
@@ -220,8 +213,9 @@ export function Layout() {
           <Outlet />
         </Fragment>
       </main>
-      {/* Bottom-right stack: the price-fetch pill (when running) sits above the support button. */}
-      <div className="pointer-events-none fixed right-4 bottom-4 z-40 flex flex-col items-end gap-2">
+      {/* Bottom-right stack: the "new version" card, then the price-fetch pill (when running), then the support button. */}
+      <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-40 flex flex-col items-end gap-2">
+        {update && <UpdatePrompt update={update} />}
         <PerfJobPill />
         <SupportBubble />
       </div>

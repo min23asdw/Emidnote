@@ -1114,5 +1114,13 @@
       "badge": "Beta {{beta}} · R² {{r2}}",
       "info": "One dot per week: QQQ's return across, the portfolio's up (both in baht). The line's slope is the beta (above 1 = swings harder than the market); an R² near 1 means the portfolio mostly moves with the Nasdaq."
     }
+  },
+  "pwa": {
+    "title": "A new version is ready",
+    "body": "Your data stays as it is.",
+    "busy": "Waiting for the import or price fetch.",
+    "apply": "Update",
+    "applying": "Updating…",
+    "later": "Later"
   }
 }
