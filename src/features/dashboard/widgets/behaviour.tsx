@@ -67,10 +67,16 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
         ...axisStyle(theme),
         axisLabel: {
           ...axisStyle(theme).axisLabel,
+          hideOverlap: true,
+          // Worded ticks ("สูงกว่า 100%") collide on a phone: signed percentages there, the axis name says what they mean.
           formatter: (v: number) =>
-            v === 0
-              ? t('dash.dbi.atAvgShort')
-              : t(v < 0 ? 'dash.dbi.lowerShort' : 'dash.dbi.higherShort', { pct: pct(Math.abs(v), locale, 0) }),
+            phone
+              ? v === 0
+                ? '0'
+                : `${v > 0 ? '+' : '−'}${pct(Math.abs(v), locale, 0)}`
+              : v === 0
+                ? t('dash.dbi.atAvgShort')
+                : t(v < 0 ? 'dash.dbi.lowerShort' : 'dash.dbi.higherShort', { pct: pct(Math.abs(v), locale, 0) }),
         },
       },
       yAxis: {
@@ -106,7 +112,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
         },
       ],
     };
-  }, [points, theme, locale, t]);
+  }, [points, theme, locale, t, phone]);
   const leaders = tickers.filter((x) => x.dbi !== null).slice(0, 5);
   return (
     <ChartCard

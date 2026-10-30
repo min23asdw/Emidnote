@@ -101,7 +101,8 @@ export function ReviewPage() {
           {t('review.allClear')}
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
+        // minmax(0, …): a long file name must not widen the column past the screen (it pushed the page sideways).
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className={selected ? 'hidden lg:block' : undefined}>
             <IssueList
               items={items}

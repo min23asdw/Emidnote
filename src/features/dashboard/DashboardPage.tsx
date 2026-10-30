@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FileUp, FlaskConical, ShieldCheck, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { formatDate } from '@/lib/formatDate';
 import { fileDate } from '@/export/download';
 import { usePrefs } from '@/app/prefs';
@@ -60,6 +61,7 @@ export function DashboardPage() {
   const [filters, setFilters] = useState<DashFilters>(INITIAL);
   const [preset, setPreset] = useState<Preset>('all');
   const [dragging, setDragging] = useState(false);
+  const touch = useMediaQuery('(pointer: coarse)');
   const today = fileDate();
 
   // Everything heavy (IndexedDB reads, cost lots, metrics) happens in the dashboard worker.
@@ -81,7 +83,7 @@ export function DashboardPage() {
         <DashboardWhtBanner />
         <div
           className={cn(
-            'mx-auto mt-6 max-w-2xl rounded-card border-2 border-dashed p-8 text-center transition',
+            'mx-auto mt-6 max-w-2xl rounded-card border-2 border-dashed p-5 text-center transition sm:p-8',
             dragging ? 'border-primary bg-primary/5' : 'border-border',
           )}
           onDragOver={(e) => {
@@ -98,9 +100,10 @@ export function DashboardPage() {
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link
               to="/import"
-              className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-medium text-primary-foreground"
+              className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-primary px-6 py-2 text-left font-medium text-primary-foreground"
             >
-              <FileUp className="size-5" aria-hidden /> {t('dash.emptyCta')}
+              {/* No dragging on a phone: a short label that fits one line. */}
+              <FileUp className="size-5 shrink-0" aria-hidden /> {touch ? t('dash.emptyCtaTouch') : t('dash.emptyCta')}
             </Link>
             <Link
               to="/?sample=1"

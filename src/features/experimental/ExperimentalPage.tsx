@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Globe, TriangleAlert } from 'lucide-react';
+import { Globe } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { usePrefs } from '@/app/prefs';
 import { getRealDb } from '@/db/dexie';
 import { fileDate } from '@/export/download';
@@ -11,10 +10,11 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useChartTheme } from '@/features/dashboard/charts/theme';
 import { readColorStore } from '@/features/colors/colorStore';
 import { resolveColors } from '@/features/colors/tickerColors';
-import { clearPriceCache, readApiKey, readConsent, TWELVE_DATA_ORIGIN, writeApiKey, writeConsent } from './twelveData';
+import { TWELVE_DATA_ORIGIN } from './twelveData';
 import { usePerfLedger } from './usePerformance';
 import { cancelPerfJob, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
 import { FetchStage } from './FetchStage';
+import { PriceSourceCard } from './PriceSourceCard';
 import { EquityChart, StackChart, TwrChart } from './PerfCharts';
 import {
   BetaChart,
@@ -46,8 +46,6 @@ export function ExperimentalPage() {
   useEffect(() => {
     if (status.kind === 'ready') markPerfSeen();
   }, [status]);
-  const [apiKey, setApiKey] = useState(readApiKey);
-  const [agreed, setAgreed] = useState(readConsent);
   // Draw from stored prices as soon as the trades are known (and again when they change): no network involved.
   useEffect(() => {
     if (ledger?.trades.length && perfJobStatus().kind !== 'loading') {
@@ -55,7 +53,6 @@ export function ExperimentalPage() {
     }
   }, [ledger, today]);
   const colors = useLiveQuery(async () => resolveColors(await readColorStore(getRealDb()))) ?? {};
-  const symbols = ledger ? new Set(ledger.trades.map((x) => x.symbol)).size : 0;
   const loading = status.kind === 'loading';
   const chart = status.kind === 'ready' && status.result ? { r: status.result, theme, locale, phone, colors } : null;
 
@@ -64,73 +61,21 @@ export function ExperimentalPage() {
       <h1 className="text-2xl font-semibold">{t('exp.title')}</h1>
       <div className="flex gap-3 rounded-card bg-warn/15 p-4 text-sm" role="note" data-testid="exp-network-note">
         <Globe className="mt-0.5 size-5 shrink-0" aria-hidden />
-        <div className="space-y-1">
-          <p className="font-medium">{t('exp.note.title')}</p>
+        {/* The full disclosure is long on a phone: folded there (title stays visible), open on wider screens. */}
+        <details className="group min-w-0 space-y-1" open={!phone}>
+          <summary className="cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
+            {t('exp.note.title')}
+            <span className="ms-1 text-xs font-normal text-muted-foreground underline group-open:hidden md:hidden">
+              {t('exp.note.more')}
+            </span>
+          </summary>
           <p>{t('exp.note.body', { host: new URL(TWELVE_DATA_ORIGIN).host })}</p>
-        </div>
+        </details>
       </div>
 
       {loading && <FetchStage status={status} onCancel={cancelPerfJob} />}
 
-      <Card className={loading ? 'hidden' : 'space-y-3'}>
-        <label className="block text-sm">
-          {t('exp.key.label')}
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            className="mt-1 h-11 w-full rounded-xl border bg-background px-3"
-            data-testid="exp-api-key"
-          />
-        </label>
-        <p className="text-xs text-muted-foreground">
-          {t('exp.key.help')}{' '}
-          <a href="https://twelvedata.com/pricing" target="_blank" rel="noreferrer noopener" className="underline">
-            twelvedata.com
-          </a>
-        </p>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={agreed}
-            onChange={(e) => {
-              setAgreed(e.target.checked);
-              writeConsent(e.target.checked);
-            }}
-            data-testid="exp-consent"
-          />
-          {t('exp.consent', { n: symbols + 4 })}
-        </label>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            disabled={!agreed || !apiKey.trim() || loading || !ledger?.trades.length}
-            onClick={() => {
-              writeApiKey(apiKey);
-              if (ledger) void startPerfJob(ledger, apiKey.trim(), today);
-            }}
-            data-testid="exp-run"
-          >
-            {t(status.kind === 'ready' ? 'exp.update' : 'exp.run')}
-          </Button>
-          <Button variant="ghost" onClick={() => void clearPriceCache()} disabled={loading}>
-            {t('exp.clearCache')}
-          </Button>
-        </div>
-        {status.kind === 'ready' && status.fromStore && (
-          <p className="text-sm text-muted-foreground" data-testid="exp-from-store">
-            {t('exp.fromStore')} {status.stale && t('exp.stale')}
-          </p>
-        )}
-        {(status.kind === 'error' || failed) && (
-          <p className="flex items-center gap-2 text-sm text-danger" role="alert" data-testid="exp-error">
-            <TriangleAlert className="size-4" aria-hidden />{' '}
-            {t(`exp.error.${status.kind === 'error' ? status.error : 'UNKNOWN'}`)}
-          </p>
-        )}
-      </Card>
+      <PriceSourceCard status={status} ledger={ledger} failed={failed} today={today} locale={locale} />
 
       {ledger && ledger.trades.length === 0 && (
         <Card className="text-center text-muted-foreground">{t('exp.noTrades')}</Card>
@@ -139,9 +84,13 @@ export function ExperimentalPage() {
       {chart && status.kind === 'ready' && (
         <>
           {chart.r.ownPriceOnly.length > 0 && (
-            <p className="text-sm text-muted-foreground" data-testid="exp-own-price">
-              {t('exp.ownPrice', { symbols: chart.r.ownPriceOnly.join(', ') })}
-            </p>
+            // Folded: with many tickers unpriced the list was a wall of text above the charts on a phone.
+            <details className="text-sm text-muted-foreground" data-testid="exp-own-price">
+              <summary className="cursor-pointer">
+                {t('exp.ownPriceSummary', { count: chart.r.ownPriceOnly.length })}
+              </summary>
+              <p className="mt-1">{t('exp.ownPrice', { symbols: chart.r.ownPriceOnly.join(', ') })}</p>
+            </details>
           )}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {status.analytics && <RiskStrip a={status.analytics} {...chart} />}

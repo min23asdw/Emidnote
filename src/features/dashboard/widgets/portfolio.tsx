@@ -27,8 +27,12 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
           roam: false,
           nodeClick: false,
           breadcrumb: { show: false },
-          width: '100%',
-          height: '100%',
+          // Pinned to the canvas edges: width/height 100% with the default centring drew the map offset down and
+          // to the right, cutting off the last column on a phone.
+          left: 0,
+          top: 0,
+          right: 0,
+          bottom: 0,
           label: { color: '#fff', fontSize: 12, formatter: '{b}' },
           itemStyle: { borderColor: theme.card, borderWidth: 2, gapWidth: 2 },
           data: (c?.weights ?? []).map((w) => ({
@@ -112,6 +116,8 @@ export function SankeyWidget({ m, theme, locale, phone }: WidgetProps) {
           nodeGap: 6,
           emphasis: { focus: 'adjacency' },
           label: { color: theme.fg, fontSize: 11, formatter: (p: { name: string }) => label(p.name) },
+          // Dozens of small holdings stacked their names into an unreadable pile; those keep their tooltip only.
+          labelLayout: { hideOverlap: true },
           lineStyle: { color: 'gradient', opacity: 0.35 },
           data: m.sankey.nodes.map((n) => ({
             name: n.name,

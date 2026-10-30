@@ -103,7 +103,8 @@ export function EquityChart({ r, theme, locale, phone }: ChartProps) {
         valueFormatter: (v: number | null) => (v === null ? '–' : `฿${money(v, locale, 0)}`),
       },
       legend: { top: 0, textStyle: { color: theme.fg } },
-      grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
+      // Five series: on a phone the legend takes two rows, and the second sat on the top axis label.
+      grid: { left: 8, right: 16, top: phone ? 56 : 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: {
         type: 'value',
@@ -122,7 +123,7 @@ export function EquityChart({ r, theme, locale, phone }: ChartProps) {
         }),
       ],
     }),
-    [r, theme, locale, t, bench],
+    [r, theme, locale, t, bench, phone],
   );
   return (
     <ChartCard

@@ -21,7 +21,9 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+        // rounded-xl, not -full: identical on one line, but a badge allowed to wrap (chart cards on a phone) becomes a
+        // soft rectangle instead of a squashed pill; the line height leaves room for Thai tone marks.
+        'inline-flex items-center rounded-xl px-2.5 py-[3px] text-xs leading-[1.4] font-medium whitespace-nowrap',
         TONES[tone],
         className,
       )}

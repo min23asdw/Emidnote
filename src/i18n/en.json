@@ -49,6 +49,7 @@
     "title": "Import documents",
     "intro": "Drop Dime! PDFs, or .mbox / .eml files exported from your mail. Everything runs in the browser; nothing is uploaded.",
     "drop": "Drop .pdf, .mbox or .eml files here",
+    "dropTouch": "Choose .pdf, .mbox or .eml files",
     "or": "or",
     "pick": "Choose files",
     "pickFolder": "Choose a folder",
@@ -238,8 +239,8 @@
       "failed": "Could not save. Try again."
     },
     "export": {
-      "excel": "Excel, all ({{count, number}} rows)",
-      "csv": "CSV, shown only ({{count, number}} rows)",
+      "excel": "Excel ({{count, number}})",
+      "csv": "CSV ({{count, number}})",
       "backup": "Backup/restore",
       "building": "Building the Excel file…",
       "done": "Exported {{count}} rows",
@@ -679,6 +680,7 @@
   "dash": {
     "emptyTitle": "No data yet",
     "emptyCta": "Drop Dime! PDFs here, or choose files",
+    "emptyCtaTouch": "Import Dime! files",
     "trySample": "Try with sample data",
     "localOnly": "Your data stays on this device and is never sent anywhere.",
     "sampleBanner": "Viewing sample data (generated, not real, not saved)",
@@ -985,11 +987,22 @@
     "title": "Experimental network use",
     "note": {
       "title": "This page uses the network only to fetch historical prices",
+      "more": "Details",
       "body": "When you press the button below, the app sends the tickers you have traded, QQQ, SPY, GLD, USD/THB, a start date and your API key to {{host}} to get weekly closes. No units, amounts, documents or personal data are sent; all calculations stay on this device. Prices are kept on this device (IndexedDB); later runs fetch only the new weeks, at most once a day, and never again for tickers sold out. Every other page still uses no network."
     },
     "key": {
       "label": "Twelve Data API key",
+      "show": "API key settings",
       "help": "Your own free key (8 symbols a minute, 800 a day), kept in this browser only. Get one at"
+    },
+    "card": {
+      "setupTitle": "Connect market prices",
+      "setupBody": "Enter your free Twelve Data API key, then fetch. Only ticker symbols and a start date are sent.",
+      "readyTitle": "Prices up to the week of {{date}}",
+      "readyMeta": "{{priced}} tickers priced · stored on this device",
+      "noNetwork": "no network used this time",
+      "showKey": "Show key",
+      "hideKey": "Hide key"
     },
     "consent": "I agree to send about {{n}} ticker symbols to Twelve Data to fetch historical prices",
     "run": "Fetch prices and draw",
@@ -1001,6 +1014,7 @@
     "progress": "{{done}}/{{total}} fetched · fetching {{symbol}}",
     "waiting": "waiting {{s}} s for the per-minute quota",
     "noTrades": "No offshore trades yet",
+    "ownPriceSummary": "{{count}} tickers have no market price; valued at your last trade price",
     "ownPrice": "No market price for {{symbols}} (delisted, renamed or on a paid plan only), so they are valued at your last own trade price",
     "error": {
       "KEY": "The API key is wrong or not active",

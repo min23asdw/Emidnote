@@ -73,24 +73,30 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
       aria-labelledby={`w-${id}`}
       data-testid={`widget-${id}`}
     >
-      <header className="mb-2 flex flex-wrap items-start justify-between gap-2">
+      {/* Title, extras and actions wrap as separate items, so a long badge drops to its own line instead of
+          squeezing the title to one word per line; the actions always sit at the right edge. */}
+      <header className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
         <div className="flex min-w-0 items-center gap-1">
-          <h2 id={`w-${id}`} className="text-base font-semibold">
+          <h2 id={`w-${id}`} className="min-w-0 text-base font-semibold">
             {title}
           </h2>
           <button
             type="button"
-            className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
             aria-label={t('dash.info')}
             aria-expanded={showInfo}
             onClick={() => setShowInfo((v) => !v)}
           >
             <Info className="size-4" aria-hidden />
           </button>
-          {extra}
         </div>
+        {extra && (
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1 *:max-w-full *:text-balance *:whitespace-normal">
+            {extra}
+          </div>
+        )}
         {!empty && (
-          <div className="flex items-center gap-1">
+          <div className="ms-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
               className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"

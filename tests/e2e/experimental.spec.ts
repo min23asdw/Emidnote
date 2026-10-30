@@ -56,9 +56,17 @@ test('fetches weekly prices only after consent and draws the three performance c
   // Only symbols and dates go out: no units, amounts or anything else.
   const keys = new Set(asked.flatMap((u) => [...u.searchParams.keys()]));
   expect([...keys].sort()).toEqual(['adjust', 'apikey', 'interval', 'order', 'outputsize', 'start_date', 'symbol']);
+  // Done: the key and consent fold away by themselves, "update prices" stays.
+  await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
 
-  // Stored in IndexedDB and fresh today: a second run asks nothing.
+  // Opened again and run: they fold again once the fetch is over.
+  await page.getByTestId('exp-key-toggle').click();
+  await expect(page.getByTestId('exp-api-key')).toBeVisible();
   const before = asked.length;
+  await run.click();
+  await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
+  // Stored in IndexedDB and fresh today: that second run asked nothing.
+  expect(asked.length).toBe(before);
   await run.click();
   await expect(page.getByTestId('widget-exp-stack')).toBeVisible();
   expect(asked.length).toBe(before);
@@ -67,8 +75,11 @@ test('fetches weekly prices only after consent and draws the three performance c
   await page.reload();
   await expect(page.getByTestId('exp-from-store')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId('widget-exp-twr')).toBeVisible();
-  await expect(page.getByTestId('exp-consent')).toBeChecked();
+  // Set up already: the key and consent are folded away behind the settings button, the update button stays.
+  await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
   await expect(run).toHaveText('อัปเดตราคา');
+  await page.getByTestId('exp-key-toggle').click();
+  await expect(page.getByTestId('exp-consent')).toBeChecked();
   expect(asked.length).toBe(before);
 });
 

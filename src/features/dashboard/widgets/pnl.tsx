@@ -190,7 +190,8 @@ export function ThemeWeightWidget({ m, theme, locale, phone }: WidgetProps) {
           type: 'pie',
           radius: phone ? ['38%', '62%'] : ['45%', '70%'],
           itemStyle: { borderColor: theme.card, borderWidth: 2 },
-          label: { color: theme.fg, fontSize: 11, formatter: '{b} {d}%' },
+          // Name over percent: on one line ECharts cut the sector names short on a phone ("เทคโ…").
+          label: { color: theme.fg, fontSize: 11, formatter: '{b}\n{d}%' },
           labelLine: { length: 8, length2: 8 },
           // Same as the breakdown pies: no label on slivers, and labels never drawn over each other.
           minShowLabelAngle: 8,

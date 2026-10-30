@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { FolderOpen, Upload } from 'lucide-react';
 import { getDb } from '@/db/dexie';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -60,6 +61,7 @@ export function ImportPage() {
   const answerRef = useRef<((pw: string | null) => void) | null>(null);
   const controller = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const touch = useMediaQuery('(pointer: coarse)');
   const folderInput = useRef<HTMLInputElement>(null);
 
   const askPassword = useCallback(
@@ -195,13 +197,14 @@ export function ImportPage() {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`flex flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed p-10 text-center transition ${
+        className={`flex flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed p-6 text-center transition sm:p-10 ${
           dragging ? 'border-primary bg-primary/5' : 'border-border'
         }`}
       >
         <Upload className="size-10 text-primary" aria-hidden />
-        <p className="font-medium">{t('import.drop')}</p>
-        <p className="text-sm text-muted-foreground">{t('import.or')}</p>
+        {/* Phones cannot drag files in: say what can be picked instead of "drop here … or". */}
+        <p className="font-medium text-balance">{touch ? t('import.dropTouch') : t('import.drop')}</p>
+        {!touch && <p className="text-sm text-muted-foreground">{t('import.or')}</p>}
         <div className="flex flex-wrap justify-center gap-2">
           <Button onClick={() => fileInput.current?.click()} disabled={phase === 'running'}>
             {t('import.pick')}
@@ -214,7 +217,9 @@ export function ImportPage() {
           ref={fileInput}
           type="file"
           multiple
-          accept=".pdf,.mbox,.eml,application/pdf"
+          // Mobile pickers map extensions to MIME types and grey out .mbox (no registered type); unsupported files
+          // are skipped after picking anyway, so phones get no filter.
+          accept={touch ? undefined : '.pdf,.mbox,.eml,application/pdf'}
           className="hidden"
           tabIndex={-1}
           data-testid="file-input"
