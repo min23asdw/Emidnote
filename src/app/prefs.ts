@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import i18n, { LOCALE_KEY, type Locale } from '@/i18n';
+import i18n, { ensureLocale, LOCALE_KEY, type Locale } from '@/i18n';
 import { readPref, writePref } from '@/lib/safeStorage';
 import { setNumbersMasked } from '@/lib/maskState';
 
@@ -51,7 +51,8 @@ export const usePrefs = create<PrefsState>((set) => ({
   },
   setLocale: (locale) => {
     writePref(LOCALE_KEY, locale);
-    void i18n.changeLanguage(locale);
+    // English is loaded on first use; the labels switch once its strings are in.
+    void ensureLocale(locale).then(() => i18n.changeLanguage(locale));
     document.documentElement.lang = locale;
     set({ locale });
   },

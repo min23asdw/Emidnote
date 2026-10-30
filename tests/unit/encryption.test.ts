@@ -274,6 +274,27 @@ describe('encryption at rest (spec §9.3)', () => {
     await expect(readVaultMeta(db)).rejects.toBeInstanceOf(VaultCorruptError);
   });
 
+  it('checks every field of the vault record and keeps only the known ones', async () => {
+    const good = { version: 2, salt: 's', iterations: 600_000, check: 'c', state: 'READY' };
+    const bad = [
+      null,
+      'vault',
+      { ...good, version: 1 },
+      { ...good, salt: 1 },
+      { ...good, iterations: 99_999 },
+      { ...good, iterations: 100_000.5 },
+      { ...good, iterations: '600000' },
+      { ...good, check: undefined },
+      { ...good, state: 'LOCKED' },
+    ];
+    for (const value of bad) {
+      await db.kv.put({ key: VAULT_KEY, value });
+      await expect(readVaultMeta(db)).rejects.toBeInstanceOf(VaultCorruptError);
+    }
+    await db.kv.put({ key: VAULT_KEY, value: { ...good, extra: true } });
+    expect(await readVaultMeta(db)).toEqual(good);
+  });
+
   it('refuses a binary field it does not know (it would be stored in the clear)', async () => {
     await enableEncryption(db, PASS);
     await expect(db.cash.put({ id: 'c3', blob: new Uint8Array([1]) } as never)).rejects.toThrow(/unexpected binary/);

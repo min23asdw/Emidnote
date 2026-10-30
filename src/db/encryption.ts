@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { EmidDB } from './dexie';
 import { blobBytes, isSealedBlob, sealBlob } from './blobCrypto';
 import { openJson, sealJson, setVaultKeys, vaultKeys, type VaultKeys } from './vault';
@@ -22,14 +21,33 @@ const CHECK = 'emidnote-vault-ok';
 export const MIN_PASSPHRASE = 8;
 export const VAULT_ITERATIONS = 600_000;
 
-const metaSchema = z.object({
-  version: z.literal(2),
-  salt: z.string(),
-  iterations: z.number().int().min(100_000),
-  check: z.string(),
-  state: z.enum(['ENCRYPTING', 'READY', 'DECRYPTING']),
-});
-export type VaultMeta = z.infer<typeof metaSchema>;
+const VAULT_STATES = ['ENCRYPTING', 'READY', 'DECRYPTING'] as const;
+
+export interface VaultMeta {
+  version: 2;
+  salt: string;
+  iterations: number;
+  check: string;
+  state: (typeof VAULT_STATES)[number];
+}
+
+/**
+ * Checked by hand rather than with zod: this runs on every start to learn whether the vault is locked, and the zod
+ * schema alone pulled the whole library into the first download. Only the known fields are kept.
+ */
+function parseVaultMeta(v: unknown): VaultMeta | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const { version, salt, iterations, check, state } = v as Record<string, unknown>;
+  const ok =
+    version === 2 &&
+    typeof salt === 'string' &&
+    typeof iterations === 'number' &&
+    Number.isInteger(iterations) &&
+    iterations >= 100_000 &&
+    typeof check === 'string' &&
+    VAULT_STATES.includes(state as VaultMeta['state']);
+  return ok ? { version, salt, iterations, check, state: state as VaultMeta['state'] } : null;
+}
 
 export type Progress = (done: number, total: number) => void;
 
@@ -53,9 +71,9 @@ export class VaultCorruptError extends Error {
 export async function readVaultMeta(db: EmidDB): Promise<VaultMeta | null> {
   const row = await db.kv.get(VAULT_KEY);
   if (!row) return null;
-  const parsed = metaSchema.safeParse(row.value);
-  if (!parsed.success) throw new VaultCorruptError();
-  return parsed.data;
+  const meta = parseVaultMeta(row.value);
+  if (!meta) throw new VaultCorruptError();
+  return meta;
 }
 
 export const normalizePassphrase = (p: string): string => p.normalize('NFKC');
