@@ -3,6 +3,8 @@ import { echarts, type ChartOption, type ECharts } from './echarts';
 import type { ChartTheme } from './theme';
 import { usePrefs } from '@/app/prefs';
 import { MASK, numbersMasked } from '@/lib/maskState';
+import { compactAxisTooltip, isTouchPointer, touchTooltipPosition } from './touchTooltip';
+import { tooltipValue } from '../fmt';
 
 export interface EChartHandle {
   /** PNG of the chart as a data: URL (for "export PNG"). */
@@ -73,6 +75,51 @@ function maskOption(option: ChartOption): ChartOption {
   } as ChartOption;
 }
 
+/**
+ * On touch screens: let the tooltip float outside the chart (not confined to it) and keep it clear of the finger.
+ * Charts that set their own `position` keep it.
+ *
+ * Not `appendTo: 'body'`: zrender caches its page↔chart transforms per element and the forward/inverse pair share one
+ * "has it moved?" check, so after a scroll the inverse one goes stale and a body-hosted tooltip lands off by the scroll
+ * distance. Kept inside the chart's own box, ECharts uses our chart-local coordinates as they are.
+ */
+function touchTooltip(option: ChartOption, dom: () => HTMLElement | null): ChartOption {
+  const o = option as Obj;
+  const tooltip = o['tooltip'] as Obj | undefined;
+  if (!tooltip || tooltip['position'] !== undefined) return option;
+  const position = (
+    point: [number, number],
+    _p: unknown,
+    _el: unknown,
+    _r: unknown,
+    size: { contentSize: [number, number] },
+  ) => {
+    const r = dom()?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    return touchTooltipPosition(point, size.contentSize, r, { width: innerWidth, height: innerHeight });
+  };
+  // Empty rows dropped — but not in mask mode, where which rows are empty is itself something the mask hides.
+  const valueFormatter = tooltip['valueFormatter'];
+  const compact =
+    tooltip['trigger'] === 'axis' && !tooltip['formatter'] && !numbersMasked()
+      ? {
+          formatter: compactAxisTooltip(
+            typeof valueFormatter === 'function' ? (valueFormatter as (v: unknown) => string) : tooltipValue,
+          ),
+        }
+      : {};
+  return {
+    ...o,
+    tooltip: {
+      ...tooltip,
+      ...compact,
+      confine: false,
+      position,
+      padding: [6, 8],
+      textStyle: { ...(tooltip['textStyle'] as Obj | undefined), fontSize: 11 },
+    },
+  } as ChartOption;
+}
+
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A canvas ECharts instance that follows its container's size and the app theme. */
@@ -97,7 +144,14 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
     c.on('click', (p) => click.current?.(p as Parameters<NonNullable<EChartProps['onClick']>>[0]));
     const ro = new ResizeObserver(() => c.resize());
     ro.observe(box.current);
+    // On touch the tooltip can hang outside the chart over other content: a tap anywhere else on the page dismisses it.
+    const el = box.current;
+    const dismiss = (e: TouchEvent) => {
+      if (!el.contains(e.target as Node)) c.dispatchAction({ type: 'hideTip' });
+    };
+    document.addEventListener('touchstart', dismiss, { passive: true });
     return () => {
+      document.removeEventListener('touchstart', dismiss);
       ro.disconnect();
       c.dispose();
       chart.current = null;
@@ -105,7 +159,8 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
   }, []);
 
   useEffect(() => {
-    const shown = numbersMasked() && !blurWhenMasked ? maskOption(option) : option;
+    const masked = numbersMasked() && !blurWhenMasked ? maskOption(option) : option;
+    const shown = isTouchPointer() ? touchTooltip(masked, () => box.current) : masked;
     // Toggling mask mode swaps labels only: redraw in place, without replaying the entry animation (no flicker).
     const maskToggled = drawnMask.current !== mask;
     drawnMask.current = mask;

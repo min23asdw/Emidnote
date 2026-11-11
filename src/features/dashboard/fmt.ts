@@ -54,12 +54,26 @@ export function axisStyle(theme: ChartTheme) {
   };
 }
 
+/**
+ * Default tooltip value text: at most 2 decimals, so float sums don't print as "8,072.959999999999". Charts that pass
+ * their own valueFormatter override it.
+ */
+export function tooltipValue(v: unknown): string {
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) return '–';
+    return numbersMasked() ? MASK.money : nf('en', { maximumFractionDigits: 2 }).format(v);
+  }
+  if (v === null || v === undefined) return '–';
+  return Array.isArray(v) ? v.map(tooltipValue).join(', ') : String(v);
+}
+
 export function tooltipStyle(theme: ChartTheme) {
   return {
     backgroundColor: theme.card,
     borderColor: theme.border,
     textStyle: { color: theme.fg, fontSize: 12 },
     confine: true,
+    valueFormatter: tooltipValue,
   };
 }
 
