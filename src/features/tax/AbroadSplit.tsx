@@ -84,7 +84,7 @@ export function AbroadSummary({ data }: { data: TaxData }) {
           }
           testId="tax-abroad-info"
         />
-        <Link to="/tax?tool=planner#tools" className="text-sm text-primary underline">
+        <Link to="/tax?tool=planner" className="text-sm text-primary underline">
           {t('tax.sum.planLink')}
         </Link>
       </div>

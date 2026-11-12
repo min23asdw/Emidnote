@@ -66,7 +66,7 @@ test('editing the demo stays in the demo, and "restart" brings it back', async (
   const step = page.getByTestId('step-year');
   if ((await step.getAttribute('open')) === null) await step.locator('summary').first().click();
   await page.getByTestId('tax-days').fill('100');
-  await page.getByTestId('tax-year-save').click();
+  await expect(page.getByTestId('tax-year-status')).toHaveAttribute('data-status', 'saved');
   await expect(page.getByTestId('step-year').locator('summary')).toContainText('100');
   expect(await ownCounts(page)).toEqual({ documents: 0, transactions: 0 });
 

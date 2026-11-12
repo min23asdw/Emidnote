@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import Decimal from 'decimal.js';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -170,6 +171,7 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
             {t('tax.plan.baseInfo', { year: yearLabel(result.year, locale), v: thb(result.planBase) })}
           </p>
         </details>
+        <PlanBase result={result} />
       </Card>
 
       {plan && (
@@ -289,5 +291,30 @@ function Option({ s, best }: { s: Scenario; best: Scenario | null }) {
         {compare && <div className="text-xs text-muted-foreground">{compare}</div>}
       </div>
     </div>
+  );
+}
+
+/**
+ * What the plan is stacked on, in view rather than folded away (user feedback: "bringing it all home is still 0 tax"
+ * looked like the salary was ignored, when no salary had been entered). Warns when the year has no other income.
+ */
+function PlanBase({ result }: { result: TaxYearResult }) {
+  const { t } = useTranslation();
+  const { locale } = usePrefs();
+  const year = yearLabel(result.year, locale);
+  const other = result.record.otherIncome.reduce((s, o) => s.plus(o.amount || 0), new Decimal(0));
+  if (other.isZero())
+    return (
+      <Note tone="warn" testId="plan-no-other">
+        {t('tax.plan.noOther', { year })}{' '}
+        <Link to="/tax#step-year" className="font-medium underline">
+          {t('tax.plan.noOtherLink')}
+        </Link>
+      </Note>
+    );
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="plan-base">
+      {t('tax.plan.baseShown', { year, income: thb(other.toFixed()), net: thb(result.planBase) })}
+    </p>
   );
 }

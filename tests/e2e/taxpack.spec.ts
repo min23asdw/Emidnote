@@ -19,6 +19,8 @@ async function setUp(page: Page) {
   await submitPassword(page, E2E_PASSWORD);
   await expect(page.getByTestId('import-summary')).toBeVisible();
   await page.goto('/tax');
+  // one step is open at a time, and the first one is "your year": open the money step
+  await page.getByTestId('step-money').locator('summary').first().click();
   for (const m of [
     { date: '2025-01-05', kind: 'THB_TO_USD', usd: '1000', thb: '34000' },
     { date: '2025-06-01', kind: 'USD_TO_THB', usd: '1085', fx: '35' },
@@ -61,7 +63,7 @@ test('the tax pack PDF and Excel carry exactly the Report tab figures', async ({
   const table = page.getByTestId('report-table');
   await expect(table).toContainText('37,975.00'); // 1,085 × 35
   const amounts = (await table.locator('tbody tr td:last-child').allTextContents()).map((s) => s.trim());
-  expect(amounts).toHaveLength(11);
+  expect(amounts).toHaveLength(17);
 
   await page.getByTestId('taxpack-name').fill('นาย ทดสอบ ระบบ');
   const pdf = await download(page, 'taxpack-pdf');
@@ -87,6 +89,7 @@ test('while the draft rule is simulated, every page of the PDF says it cannot be
   await setUp(page);
   await page.getByTestId('tax-tool-settings').click();
   await page.getByTestId('draft-toggle').check();
+  await page.keyboard.press('Escape');
   await page.getByTestId('tax-tool-report').click();
   await expect(page.getByTestId('taxpack-card')).toContainText('ป้ายเตือน');
   const banner = flat(await page.getByTestId('draft-banner').locator('span, p').first().innerText());

@@ -18,7 +18,8 @@ import { listedMovements, type TaxData } from './useTaxData';
 import { DepositStatements } from './DepositStatements';
 import { DepositImport } from './DepositImport';
 import { cn } from '@/lib/cn';
-import { Field, Note, SaveState, SCROLL_BOX, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
+import { useAutoSave } from './useAutoSave';
+import { AutoSaveStatus, Field, Note, SCROLL_BOX, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const KINDS: PoolKind[] = ['PRE2024', 'PRINCIPAL', 'DIV', 'INTEREST', 'GAIN'];
 const DEC = /^\d*(\.\d*)?$/;
@@ -286,20 +287,14 @@ function Parts({ a }: { a: Allocation }) {
 function ManualSplitEditor({ movementId, split }: { movementId: string; split: ManualSplit | undefined }) {
   const { t } = useTranslation();
   const [v, setV] = useState<ManualSplit>(split ?? {});
-  const [state, setState] = useState<'idle' | 'saved' | 'error'>('idle');
-  const save = async () => {
-    const entries = Object.entries(v).filter(([, x]) => x !== undefined && x !== '');
-    if (entries.some(([, x]) => !NUM.test(x!))) return setState('error');
-    try {
-      const clean = Object.fromEntries(entries.filter(([, x]) => new Decimal(x!).gt(0)));
-      // Only this movement's split, merged inside one transaction (audit: concurrent saves lost updates).
-      await updateTaxSettings(getDb(), (s) => ({ manual: { ...s.manual, [movementId]: clean } }));
-      setState('saved');
-    } catch (e) {
-      if (!(e instanceof TaxInputError)) throw e;
-      setState('error');
-    }
-  };
+  // Saves by itself as the user types (user feedback: a save button left it unclear whether anything was stored).
+  const state = useAutoSave(v, async (x) => {
+    const entries = Object.entries(x).filter(([, n]) => n !== undefined && n !== '');
+    if (entries.some(([, n]) => !NUM.test(n!))) throw new TaxInputError(['manual']);
+    const clean = Object.fromEntries(entries.filter(([, n]) => new Decimal(n!).gt(0)));
+    // Only this movement's split, merged inside one transaction (audit: concurrent saves lost updates).
+    await updateTaxSettings(getDb(), (s) => ({ manual: { ...s.manual, [movementId]: clean } }));
+  });
   return (
     <div className="mt-2 flex flex-wrap items-end gap-2" data-testid={`manual-${movementId}`}>
       {KINDS.map((k) => (
@@ -312,10 +307,7 @@ function ManualSplitEditor({ movementId, split }: { movementId: string; split: M
           onChange={(e) => DEC.test(e.target.value) && setV({ ...v, [k]: e.target.value })}
         />
       ))}
-      <Button size="sm" variant="secondary" onClick={() => void save()}>
-        {t('tax.form.save')}
-      </Button>
-      <SaveState state={state} />
+      <AutoSaveStatus state={state} />
     </div>
   );
 }
@@ -442,26 +434,19 @@ export function Unmatched({ data }: { data: TaxData }) {
   const { locale } = usePrefs();
   const list = data.model.ledger.unmatched.filter((u) => u.market === 'OFFSHORE');
   const [costs, setCosts] = useState<Record<string, string>>(data.raw.settings.unmatchedCostUSD);
-  const [state, setState] = useState<'idle' | 'saved' | 'error'>('idle');
+  const state = useAutoSave(costs, async (c) => {
+    const entries = Object.entries(c).filter(([, v]) => v !== '');
+    if (entries.some(([, v]) => !NUM.test(v))) throw new TaxInputError(['unmatchedCostUSD']);
+    // Only the sales listed here; other entries stay as they are in storage.
+    const mine = new Set(list.map((u) => u.txId));
+    await updateTaxSettings(getDb(), (s) => ({
+      unmatchedCostUSD: {
+        ...Object.fromEntries(Object.entries(s.unmatchedCostUSD).filter(([k]) => !mine.has(k))),
+        ...Object.fromEntries(entries.filter(([k]) => mine.has(k))),
+      },
+    }));
+  });
   if (list.length === 0) return null;
-  const save = async () => {
-    const entries = Object.entries(costs).filter(([, v]) => v !== '');
-    if (entries.some(([, v]) => !NUM.test(v))) return setState('error');
-    try {
-      // Only the sales listed here; other entries stay as they are in storage.
-      const mine = new Set(list.map((u) => u.txId));
-      await updateTaxSettings(getDb(), (s) => ({
-        unmatchedCostUSD: {
-          ...Object.fromEntries(Object.entries(s.unmatchedCostUSD).filter(([k]) => !mine.has(k))),
-          ...Object.fromEntries(entries.filter(([k]) => mine.has(k))),
-        },
-      }));
-      setState('saved');
-    } catch (e) {
-      if (!(e instanceof TaxInputError)) throw e;
-      setState('error');
-    }
-  };
   return (
     <Card className="space-y-3" data-testid="unmatched-card">
       <CardTitle>{t('tax.unmatched.title')}</CardTitle>
@@ -484,12 +469,7 @@ export function Unmatched({ data }: { data: TaxData }) {
           />
         </div>
       ))}
-      <div className="flex items-center gap-3">
-        <Button variant="secondary" onClick={() => void save()}>
-          {t('tax.form.save')}
-        </Button>
-        <SaveState state={state} />
-      </div>
+      <AutoSaveStatus state={state} />
     </Card>
   );
 }

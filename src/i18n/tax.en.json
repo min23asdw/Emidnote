@@ -63,7 +63,8 @@
     "title": "Facts for {{year}}",
     "days": "Days in Thailand",
     "daysHint": "180 days or more makes you a Thai tax resident",
-    "income": "Other income this year",
+    "income": "Income",
+    "incomeHint": "Salary, bonus, wages and other Thai income this year. The year's tax is worked out from it; leave it out and the tax shown will be too low.",
     "section": "Section",
     "amount": "Amount (THB)",
     "whtPaid": "Tax withheld",
@@ -283,7 +284,10 @@
     "assume": "All figures are estimates: the foreign tax credit is not included and one exchange rate is used for every year.",
     "fxHintNone": "No exchange to borrow a rate from yet; enter the rate you expect",
     "abroadSpent": "According to your records, everything abroad has already been brought home; nothing is left to plan.",
-    "notesShort": "Worth knowing: dividends, foreign cards/ATMs, and what the figures assume"
+    "notesShort": "Worth knowing: dividends, foreign cards/ATMs, and what the figures assume",
+    "baseShown": "Includes {{year}} other income of {{income}} (net income before bringing money home {{net}})",
+    "noOther": "No salary or other income entered for {{year}}, so the tax shown may be too low.",
+    "noOtherLink": "Enter it in step 1"
   },
   "scenario": {
     "PRINCIPAL_FIRST": "Principal first (all this year)",
@@ -317,7 +321,13 @@
     "payable": "Tax still to pay (negative = refund)",
     "form": "Form boxes can change every year; check that year's P.N.D.90 filing guide before filling it in.",
     "incomplete": "These figures are incomplete: a remittance has no exchange rate, or more money left than the records cover. Fix it in step 2 \"Money exchanged and brought home\" before using them to file.",
-    "amount": "Amount (THB)"
+    "amount": "Amount (THB)",
+    "other": "Other income from step 1 (e.g. salary)",
+    "assessable": "Total assessable income",
+    "expenses": "Less expenses",
+    "deductions": "Less allowances (incl. personal)",
+    "net": "Net income",
+    "whtPaid": "Thai tax withheld at source"
   },
   "rejected_one": "{{count}} stored tax record could not be read (an old backup or a hand edit) and is left out.",
   "rejected_other": "{{count}} stored tax records could not be read (an old backup or a hand edit) and are left out.",
@@ -369,7 +379,9 @@
     "refundLine": "Refund",
     "homeAllPrincipal": "In {{year}} you brought home {{home}}. It does not exceed the principal you invested, so all of it counts as principal: no tax.",
     "homeMixed": "In {{year}} you brought home {{home}}: {{principal}} principal (no tax) and {{income}} gains/dividends (income).",
-    "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\"."
+    "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\".",
+    "kicker": "Estimated tax result",
+    "how": "How this is worked out"
   },
   "step": {
     "title": "What to fill in for {{year}}",
@@ -391,17 +403,25 @@
     "estimateNoteMixed": "Principal sent abroad {{usd}} ({{thb}}): where deposit statements or your records cover, the real figures {{recUsd}} ({{recThb}}); elsewhere estimated from your confirmation notes {{estUsd}} ({{estThb}}). Import earlier statements to replace the estimate.",
     "principalShortEstimated": "Principal sent abroad ≈ {{usd}} ({{thb}}), estimated from the purchase notes",
     "principalShortMixed": "Principal sent abroad {{usd}} ({{thb}}), partly estimated from the purchase notes",
-    "principalShortRecorded": "Principal sent abroad {{usd}} ({{thb}}), from statements and your entries"
+    "principalShortRecorded": "Principal sent abroad {{usd}} ({{thb}}), from statements and your entries",
+    "progress": "{{done}} of {{total}} steps done",
+    "next": "Next: {{step}}",
+    "toSummary": "Done, see the tax result"
   },
   "tools": {
-    "title": "More tools",
+    "title": "Tools",
     "planner": "Plan bringing money home",
     "report": "Figures for P.N.D.90",
     "details": "Calculation details",
     "settings": "Advanced settings",
     "checks": "Cross-check documents",
     "salesMoved": "Invested / sold / cost (which purchases each sale used) is now on the Transactions page.",
-    "salesLink": "Open sales and cost"
+    "salesLink": "Open sales and cost",
+    "plannerDesc": "How much you can bring home without extra tax",
+    "reportDesc": "Figures ready to copy into PND 90, plus the summary files",
+    "checksDesc": "Compare totals with Dime's yearly summary and other documents",
+    "detailsDesc": "Full calculation, principal/gain split and the tax-rate chart",
+    "close": "Close"
   },
   "sales": {
     "yearsTitle": "What you invested and sold (per year)",
@@ -803,5 +823,12 @@
     "dividends": "3 Dividends",
     "tools": "More tools"
   },
-  "info": "Explanation"
+  "info": "Explanation",
+  "autosave": {
+    "idle": "Saves automatically as you type",
+    "saving": "Saving…",
+    "saved": "Saved automatically {{time}}",
+    "error": "Not saved — fix the fields marked in red",
+    "rowIncomplete": "Fill this row in to count it (not saved yet)"
+  }
 }

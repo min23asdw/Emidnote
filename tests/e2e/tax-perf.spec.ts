@@ -46,7 +46,7 @@ test(`tax page with ${ROWS} rows: load, year switch, save, planner typing`, asyn
   if ((await step.getAttribute('open')) === null) await step.locator('summary').click();
   const t2 = Date.now();
   await page.getByTestId('tax-days').fill('250');
-  await page.getByTestId('tax-year-save').click();
+  await expect(page.getByTestId('tax-year-status')).toHaveAttribute('data-status', 'saved');
   await expect(page.getByTestId('step-year')).toContainText('250');
   await settle(page);
   const save = Date.now() - t2;
@@ -64,6 +64,7 @@ test(`tax page with ${ROWS} rows: load, year switch, save, planner typing`, asyn
   const typingLong = await longTasks(page);
 
   // "Sales and cost" lives on the Transactions page; the link keeps the warm tax worker.
+  await page.keyboard.press('Escape');
   await page.getByTestId('tax-sales-moved').getByRole('link').click();
   const t4 = Date.now();
   // Checked every frame: expect() polls at 100/250/500 ms steps, which made this read ~400 or ~850 ms at random.

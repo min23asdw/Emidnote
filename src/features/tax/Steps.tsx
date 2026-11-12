@@ -1,16 +1,21 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Circle } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import Decimal from 'decimal.js';
 import { cn } from '@/lib/cn';
 import { usePrefs } from '@/app/prefs';
 import { formatDate } from '@/lib/formatDate';
 import type { TaxYearResult } from '@/domain/tax/model';
-import { YearForm } from './OverviewTab';
+import { YearForm } from './YearForm';
 import { MovementSection } from './RemitTab';
 import { CreditCard, DividendList } from './DividendsTab';
 import { listedMovements, type TaxData } from './useTaxData';
 import { InfoTip, Note, principalKind, thb, usd, yearLabel } from './ui';
+
+type StepId = 'step-year' | 'step-money' | 'step-dividends';
+const ORDER: StepId[] = ['step-year', 'step-money', 'step-dividends'];
 
 interface StepProps {
   n: number;
@@ -18,45 +23,49 @@ interface StepProps {
   done: boolean;
   /** One line under the title: what is entered so far. */
   summary: string;
-  /** Shown above the content when something needs fixing in this step. */
+  /** Shown under the summary, even while folded, when something needs fixing in this step. */
   alert?: ReactNode;
   /** What the step is about, behind an ⓘ next to the title (user feedback: too many paragraphs). */
   info?: ReactNode;
-  testId: string;
+  testId: StepId;
+  open: boolean;
+  onOpen(open: boolean): void;
+  /** The button at the foot of the step: on to the next one, or back up to the answer after the last. */
+  next: { label: string; go(): void };
   children: ReactNode;
 }
 
 /**
- * One numbered step. Open while it still needs input; a step that was done when the page opened is folded to its
- * summary line and opens on click.
- * A native <details>, so it works by keyboard and screen reader without extra code.
+ * One numbered step of an accordion where only one step is open at a time (user feedback: three open steps made a
+ * page too long to follow). A native <details>, so it works by keyboard and screen reader without extra code.
  */
-function Step({ n, title, done, summary, alert, info, testId, children }: StepProps) {
+function Step({ n, title, done, summary, alert, info, testId, open, onOpen, next, children }: StepProps) {
   const { t } = useTranslation();
-  const Icon = done ? CheckCircle2 : Circle;
-  // Folded only if it was already done when the page opened; finishing a step must not close it under the user's
-  // cursor (found in e2e: adding the first transfer hid the step). A problem in the step always opens it.
-  const [open, setOpen] = useState(!done);
   return (
     <details
       id={testId}
-      open={open || !!alert}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-      className="group scroll-mt-40 rounded-card border bg-card shadow-sm"
+      open={open}
+      onToggle={(e) => {
+        if (e.currentTarget.open !== open) onOpen(e.currentTarget.open);
+      }}
+      className={cn(
+        'group scroll-mt-24 rounded-card border bg-card shadow-sm transition-shadow',
+        open && 'border-primary/40 shadow-md',
+      )}
       data-testid={testId}
     >
-      <summary className="flex min-h-14 cursor-pointer list-none items-start gap-3 p-4 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-16 cursor-pointer list-none items-start gap-3 p-4 [&::-webkit-details-marker]:hidden">
         <span
           className={cn(
-            'flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+            'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
             done ? 'bg-positive/15 text-positive' : 'bg-primary text-primary-foreground',
           )}
           aria-hidden
         >
-          {done ? <Icon className="size-4" /> : n}
+          {done ? <CheckCircle2 className="size-5" /> : n}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1 font-semibold">
+          <span className="flex items-center gap-1 text-base font-semibold">
             <span>
               {title}
               <span className="sr-only"> — {done ? t('tax.step.doneSr') : t('tax.step.todoSr')}</span>
@@ -64,16 +73,50 @@ function Step({ n, title, done, summary, alert, info, testId, children }: StepPr
             {info && <InfoTip testId={`${testId}-info`}>{info}</InfoTip>}
           </span>
           <span className="block text-sm text-muted-foreground">{summary}</span>
+          {alert && !open && <span className="mt-2 block">{alert}</span>}
         </span>
-        <span className="shrink-0 text-xs text-primary underline group-open:hidden">{t('tax.step.edit')}</span>
+        <ChevronDown
+          className="mt-1 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+          aria-hidden
+        />
       </summary>
-      <div className="space-y-3 border-t p-4">
+      <div className="space-y-4 border-t p-4">
         {alert}
         {children}
+        <div className="flex justify-end border-t pt-4">
+          <Button variant="secondary" onClick={next.go} data-testid={`${testId}-next`}>
+            {next.label}
+            <ArrowRight className="size-4" aria-hidden />
+          </Button>
+        </div>
       </div>
     </details>
   );
 }
+
+/** "2 of 3 done" with one bar segment per step. */
+function Progress({ done }: { done: boolean[] }) {
+  const { t } = useTranslation();
+  const count = done.filter(Boolean).length;
+  return (
+    <div className="space-y-1.5" data-testid="tax-steps-progress">
+      <p className="text-sm text-muted-foreground">{t('tax.step.progress', { done: count, total: done.length })}</p>
+      <div className="grid grid-cols-3 gap-1.5" aria-hidden>
+        {done.map((d, i) => (
+          <span key={i} className={cn('h-1.5 rounded-full', d ? 'bg-positive' : 'bg-muted')} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const scrollTo = (id: string) =>
+  requestAnimationFrame(() =>
+    document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    }),
+  );
 
 export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResult }) {
   const { t } = useTranslation();
@@ -142,24 +185,64 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
       })
     : t('tax.step.divTodo');
 
+  const done = [yearDone, moneyDone, divDone];
+  // Opens on the first step still waiting for input, chosen once: finishing a step must not fold it under the
+  // user's cursor (found in e2e: typing the days closed step 1).
+  const { hash } = useLocation();
+  const linked = ORDER.find((id) => `#${id}` === hash);
+  const [shown, setShown] = useState<StepId | null>(() => linked ?? ORDER[done.indexOf(false)] ?? null);
+  // A link to a step (the dividend banner's /tax#step-dividends) opens that one, also when the page is already open.
+  const [seenHash, setSeenHash] = useState(hash);
+  if (hash !== seenHash) {
+    setSeenHash(hash);
+    if (linked) setShown(linked);
+  }
+  useEffect(() => {
+    if (linked) requestAnimationFrame(() => document.getElementById(linked)?.scrollIntoView({ block: 'start' }));
+  }, [linked]);
+  const toggle = (id: StepId) => (open: boolean) => setShown((cur) => (open ? id : cur === id ? null : cur));
+  const titles = [t('tax.step.year'), t('tax.step.money'), t('tax.step.dividends')] as const;
+  const nextOf = (i: number) =>
+    i < ORDER.length - 1
+      ? {
+          label: t('tax.step.next', { step: titles[i + 1] }),
+          go: () => {
+            const id = ORDER[i + 1]!;
+            setShown(id);
+            scrollTo(id);
+          },
+        }
+      : {
+          label: t('tax.step.toSummary'),
+          go: () => {
+            setShown(null);
+            scrollTo('tax-summary');
+          },
+        };
+  const common = (i: number) => ({ open: shown === ORDER[i], onOpen: toggle(ORDER[i]!), next: nextOf(i) });
+
   return (
     <section className="space-y-3" aria-labelledby="tax-steps-title">
-      <h2 id="tax-steps-title" className="text-lg font-semibold">
-        {t('tax.step.title', { year })}
-      </h2>
+      <div className="space-y-2">
+        <h2 id="tax-steps-title" className="text-lg font-semibold">
+          {t('tax.step.title', { year })}
+        </h2>
+        <Progress done={done} />
+      </div>
       <Step
         n={1}
-        title={t('tax.step.year')}
+        title={titles[0]}
         done={yearDone}
         summary={yearSummary}
         testId="step-year"
         alert={!yearDone ? <Note tone="warn">{t('tax.flags.daysMissing')}</Note> : undefined}
+        {...common(0)}
       >
         <YearForm key={result.year} record={record} />
       </Step>
       <Step
         n={2}
-        title={t('tax.step.money')}
+        title={titles[1]}
         done={moneyDone}
         summary={moneySummary}
         info={t('tax.move.intro')}
@@ -171,6 +254,7 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
             </Note>
           ) : undefined
         }
+        {...common(1)}
       >
         <MovementSection
           data={data}
@@ -192,11 +276,12 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
       </Step>
       <Step
         n={3}
-        title={t('tax.step.dividends')}
+        title={titles[2]}
         done={divDone}
         summary={divSummary}
         info={t('tax.div.intro')}
         testId="step-dividends"
+        {...common(2)}
       >
         <DividendList data={data} />
         <CreditCard result={result} />

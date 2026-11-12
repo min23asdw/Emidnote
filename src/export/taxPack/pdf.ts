@@ -52,11 +52,15 @@ function summary(pack: TaxPack, t: TFunction): Content[] {
     { label: t('tax.report.remitted'), value: thb(line('remitted')), bold: true },
     { label: t('tax.report.principal'), value: thb(line('principal')) },
     { label: t('tax.report.pre2024'), value: thb(line('pre2024')) },
+    { label: t('tax.report.other'), value: thb(line('other')) },
     { label: t('tax.report.gain', { section: pack.basis.gainSection }), value: thb(line('gain')) },
     { label: t('tax.report.dividend'), value: thb(line('dividend')) },
     { label: t('tax.report.interest'), value: thb(line('interest')) },
     { label: t('tax.report.exempt'), value: thb(line('exempt')) },
+    { label: t('tax.report.net'), value: thb(line('net')) },
+    { label: t('tax.report.tax'), value: thb(line('tax')) },
     { label: t('tax.report.credit'), value: thb(line('credit')) },
+    { label: t('tax.report.whtPaid'), value: thb(line('whtPaid')) },
     { label: t('tax.report.payable'), value: thb(line('payable')), bold: true },
   ];
   const b = pack.basis;

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { ChevronDown } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
@@ -76,9 +77,14 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
   ];
 
   return (
-    <Card id="tax-summary" className="space-y-4" data-testid="tax-summary">
+    <Card
+      id="tax-summary"
+      className={cn('scroll-mt-24 space-y-4 border-l-4', payable.gt(0) ? 'border-l-negative' : 'border-l-positive')}
+      data-testid="tax-summary"
+    >
       <div className="space-y-1">
-        <p className="text-xl font-semibold" data-testid="tax-headline" data-money>
+        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('tax.sum.kicker')}</p>
+        <p className="text-2xl leading-snug font-semibold" data-testid="tax-headline" data-money>
           {headline}
         </p>
         {/* With nothing to compute the empty note below says it all. */}
@@ -107,26 +113,33 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
       {nothingYet ? (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{t('tax.sum.empty')}</p>
       ) : (
-        <ol className="divide-y rounded-lg border" data-testid="tax-waterfall">
-          {lines.map(([label, amount, hint, kind], i) => (
-            <li
-              key={i}
-              className={cn(
-                'grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 py-1.5',
-                kind === 'total' && 'bg-muted/50 font-medium',
-                kind === 'result' && 'bg-primary/10 text-base font-semibold',
-              )}
-            >
-              <span className="flex items-center gap-1">
-                {label}
-                {hint && <InfoTip>{hint}</InfoTip>}
-              </span>
-              <span className="num text-right" data-testid={kind === 'result' ? 'tax-payable' : undefined}>
-                {thb(amount)}
-              </span>
-            </li>
-          ))}
-        </ol>
+        // The answer stays short; how it is worked out is one tap away (user feedback: too much on one page).
+        <details className="group rounded-lg border" data-testid="tax-how">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+            {t('tax.sum.how')}
+            <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+          </summary>
+          <ol className="divide-y border-t" data-testid="tax-waterfall">
+            {lines.map(([label, amount, hint, kind], i) => (
+              <li
+                key={i}
+                className={cn(
+                  'grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 py-1.5',
+                  kind === 'total' && 'bg-muted/50 font-medium',
+                  kind === 'result' && 'bg-primary/10 text-base font-semibold',
+                )}
+              >
+                <span className="flex items-center gap-1">
+                  {label}
+                  {hint && <InfoTip>{hint}</InfoTip>}
+                </span>
+                <span className="num text-right" data-testid={kind === 'result' ? 'tax-payable' : undefined}>
+                  {thb(amount)}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </details>
       )}
       <AbroadSummary data={data} />
       <p className="text-xs text-muted-foreground">

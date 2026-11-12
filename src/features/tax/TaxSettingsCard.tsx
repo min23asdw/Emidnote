@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDb } from '@/db/dexie';
 import { Card, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import type { AllocationPolicy, TaxSettings } from '@/domain/tax/types';
 import { saveTaxSettings, TaxInputError } from './taxStore';
-import { Field, Note, Select } from './ui';
+import { AutoSaveStatus, Field, Note, Select } from './ui';
+import { useAutoSave } from './useAutoSave';
 
 const POLICIES: AllocationPolicy[] = [
   'PRE2024_FIRST_THEN_PRINCIPAL',
@@ -22,6 +22,10 @@ export function TaxSettingsCard({ settings }: { settings: TaxSettings }) {
   const [pre, setPre] = useState(settings.pre2024USD);
   const [evidence, setEvidence] = useState(settings.pre2024Evidence ?? '');
   const [error, setError] = useState(false);
+  // The pre-2024 amount saves by itself like the other forms on the page (user feedback on save buttons).
+  const preState = useAutoSave({ pre, evidence }, (v) =>
+    saveTaxSettings(getDb(), { pre2024USD: v.pre || '0', pre2024Evidence: v.evidence }),
+  );
   const save = async (patch: Partial<TaxSettings>) => {
     try {
       await saveTaxSettings(getDb(), patch);
@@ -80,7 +84,7 @@ export function TaxSettingsCard({ settings }: { settings: TaxSettings }) {
       <Note tone="warn">{t('tax.settings.policyNote')}</Note>
       {settings.lossNetting && <Note tone="warn">{t('tax.settings.nettingNote')}</Note>}
       <p className="text-xs text-muted-foreground">{t('tax.settings.costNote')}</p>
-      <div className="grid gap-3 sm:grid-cols-[10rem_1fr_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-[10rem_1fr] sm:items-start">
         <Field
           label={t('tax.settings.pre2024')}
           inputMode="decimal"
@@ -94,14 +98,8 @@ export function TaxSettingsCard({ settings }: { settings: TaxSettings }) {
           maxLength={500}
           onChange={(e) => setEvidence(e.target.value)}
         />
-        <Button
-          variant="secondary"
-          onClick={() => void save({ pre2024USD: pre || '0', pre2024Evidence: evidence })}
-          data-testid="tax-pre2024-save"
-        >
-          {t('tax.form.save')}
-        </Button>
       </div>
+      <AutoSaveStatus state={preState} testId="tax-pre2024-status" />
       <p className="text-xs text-muted-foreground">{t('tax.settings.pre2024Hint')}</p>
       {error && (
         <p role="alert" className="text-sm text-danger">

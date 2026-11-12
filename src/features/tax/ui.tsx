@@ -11,7 +11,8 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, FlaskConical, Info, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FlaskConical, Info, Loader2, ShieldAlert } from 'lucide-react';
+import type { AutoSaveState } from './useAutoSave';
 import { cn } from '@/lib/cn';
 import { ungroupNumber } from '@/lib/numberInput';
 import { NumberInput } from '@/components/ui/number-input';
@@ -137,7 +138,8 @@ export function principalKind(p: {
   return Number(p.totalUSD) - Number(p.estimatedUSD) > 0.005 ? 'Mixed' : 'Estimated';
 }
 
-const FIELD = 'mt-0.5 h-11 w-full rounded-lg border bg-background px-3 text-sm';
+// mt-1 / hint mt-1.5: Thai marks above and below the line need room between the label, the box and the hint.
+const FIELD = 'mt-1 h-11 w-full rounded-lg border bg-background px-3 text-sm';
 
 /** "1." → "1", ".5" → "0.5", "." → "": what the typing filter allows mid-entry, tidied when the field is left. */
 export const tidyNumber = (v: string): string => (v === '.' ? '' : v.replace(/\.$/, '').replace(/^\./, '0.'));
@@ -181,12 +183,12 @@ export function Field({
         <input {...props} {...shared} />
       )}
       {hint && (
-        <span id={`${id}-hint`} className="mt-0.5 block text-xs text-muted-foreground">
+        <span id={`${id}-hint`} className="mt-1.5 block text-xs leading-relaxed text-muted-foreground">
           {hint}
         </span>
       )}
       {error && (
-        <span id={`${id}-error`} className="mt-0.5 block text-xs font-medium text-danger">
+        <span id={`${id}-error`} className="mt-1.5 block text-xs font-medium text-danger">
           {error}
         </span>
       )}
@@ -252,12 +254,13 @@ export function Note({
 export function TaxDisclaimer() {
   const { t } = useTranslation();
   return (
+    // Always on screen, but quiet: a slim line rather than a warning box above everything (user feedback: too busy).
     <p
-      className="flex items-start gap-2 rounded-card border border-warn/60 bg-warn/10 p-3 text-sm"
+      className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
       role="note"
       data-testid="tax-disclaimer"
     >
-      <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <span>{t('tax.disclaimer')}</span>
     </p>
   );
@@ -371,17 +374,36 @@ export function SimpleTable({
   );
 }
 
-/** "Saved" / "invalid" next to a save button, announced to screen readers. */
-export function SaveState({ state }: { state: 'idle' | 'saved' | 'error' }) {
-  const { t } = useTranslation();
-  // Always mounted, only the text changes: screen readers announce a live region that already exists (audit).
+/**
+ * The state of a form that saves by itself: "saving…", "✓ saved automatically 14:05" or what to fix. It stays on
+ * screen, so the user can always tell whether what they typed is stored.
+ */
+export function AutoSaveStatus({ state, testId }: { state: AutoSaveState; testId?: string }) {
+  const { t, i18n } = useTranslation();
+  const time = state.savedAt?.toLocaleTimeString(i18n.language, { hour: '2-digit', minute: '2-digit' });
+  const Icon = state.status === 'pending' ? Loader2 : state.status === 'error' ? AlertTriangle : CheckCircle2;
+  const text =
+    state.status === 'pending'
+      ? t('tax.autosave.saving')
+      : state.status === 'error'
+        ? t('tax.autosave.error')
+        : state.status === 'saved'
+          ? t('tax.autosave.saved', { time })
+          : t('tax.autosave.idle');
   return (
-    <span
+    <p
       role="status"
       aria-live="polite"
-      className={cn('text-sm', state === 'error' ? 'text-danger' : 'text-positive')}
+      data-status={state.status}
+      data-testid={testId}
+      className={cn(
+        'flex items-center gap-1.5 text-sm',
+        state.status === 'error' ? 'font-medium text-danger' : 'text-muted-foreground',
+        state.status === 'saved' && 'text-positive',
+      )}
     >
-      {state === 'saved' ? t('tax.form.saved') : state === 'error' ? t('tax.form.invalidMarked') : ''}
-    </span>
+      <Icon className={cn('size-4 shrink-0', state.status === 'pending' && 'animate-spin')} aria-hidden />
+      <span>{text}</span>
+    </p>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type SubmitEvent } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { getDb } from '@/db/dexie';
@@ -15,9 +15,9 @@ import {
   type DimeAnnualSummary,
 } from '@/domain/tax/annualSummary';
 import { deleteAnnualSummary, readAnnualSummaries, saveAnnualSummary } from './annualStore';
-import { TaxInputError } from './taxStore';
+import { useAutoSave } from './useAutoSave';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Field, Note, SaveState, SimpleTable, thb, TitleInfo, usd, yearLabel } from './ui';
+import { AutoSaveStatus, Field, Note, SimpleTable, thb, TitleInfo, usd, yearLabel } from './ui';
 
 const DEC = /^\d*(\.\d*)?$/;
 const TONE: Record<AnnualStatus, BadgeTone> = {
@@ -110,24 +110,15 @@ function AnnualForm({ year, summary }: { year: number; summary: DimeAnnualSummar
     note: s?.note ?? '',
   });
   const [v, setV] = useState(() => valuesOf(summary));
-  const [errors, setErrors] = useState<Set<string> | null>(null);
-  const [state, setState] = useState<'idle' | 'saved' | 'error'>('idle');
-
-  const submit = async (e: SubmitEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    try {
-      await saveAnnualSummary(getDb(), { year, ...v } as DimeAnnualSummary);
-      setErrors(null);
-      setState('saved');
-    } catch (err) {
-      if (!(err instanceof TaxInputError)) throw err;
-      setErrors(new Set(err.fields));
-      setState('error');
-    }
-  };
+  // Saves by itself like step 1 (user feedback); emptying every box removes the year's summary.
+  const save = useAutoSave(v, (x) =>
+    Object.values(x).every((s) => s.trim() === '')
+      ? deleteAnnualSummary(getDb(), year)
+      : saveAnnualSummary(getDb(), { year, ...x } as DimeAnnualSummary),
+  );
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-3" data-testid="annual-form">
+    <div className="space-y-3" data-testid="annual-form">
       <div className="grid gap-3 sm:grid-cols-2">
         {ANNUAL_FIELDS.map((f) => (
           <Field
@@ -136,7 +127,7 @@ function AnnualForm({ year, summary }: { year: number; summary: DimeAnnualSummar
             inputMode="decimal"
             value={v[f]}
             onChange={(e) => DEC.test(e.target.value) && setV((x) => ({ ...x, [f]: e.target.value }))}
-            error={errors?.has(f) ? t('tax.err.number') : null}
+            error={save.errors.has(f) ? t('tax.err.number') : null}
             data-testid={`annual-${f}`}
           />
         ))}
@@ -147,21 +138,14 @@ function AnnualForm({ year, summary }: { year: number; summary: DimeAnnualSummar
         maxLength={500}
         onChange={(e) => setV((x) => ({ ...x, note: e.target.value }))}
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" data-testid="annual-save">
-          {t('tax.annual.save')}
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <AutoSaveStatus state={save} testId="annual-status" />
         {summary && (
-          <Button
-            variant="ghost"
-            onClick={() => void deleteAnnualSummary(getDb(), year).then(() => setV(valuesOf(undefined)))}
-            data-testid="annual-remove"
-          >
+          <Button variant="ghost" onClick={() => setV(valuesOf(undefined))} data-testid="annual-remove">
             {t('tax.annual.remove')}
           </Button>
         )}
-        <SaveState state={state} />
       </div>
-    </form>
+    </div>
   );
 }

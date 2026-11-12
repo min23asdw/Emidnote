@@ -112,6 +112,19 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /*
+   * Text fields draw their focus ring inside their own border. An outline 2px outside the box landed on the hint
+   * under it and on Thai vowel and tone marks above and below (user feedback: "ตั้งแต่ 180 วัน…" was cut by the
+   * focus frame). :focus, not :focus-visible: a tapped field on a phone must show it too.
+   */
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea):focus {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+    border-color: transparent;
+  }
+  :is(input, select, textarea)[aria-invalid='true']:focus {
+    outline-color: var(--danger);
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

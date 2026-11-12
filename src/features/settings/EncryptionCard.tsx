@@ -83,14 +83,14 @@ export function EncryptionCard() {
             <input
               type="password"
               autoComplete="new-password"
-              className="mt-0.5 h-11 w-full rounded-lg border bg-background px-3"
+              className="mt-1 h-11 w-full rounded-lg border bg-background px-3"
               value={pass}
               onChange={(e) => setPass(e.target.value)}
               aria-invalid={short ? true : undefined}
               data-testid="encryption-pass"
             />
             {short && (
-              <span className="mt-0.5 block text-xs text-danger">{t('vault.card.short', { min: MIN_PASSPHRASE })}</span>
+              <span className="mt-1.5 block text-xs text-danger">{t('vault.card.short', { min: MIN_PASSPHRASE })}</span>
             )}
           </label>
           <label className="block text-sm">
@@ -98,13 +98,13 @@ export function EncryptionCard() {
             <input
               type="password"
               autoComplete="new-password"
-              className="mt-0.5 h-11 w-full rounded-lg border bg-background px-3"
+              className="mt-1 h-11 w-full rounded-lg border bg-background px-3"
               value={again}
               onChange={(e) => setAgain(e.target.value)}
               aria-invalid={mismatch ? true : undefined}
               data-testid="encryption-again"
             />
-            {mismatch && <span className="mt-0.5 block text-xs text-danger">{t('vault.card.mismatch')}</span>}
+            {mismatch && <span className="mt-1.5 block text-xs text-danger">{t('vault.card.mismatch')}</span>}
           </label>
           <label className="flex items-start gap-2 text-sm">
             <input

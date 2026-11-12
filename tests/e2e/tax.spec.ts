@@ -20,6 +20,7 @@ async function importNotes(page: Page) {
 }
 
 async function addMovement(page: Page, m: { date: string; kind: string; usd: string; thb?: string; fx?: string }) {
+  await openStep(page, 'step-money');
   await page.getByTestId('move-add').click();
   const form = page.getByTestId('movement-form');
   await form.getByTestId('move-date').fill(m.date);
@@ -31,10 +32,15 @@ async function addMovement(page: Page, m: { date: string; kind: string; usd: str
   await expect(form).toBeHidden();
 }
 
-/** Steps fold once done; open one before working in it. */
+/** One step is open at a time; open the one to work in. */
 async function openStep(page: Page, id: 'step-year' | 'step-money' | 'step-dividends') {
   const step = page.getByTestId(id);
   if ((await step.getAttribute('open')) === null) await step.locator('summary').first().click();
+}
+
+/** Forms save by themselves; wait for the status line to say so. */
+async function saved(page: Page, testId: string) {
+  await expect(page.getByTestId(testId)).toHaveAttribute('data-status', 'saved');
 }
 
 async function addDividend(page: Page, d: { symbol: string; date: string; gross: string; wht: string }) {
@@ -55,9 +61,14 @@ test('Tax shows the demo until documents are imported, then opens on the summary
   await page.getByRole('link', { name: 'ภาษี' }).click();
   await expect(page.getByTestId('demo-banner')).toHaveCount(0);
   await expect(page.getByTestId('tax-summary')).toBeVisible();
-  // nothing entered yet: steps 1 and 2 are open and waiting
+  // nothing entered yet: the first step is open, one at a time
   await expect(page.getByTestId('step-year')).toHaveAttribute('open', '');
+  await expect(page.getByTestId('step-money')).not.toHaveAttribute('open', '');
+  await expect(page.getByTestId('tax-steps-progress')).toBeVisible();
+  // the step's button leads on to the next one
+  await page.getByTestId('step-year-next').click();
   await expect(page.getByTestId('step-money')).toHaveAttribute('open', '');
+  await expect(page.getByTestId('step-year')).not.toHaveAttribute('open', '');
 });
 
 test('step 2 is about money brought home: confirming none finishes it; statements can be imported right there', async ({
@@ -69,7 +80,7 @@ test('step 2 is about money brought home: confirming none finishes it; statement
   await importNotes(page);
   await page.goto('/tax');
   const step = page.getByTestId('step-money');
-  await expect(step).toHaveAttribute('open', '');
+  await openStep(page, 'step-money');
   await expect(page.getByTestId('deposit-import')).toBeVisible();
   await expect(page.getByText('ดาวน์โหลดแม่แบบ CSV')).toHaveCount(0);
   await page.getByTestId('no-remittance').locator('input').check();
@@ -85,14 +96,16 @@ test('the summary explains its numbers line by line (where does net income come 
   await page.getByTestId('tax-days').fill('300');
   await page.getByTestId('tax-add-income').click();
   await page.getByTestId('tax-income-0').fill('300000');
-  await page.getByTestId('tax-year-save').click();
+  // no save button: it is stored a moment after typing, and the line says so
+  await saved(page, 'tax-year-status');
+  await page.getByTestId('tax-how').locator('summary').click();
   const waterfall = page.getByTestId('tax-waterfall');
   await expect(waterfall).toContainText('฿300,000.00');
   await expect(waterfall).toContainText('-฿100,000.00'); // 50% expense, capped
   await expect(waterfall).toContainText('-฿60,000.00'); // personal allowance
   await expect(waterfall).toContainText('฿140,000.00');
   await expect(page.getByTestId('tax-headline')).toContainText('ไม่ต้องจ่ายภาษีเพิ่ม');
-  // step 1 is done: it stays open while you work, and is folded next time the page opens
+  // step 1 is done: it stays open while you work (not folded under the cursor), and is folded next time
   await expect(page.getByTestId('step-year')).toHaveAttribute('open', '');
   await page.reload();
   await expect(page.getByTestId('step-year')).not.toHaveAttribute('open', '');
@@ -102,16 +115,25 @@ test('the summary explains its numbers line by line (where does net income come 
 test('disclaimer stays; the draft simulation lives in settings and keeps its banner until off', async ({ page }) => {
   await importNotes(page);
   await page.goto('/tax');
+  await expect(page.getByTestId('tax-disclaimer')).toBeVisible();
+  // each tool opens in a sheet over the page; closing it clears ?tool=
   for (const tool of TOOLS) {
     await page.getByTestId(`tax-tool-${tool}`).click();
     await expect(page.getByTestId(`tax-tool-panel-${tool}`)).toBeVisible();
-    await expect(page.getByTestId('tax-disclaimer')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`tool=${tool}`));
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId(`tax-tool-panel-${tool}`)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/tool=/);
   }
   await page.getByTestId('tax-tool-settings').click();
   await page.getByTestId('draft-toggle').check();
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('draft-banner')).toBeVisible();
   await page.getByTestId('tax-tool-planner').click();
+  await expect(page.getByTestId('tax-tool-panel-planner')).toBeVisible();
   await expect(page.getByTestId('draft-banner')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByTestId('draft-banner').getByRole('button').click();
   await expect(page.getByTestId('draft-banner')).toHaveCount(0);
   // not stored: a reload starts with the simulation off
@@ -121,29 +143,24 @@ test('disclaimer stays; the draft simulation lives in settings and keeps its ban
   await expect(page.getByTestId('draft-banner')).toHaveCount(0);
 });
 
-test('tools follow the WAI-ARIA tabs pattern: arrows move, one tab stop, panel labelled', async ({ page }) => {
+test('tools are cards that open a dialog; a link with ?tool= opens it directly', async ({ page }) => {
   await importNotes(page);
   await page.goto('/tax');
-  const first = page.getByTestId('tax-tool-planner');
-  await expect(first).toHaveAttribute('tabindex', '0');
-  await expect(page.getByTestId('tax-tool-report')).toHaveAttribute('tabindex', '-1');
-  await first.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('tax-tool-report')).toBeFocused();
-  await expect(page.getByTestId('tax-tool-report')).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'tax-tool-report');
-  await page.keyboard.press('End');
-  await expect(page.getByTestId('tax-tool-settings')).toBeFocused();
-  // the tabs wrap instead of scrolling: none is hidden off to the side (user feedback)
-  const overflow = await page.getByRole('tablist').evaluate((el) => el.scrollWidth - el.clientWidth);
-  expect(overflow).toBeLessThanOrEqual(0);
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByTestId('tax-tool-planner')).toBeFocused();
+  // no tool is open until one is picked
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByTestId('tax-tool-report').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('ตัวเลขสำหรับ ภ.ง.ด.90');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.goto('/tax?tool=details');
+  await expect(page.getByTestId('tax-tool-panel-details')).toBeVisible();
 });
 
 test('reference example: principal + dividend brought home, tax, credit and the planner', async ({ page }) => {
   await importNotes(page);
   await page.goto('/tax');
+  await openStep(page, 'step-money');
   await expect(page.getByTestId('move-empty')).toBeVisible();
   await addMovement(page, { date: '2025-01-05', kind: 'THB_TO_USD', usd: '1000', thb: '34000' });
   await addDividend(page, { symbol: 'ko', date: '2025-03-01', gross: '100', wht: '15' });
@@ -173,7 +190,7 @@ test('reference example: principal + dividend brought home, tax, credit and the 
   await page.getByTestId('tax-days').fill('300');
   await page.getByTestId('tax-add-income').click();
   await page.getByTestId('tax-income-0').fill('600000');
-  await page.getByTestId('tax-year-save').click();
+  await saved(page, 'tax-year-status');
   // net 440,000 + 3,500 gross dividend: tax 21,850 vs 21,500 without it
   await expect(page.getByTestId('tax-waterfall')).toContainText('฿21,850.00');
   await expect(page.getByTestId('tax-foreign-line')).toContainText('฿350.00');
@@ -184,11 +201,13 @@ test('reference example: principal + dividend brought home, tax, credit and the 
 
   await page.getByTestId('tax-tool-report').click();
   await expect(page.getByTestId('report-table')).toContainText('37,975.00'); // 1,085 × 35
+  await page.keyboard.press('Escape');
   await page.getByTestId('tax-tool-details').click();
   await expect(page.getByTestId('policy-compare')).toBeVisible();
   // charts draw once near the viewport
   await page.getByTestId('widget-tax-marginal').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('tax-marginal-chart')).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // the planner answers, and a lone "." doesn't break it
   await page.getByTestId('tax-tool-planner').click();
@@ -254,11 +273,11 @@ test('M9: the yearly totals from the Dime app are compared with the records', as
   await addMovement(page, { date: '2025-03-20', kind: 'USD_TO_THB', usd: '200', thb: '6800' });
   // the old link to the annual tool lands on the cross-checks, which now hold it
   await page.goto('/tax?tool=annual');
-  await expect(page.getByTestId('tax-tool-checks')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('tax-tool-panel-checks')).toBeVisible();
   const card = page.getByTestId('annual-card');
   await card.getByTestId('annual-sentOutUSD').fill('1000');
   await card.getByTestId('annual-broughtInUSD').fill('500');
-  await card.getByTestId('annual-save').click();
+  await saved(page, 'annual-status');
   await expect(card.getByTestId('annual-status-sentOutUSD')).toHaveText('ตรงกัน');
   await expect(card.getByTestId('annual-status-broughtInUSD')).toHaveText('Dime มากกว่า');
   await expect(card.getByTestId('annual-status-sentOutTHB')).toHaveText('ยังไม่กรอก');
@@ -401,27 +420,20 @@ test('M9: statements read by an older version are read again from the stored fil
   await expect(page.getByTestId('deposit-card')).toContainText('Dime! Save');
 });
 
-test('a bar under the header jumps to each part of the page and opens a folded step', async ({ page }) => {
+test('a link to a step opens that step, even when an earlier one is waiting', async ({ page }) => {
   await importNotes(page);
-  await page.goto('/tax');
-  await page.getByTestId('no-remittance').locator('input').check();
-  await expect(page.getByTestId('step-money').locator('summary').first()).toContainText('ไม่ได้นำเงินกลับไทย');
-  await page.reload();
-  await expect(page.getByTestId('step-money')).not.toHaveAttribute('open', '');
-  const bar = page.getByRole('navigation', { name: 'ไปยังส่วนต่าง ๆ ของหน้า' });
-  await bar.getByTestId('tax-jump-tools').click();
-  await expect(page.locator('#tools')).toBeInViewport();
-  await expect(bar).toBeInViewport();
-  await expect(bar.getByTestId('tax-jump-tools')).toHaveAttribute('aria-current', 'location');
-  await bar.getByTestId('tax-jump-step-money').click();
-  await expect(page.getByTestId('step-money')).toHaveAttribute('open', '');
-  await expect(page.getByTestId('step-money').locator('summary').first()).toBeInViewport();
+  await page.goto('/tax#step-dividends');
+  await expect(page.getByTestId('tax-summary')).toBeVisible();
+  await expect(page).toHaveURL(/#step-dividends$/);
+  await expect(page.getByTestId('step-dividends')).toHaveAttribute('open', '');
+  await expect(page.getByTestId('step-year')).not.toHaveAttribute('open', '');
 });
 
 test('W-8BEN: Dime renews it, so the only warning is a dividend withheld at about 30%', async ({ page }) => {
   await importNotes(page);
   await page.goto('/tax?tool=settings');
   await expect(page.getByTestId('w8ben-card')).toContainText('อัตโนมัติ');
+  await page.keyboard.press('Escape');
   await addDividend(page, { symbol: 'KO', date: '2025-03-01', gross: '100', wht: '30' });
   await expect(page.getByTestId('div-30')).toBeVisible();
   await page.goto('/');
