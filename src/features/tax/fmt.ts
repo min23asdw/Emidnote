@@ -10,6 +10,11 @@ const money = (symbol: string, v: DecStr | null | undefined): string => {
   return text.startsWith('-') ? `-${symbol}${text.slice(1)}` : `${symbol}${text}`;
 };
 export const thb = (v: DecStr | null | undefined): string => money('฿', v);
+/** Whole baht, for bracket edges where the satang only add width ("฿150,000"). */
+export const thb0 = (v: DecStr | null | undefined): string => {
+  const text = formatDec(v, 0);
+  return text.startsWith('-') ? `-฿${text.slice(1)}` : `฿${text}`;
+};
 export const usd = (v: DecStr | null | undefined): string => money('$', v);
 export const pct = (v: DecStr | null | undefined, places = 1): string =>
   v === null || v === undefined ? '–' : `${new Decimal(v).mul(100).toFixed(places)}%`;

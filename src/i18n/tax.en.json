@@ -34,7 +34,9 @@
     "band": "Net income band",
     "rate": "Rate",
     "taxed": "Income in band",
-    "mainShort": "Amount (THB)"
+    "mainShort": "Amount (THB)",
+    "bandOver": "Over {{v}}",
+    "taxedIn": "Income in this band {{v}}"
   },
   "chart": {
     "title": "Extra tax by foreign income brought in",
@@ -65,6 +67,7 @@
     "daysHint": "180 days or more makes you a Thai tax resident",
     "income": "Income",
     "incomeHint": "Salary, bonus, wages and other Thai income this year. The year's tax is worked out from it; leave it out and the tax shown will be too low.",
+    "incomeRow": "Income {{n}}",
     "section": "Section",
     "amount": "Amount (THB)",
     "whtPaid": "Tax withheld",
@@ -277,7 +280,6 @@
     "dontRemitCost": "no tax, but no money to use",
     "recommended": "recommended",
     "simulated": "simulated, not law",
-    "netting": "needs netting",
     "divCovered": "Dividends: your bracket this year is at most 15%, so the 15% the US withheld is almost fully credited. Bringing dividends home now costs little extra.",
     "divNotCovered": "Dividends: your bracket this year is above 15%, so dividends brought home add tax after the credit. A lower-income year costs less.",
     "atm": "Whether foreign cards or ATM withdrawals used in Thailand count as bringing money in is unclear. Don't assume they avoid the rules.",
@@ -287,13 +289,17 @@
     "notesShort": "Worth knowing: dividends, foreign cards/ATMs, and what the figures assume",
     "baseShown": "Includes {{year}} other income of {{income}} (net income before bringing money home {{net}})",
     "noOther": "No salary or other income entered for {{year}}, so the tax shown may be too low.",
-    "noOtherLink": "Enter it in step 1"
+    "noOtherLink": "Enter it in step 1",
+    "perYearYear": "{{year}}",
+    "perYearBracket": "Top band {{rate}}",
+    "perYearNone": "No gains to bring in this year",
+    "perYearTotal": "Total {{v}}",
+    "perYearTotalTax": "Tax {{v}}"
   },
   "scenario": {
     "PRINCIPAL_FIRST": "Principal first (all this year)",
     "PRO_RATA_NOW": "Cautious (pro rata)",
     "SPREAD": "Spread gains over years",
-    "LOSS_HARVEST_NET": "Sell losers to offset",
     "DONT_REMIT": "Don't bring it home yet",
     "DRAFT_2Y": "Wait for the 2-year draft"
   },
@@ -301,7 +307,6 @@
     "PRINCIPAL_FIRST": "Bring principal home first; only the rest is gain, all taxed this year. You need evidence that the transfer was principal.",
     "PRO_RATA_NOW": "Assume every baht brought home carries gains in proportion: the reading least likely to be challenged.",
     "SPREAD": "Principal first, then the gains split across several years so each year stays in a low bracket.",
-    "LOSS_HARVEST_NET": "Sell positions at a loss to offset gains. Only works if losses may be netted across sales, which is unclear.",
     "DONT_REMIT": "Keep investing abroad; no Thai tax until the money comes home.",
     "DRAFT_2Y": "If the draft exemption passes, this and last year's gains would be tax-free. It is not law; don't plan on it."
   },

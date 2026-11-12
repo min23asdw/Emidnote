@@ -1,7 +1,6 @@
 import Decimal from 'decimal.js';
 import type { DecStr, ISODate, Transaction } from '../types';
 import { runLedger, type LedgerResult } from '../lots';
-import { unrealized } from '../pnl';
 import { estimatePrincipal, type PrincipalEstimate } from './principalEstimate';
 import { salesReport, type SalesReport } from './salesReport';
 import { runCrossChecks, type CrossChecks } from '../checks';
@@ -90,8 +89,6 @@ export interface TaxModel {
   recentIncomeUSD: Record<number, DecStr>;
   /** THB per USD of the latest offshore trade: the planner's default rate when nothing has been sent home. */
   lastTradeFx: DecStr | null;
-  /** Unrealized losses of offshore holdings at the last own trade price (THB, positive). */
-  unrealizedLossTHB: DecStr;
   /** Offshore option sales: income class to check (spec §7.1). */
   hasOptionGains: boolean;
   /** Sold shares that were free rewards (spec §7.3). */
@@ -252,10 +249,6 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     .filter((t) => t.impliedFx)
     .reduce<Transaction | null>((b, t) => (!b || t.tradeDate >= b.tradeDate ? t : b), null);
 
-  const loss = unrealized(ledger.positions).reduce(
-    (s, u) => (new D(u.unrealizedTHB).lt(0) ? s.plus(new D(u.unrealizedTHB).neg()) : s),
-    ZERO,
-  );
   // The cross-checks change with the documents and the user's own movements only: not on every settings save.
   const crossChecksOf = (): CrossChecks => {
     const key = `checks:${hashString(JSON.stringify(input.movements))}`;
@@ -296,7 +289,6 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     balances: Object.fromEntries(Object.entries(balances).map(([k, v]) => [k, str(v)])) as Record<PoolKind, DecStr>,
     recentIncomeUSD,
     lastTradeFx: lastTrade?.impliedFx ?? null,
-    unrealizedLossTHB: str(loss),
     hasOptionGains: offshore.some((t) => t.instrument === 'OPTION' && (t.type === 'SEL' || t.type === 'EXP')),
     hasZeroCostRewardSales: ledger.lots.some((l) => l.zeroCostReward && sold.has(l.id)),
   };

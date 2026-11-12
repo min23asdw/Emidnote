@@ -74,7 +74,6 @@ describe('scenario planner (spec §7.5)', () => {
     exemptUSD: '10000', // 350,000 THB of principal
     incomeUSD: '20000', // 700,000 THB of gains
     recentIncomeUSD: '5000',
-    unrealizedLossTHB: '50000',
   };
 
   it('compares strategies and recommends the cheapest real, conservative one', () => {
@@ -85,8 +84,8 @@ describe('scenario planner (spec §7.5)', () => {
     eq(s.PRINCIPAL_FIRST!.taxTHB, '50600'); // tax(781,000) − tax(431,000) = 71,200 − 20,600
     expect(new Decimal(s.PRO_RATA_NOW!.taxableTHB).toFixed(2)).toBe('466666.67'); // 2/3 of 700,000
     eq(s.SPREAD!.taxTHB, '42150'); // 3 × 69,000 at 10% (up to 500k each year) + 143,000 at 15%
-    eq(s.LOSS_HARVEST_NET!.taxableTHB, '300000');
-    expect(s.LOSS_HARVEST_NET!.needsNetting).toBe(true);
+    // gains are taxed per sale: no option that offsets them with a loss (user feedback)
+    expect(Object.keys(s).sort()).toEqual(['DONT_REMIT', 'DRAFT_2Y', 'PRINCIPAL_FIRST', 'PRO_RATA_NOW', 'SPREAD']);
     eq(s.DONT_REMIT!.netCashTHB, '0');
     expect(s.DRAFT_2Y!.simulated).toBe(true);
     eq(s.DRAFT_2Y!.taxableTHB, '175000');
@@ -100,10 +99,10 @@ describe('scenario planner (spec §7.5)', () => {
   });
 
   it('caps the target at what the pools hold, and handles one year / nothing to bring', () => {
-    const p = planScenarios({ ...input, years: [input.years[0]!], targetTHB: '2000000', unrealizedLossTHB: '0' });
+    const p = planScenarios({ ...input, years: [input.years[0]!], targetTHB: '2000000' });
     eq(p.remitTHB, '1050000');
     eq(p.shortTHB, '950000');
-    expect(p.scenarios.some((x) => x.id === 'SPREAD' || x.id === 'LOSS_HARVEST_NET')).toBe(false);
+    expect(p.scenarios.some((x) => x.id === 'SPREAD')).toBe(false);
     const none = planScenarios({ ...input, exemptUSD: '0', incomeUSD: '0' });
     expect(none.recommended).toBeNull();
     eq(none.scenarios[0]!.effectiveRate, '0');
@@ -191,7 +190,6 @@ describe('buildTaxModel', () => {
 
   it('reports what the planner needs', () => {
     eq(model.recentIncomeUSD[2025], '0');
-    expect(new Decimal(model.unrealizedLossTHB).gte(0)).toBe(true);
     expect(model.hasOptionGains).toBe(false);
     expect(model.hasZeroCostRewardSales).toBe(false);
   });
@@ -231,7 +229,6 @@ describe('buildTaxModel', () => {
     });
     expect(m.hasOptionGains).toBe(true);
     expect(m.hasZeroCostRewardSales).toBe(true);
-    eq(m.unrealizedLossTHB, '1750'); // cost 5,250; 2 × 50 USD × 35
     expect(m.allocation.allocations[0]).toMatchObject({ fx: '33', fxSource: 'TABLE' });
     // principal (estimated from the purchases) or the simulated draft rule: nothing here is taxable
     expect(m.allocation.allocations[0]!.parts.every((p) => !p.taxable)).toBe(true);
@@ -276,7 +273,6 @@ describe('review fixes', () => {
       exemptUSD: '0',
       incomeUSD: '12000',
       recentIncomeUSD: '0',
-      unrealizedLossTHB: '0',
     });
     eq(p.scenarios.find((s) => s.id === 'PRINCIPAL_FIRST')!.taxTHB, '42000');
   });

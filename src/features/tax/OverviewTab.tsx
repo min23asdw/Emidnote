@@ -10,7 +10,8 @@ import { EChart } from '@/features/dashboard/charts/EChart';
 import { useChartTheme } from '@/features/dashboard/charts/theme';
 import { axisStyle, tooltipStyle } from '@/features/dashboard/fmt';
 import type { TaxData } from './useTaxData';
-import { Note, pct, SimpleTable, Stat, thb, yearLabel } from './ui';
+import { cn } from '@/lib/cn';
+import { Note, pct, SimpleTable, Stat, thb, thb0, yearLabel } from './ui';
 
 /** "ภาพรวมปี": the year's facts (days in Thailand, other income, deductions) and the resulting tax. */
 /** Both valuations side by side (details tool). */
@@ -71,15 +72,31 @@ export function ResultCard({ result, gainSection }: { result: TaxYearResult; gai
       <p className="text-xs text-muted-foreground">{t('tax.calc.methods')}</p>
       <details>
         <summary className="cursor-pointer text-sm font-medium">{t('tax.calc.brackets')}</summary>
+        {/* Three columns that fit a phone (user feedback: four columns of full amounts wrapped and scrolled):
+            whole-baht band edges, the income in the band under them, and the bands not reached dimmed. */}
         <SimpleTable
           className="mt-2"
-          head={[t('tax.calc.band'), t('tax.calc.rate'), t('tax.calc.taxed'), t('tax.calc.tax')]}
-          rows={m.breakdown.map((b) => [
-            `${thb(b.from)} – ${b.to ? thb(b.to) : '∞'}`,
-            pct(b.rate, 0),
-            thb(b.taxed),
-            thb(b.tax),
-          ])}
+          testId="tax-brackets"
+          head={[t('tax.calc.band'), t('tax.calc.rate'), t('tax.calc.tax')]}
+          rows={m.breakdown.map((b) => {
+            const used = new Decimal(b.taxed).gt(0);
+            return [
+              <span key="band" className={cn('block', !used && 'text-muted-foreground')}>
+                {b.to ? `${thb0(b.from)} – ${thb0(b.to)}` : t('tax.calc.bandOver', { v: thb0(b.from) })}
+                {used && (
+                  <span className="block text-xs text-muted-foreground">
+                    {t('tax.calc.taxedIn', { v: thb(b.taxed) })}
+                  </span>
+                )}
+              </span>,
+              <span key="rate" className={cn(!used && 'text-muted-foreground')}>
+                {pct(b.rate, 0)}
+              </span>,
+              <span key="tax" className={cn(used ? 'font-semibold' : 'text-muted-foreground')}>
+                {thb(b.tax)}
+              </span>,
+            ];
+          })}
         />
       </details>
     </Card>

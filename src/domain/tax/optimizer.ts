@@ -80,14 +80,12 @@ export function waterFill(years: readonly FillYear[], total: DecStr): FillResult
   };
 }
 
-export type ScenarioId = 'PRINCIPAL_FIRST' | 'PRO_RATA_NOW' | 'SPREAD' | 'LOSS_HARVEST_NET' | 'DONT_REMIT' | 'DRAFT_2Y';
+export type ScenarioId = 'PRINCIPAL_FIRST' | 'PRO_RATA_NOW' | 'SPREAD' | 'DONT_REMIT' | 'DRAFT_2Y';
 
 export interface Scenario {
   id: ScenarioId;
   /** Runs on a rule that is not law (spec §7.5 item 5). */
   simulated: boolean;
-  /** Relies on netting a loss, which the per-transaction reading may not allow (spec §7.5 item 3). */
-  needsNetting: boolean;
   remittedTHB: DecStr;
   taxableTHB: DecStr;
   taxTHB: DecStr;
@@ -111,8 +109,6 @@ export interface PlanInput {
   incomeUSD: DecStr;
   /** Income of the first year and the one before it (USD): exempt under the draft 2-year rule. */
   recentIncomeUSD: DecStr;
-  /** Losses that could be realized now (THB, positive). */
-  unrealizedLossTHB: DecStr;
 }
 
 export interface Plan {
@@ -130,12 +126,11 @@ function scenario(
   remitted: Dec,
   taxable: Dec,
   tax: Dec,
-  extra: Partial<Pick<Scenario, 'simulated' | 'needsNetting' | 'perYear'>> = {},
+  extra: Partial<Pick<Scenario, 'simulated' | 'perYear'>> = {},
 ): Scenario {
   return {
     id,
     simulated: extra.simulated ?? false,
-    needsNetting: extra.needsNetting ?? false,
     remittedTHB: str(remitted),
     taxableTHB: str(taxable),
     taxTHB: str(tax),
@@ -172,11 +167,8 @@ export function planScenarios(input: PlanInput): Plan {
     scenarios.push(scenario('SPREAD', remit, pfTaxable, new D(fill.totalTax), { perYear: fill.years }));
   }
 
-  const loss = D.max(new D(input.unrealizedLossTHB), 0);
-  if (loss.gt(0) && pfTaxable.gt(0)) {
-    const t = D.max(0, pfTaxable.minus(loss));
-    scenarios.push(scenario('LOSS_HARVEST_NET', remit, t, tax1(t), { needsNetting: true }));
-  }
+  // No "sell the losers to offset the gain" option: gains are taxed per sale (Q&A on Por.161), so a loss elsewhere
+  // does not lower them (user feedback: the option suggested something that cannot be done).
 
   scenarios.push(scenario('DONT_REMIT', ZERO, ZERO, ZERO));
 
@@ -184,7 +176,7 @@ export function planScenarios(input: PlanInput): Plan {
   const draftTaxable = D.max(0, pfTaxable.minus(recent));
   scenarios.push(scenario('DRAFT_2Y', remit, draftTaxable, tax1(draftTaxable), { simulated: true }));
 
-  const candidates = scenarios.filter((s) => !s.simulated && !s.needsNetting && new D(s.remittedTHB).eq(remit));
+  const candidates = scenarios.filter((s) => !s.simulated && new D(s.remittedTHB).eq(remit));
   const best = remit.gt(0)
     ? candidates.reduce<Scenario | null>((b, s) => (!b || new D(s.taxTHB).lt(b.taxTHB) ? s : b), null)
     : null;

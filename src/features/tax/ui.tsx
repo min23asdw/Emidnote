@@ -17,7 +17,7 @@ import { cn } from '@/lib/cn';
 import { ungroupNumber } from '@/lib/numberInput';
 import { NumberInput } from '@/components/ui/number-input';
 
-export { pct, thb, usd, yearLabel } from './fmt';
+export { pct, thb, thb0, usd, yearLabel } from './fmt';
 
 const TIP_GAP = 16;
 const TIP_WIDTH = 320;

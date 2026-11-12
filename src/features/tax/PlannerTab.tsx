@@ -5,11 +5,12 @@ import Decimal from 'decimal.js';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
+import { cn } from '@/lib/cn';
 import { taxTable } from '@/domain/tax/brackets';
 import { dividendCoveredByCredit, planScenarios, type FillYear, type Scenario } from '@/domain/tax/optimizer';
 import type { TaxYearResult } from '@/domain/tax/model';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Field, InfoTip, Note, pct, Select, SimpleTable, thb, yearLabel } from './ui';
+import { Field, InfoTip, Note, pct, Select, thb, yearLabel } from './ui';
 import { abroadUSD, defaultFx, Legend, SplitBar } from './AbroadSplit';
 
 const DEC = /^\d*(\.\d*)?$/;
@@ -65,14 +66,13 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
             exemptUSD,
             incomeUSD,
             recentIncomeUSD: model.recentIncomeUSD[result.year] ?? '0',
-            unrealizedLossTHB: model.unrealizedLossTHB,
           })
         : null,
     [ready, years, target, fx, needNow, exemptUSD, incomeUSD, model, result.year],
   );
   const best = plan?.scenarios.find((s) => s.id === plan.recommended) ?? null;
-  const others = plan?.scenarios.filter((s) => s.id !== plan.recommended && !s.simulated && !s.needsNetting) ?? [];
-  const uncertain = plan?.scenarios.filter((s) => s.simulated || s.needsNetting) ?? [];
+  const others = plan?.scenarios.filter((s) => s.id !== plan.recommended && !s.simulated) ?? [];
+  const uncertain = plan?.scenarios.filter((s) => s.simulated) ?? [];
 
   const fxInput = (
     <Field
@@ -244,16 +244,7 @@ function Answer({ best, locale }: { best: Scenario; locale: 'th' | 'en' }) {
       {best.perYear && (
         <>
           <h3 className="pt-1 text-sm font-semibold">{t('tax.plan.perYearTitle')}</h3>
-          <SimpleTable
-            testId="plan-spread"
-            head={[t('tax.year'), t('tax.plan.perYearIncome'), t('tax.plan.taxLabel'), t('tax.plan.perYearRate')]}
-            rows={best.perYear.map((y) => [
-              yearLabel(y.year, locale),
-              thb(y.amount),
-              thb(y.deltaTax),
-              pct(y.marginalRate, 0),
-            ])}
-          />
+          <PerYear years={best.perYear} locale={locale} />
           <p className="text-xs text-muted-foreground">{t('tax.plan.perYearNote')}</p>
         </>
       )}
@@ -281,7 +272,6 @@ function Option({ s, best }: { s: Scenario; best: Scenario | null }) {
         <div className="flex flex-wrap items-center gap-1 font-medium">
           {t(`tax.scenario.${s.id}`)}
           {s.simulated && <Badge className="bg-orange-700 text-white">{t('tax.plan.simulated')}</Badge>}
-          {s.needsNetting && <Badge tone="warn">{t('tax.plan.netting')}</Badge>}
         </div>
         <p className="text-sm text-muted-foreground">{t(`tax.scenarioInfo.${s.id}`)}</p>
       </div>
@@ -316,5 +306,61 @@ function PlanBase({ result }: { result: TaxYearResult }) {
     <p className="text-sm text-muted-foreground" data-testid="plan-base">
       {t('tax.plan.baseShown', { year, income: thb(other.toFixed()), net: thb(result.planBase) })}
     </p>
+  );
+}
+
+/**
+ * One card per year instead of a four-column table (user feedback: on a phone the table scrolled sideways and cut
+ * off the year and the bracket). A bar shows each year's share, so the spread reads at a glance.
+ */
+function PerYear({ years, locale }: { years: NonNullable<Scenario['perYear']>; locale: 'th' | 'en' }) {
+  const { t } = useTranslation();
+  const max = years.reduce((m, y) => Decimal.max(m, y.amount), new Decimal(0));
+  const total = years.reduce((s, y) => s.plus(y.amount), new Decimal(0));
+  const totalTax = years.reduce((s, y) => s.plus(y.deltaTax), new Decimal(0));
+  return (
+    <div className="space-y-2" data-testid="plan-spread">
+      <ol className="space-y-2">
+        {years.map((y) => {
+          const used = new Decimal(y.amount).gt(0);
+          const width = max.gt(0) ? new Decimal(y.amount).div(max).mul(100).toFixed(1) : '0';
+          return (
+            <li
+              key={y.year}
+              className={cn('rounded-lg border p-3', used ? 'bg-card' : 'bg-muted/40 text-muted-foreground')}
+              data-testid={`plan-year-${y.year}`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{t('tax.plan.perYearYear', { year: yearLabel(y.year, locale) })}</span>
+                {used && <Badge>{t('tax.plan.perYearBracket', { rate: pct(y.marginalRate, 0) })}</Badge>}
+              </div>
+              {used ? (
+                <>
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                    <div className="h-full rounded-full bg-warn" style={{ width: `${width}%` }} />
+                  </div>
+                  <dl className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">{t('tax.plan.perYearIncome')}</dt>
+                      <dd className="num font-semibold">{thb(y.amount)}</dd>
+                    </div>
+                    <div className="text-right">
+                      <dt className="text-xs text-muted-foreground">{t('tax.plan.taxLabel')}</dt>
+                      <dd className="num font-semibold">{thb(y.deltaTax)}</dd>
+                    </div>
+                  </dl>
+                </>
+              ) : (
+                <p className="mt-1 text-sm">{t('tax.plan.perYearNone')}</p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="flex justify-between gap-2 px-1 text-sm font-semibold" data-testid="plan-spread-total">
+        <span>{t('tax.plan.perYearTotal', { v: thb(total.toFixed()) })}</span>
+        <span className="num">{t('tax.plan.perYearTotalTax', { v: thb(totalTax.toFixed()) })}</span>
+      </p>
+    </div>
   );
 }

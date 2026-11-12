@@ -82,7 +82,10 @@ export function YearForm({ record }: { record: TaxYear }) {
 
       {/* The income is what the whole tax rests on (user feedback: "other income" read as optional, but it is where
           the salary goes), so it stands out from the rest of the form. */}
-      <fieldset className="rounded-card border-2 border-primary/40 bg-primary/5 p-4" data-testid="tax-income-box">
+      <fieldset
+        className="rounded-card border-2 border-primary/40 bg-primary/5 p-3 sm:p-4"
+        data-testid="tax-income-box"
+      >
         <legend className="float-left flex w-full items-center gap-2 text-base font-semibold text-primary">
           <Wallet className="size-5" aria-hidden />
           {t('tax.form.income')}
@@ -92,8 +95,24 @@ export function YearForm({ record }: { record: TaxYear }) {
           {d.otherIncome.map((o, i) => {
             const wht = WHT_SECTIONS.includes(o.section);
             return (
-              <div key={o.id} className="space-y-1 rounded-lg border bg-card p-3" data-testid={`tax-income-row-${i}`}>
-                <div className="grid grid-cols-[6.5rem_1fr_auto] items-start gap-x-2 gap-y-3 sm:grid-cols-[6.5rem_1fr_1fr_auto]">
+              <div key={o.id} className="space-y-2 rounded-lg border bg-card p-3" data-testid={`tax-income-row-${i}`}>
+                {/* Phone: a header with the delete button, the amount full width, then section and tax withheld side
+                    by side (user feedback: the four-in-a-row grid wrapped into uneven boxes). */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-muted-foreground">
+                    {t('tax.form.incomeRow', { n: i + 1 })}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="-my-1 -mr-2"
+                    aria-label={t('tax.form.remove')}
+                    onClick={() => setD((x) => ({ ...x, otherIncome: x.otherIncome.filter((r) => r.id !== o.id) }))}
+                  >
+                    <Trash2 className="size-4" aria-hidden />
+                  </Button>
+                </div>
+                <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[7rem_1fr_1fr]">
                   <Select
                     label={t('tax.form.section')}
                     value={o.section}
@@ -106,6 +125,7 @@ export function YearForm({ record }: { record: TaxYear }) {
                     ))}
                   </Select>
                   <Field
+                    className="col-span-2 row-start-1 sm:col-span-1 sm:row-start-auto"
                     label={t('tax.form.amount')}
                     inputMode="decimal"
                     value={o.amount}
@@ -114,7 +134,6 @@ export function YearForm({ record }: { record: TaxYear }) {
                     data-testid={`tax-income-${i}`}
                   />
                   <Field
-                    className="col-span-2 row-start-2 sm:col-span-1 sm:row-start-auto"
                     label={wht ? t('tax.form.whtPaid') : t('tax.form.expense')}
                     inputMode="decimal"
                     value={(wht ? o.whtPaid : o.expense) ?? ''}
@@ -124,14 +143,6 @@ export function YearForm({ record }: { record: TaxYear }) {
                     }
                     error={err(`${o.id}.whtPaid`) ?? err(`${o.id}.expense`)}
                   />
-                  <Button
-                    variant="ghost"
-                    className="mt-6"
-                    aria-label={t('tax.form.remove')}
-                    onClick={() => setD((x) => ({ ...x, otherIncome: x.otherIncome.filter((r) => r.id !== o.id) }))}
-                  >
-                    <Trash2 className="size-4" aria-hidden />
-                  </Button>
                 </div>
                 {!incomeReady(o) && <p className="text-xs text-muted-foreground">{t('tax.autosave.rowIncomplete')}</p>}
               </div>
