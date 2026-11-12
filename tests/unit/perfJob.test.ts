@@ -23,9 +23,22 @@ async function load() {
   return { ...job, ...store, ...prices };
 }
 
-/** Weekly closes from `start` to today, the way Twelve Data answers. */
-function fakeFetch(asked: string[]) {
+/** Grouped-daily answers from Massive: `closes` for every day asked, or an HTTP error status. */
+interface FakeMassive {
+  days: string[];
+  closes: Record<string, number>;
+  status?: number;
+}
+
+/** Weekly closes from `start` to today, the way Twelve Data answers; Massive's grouped days when `massive` is set. */
+function fakeFetch(asked: string[], massive?: FakeMassive) {
   return vi.fn(async (url: URL) => {
+    if (massive && url.hostname === 'api.massive.com') {
+      massive.days.push(url.pathname.split('/').at(-1)!);
+      const status = massive.status ?? 200;
+      const results = Object.entries(massive.closes).map(([T, c]) => ({ T, c }));
+      return { status, json: async () => (status === 200 ? { results } : { status: 'ERROR' }) } as Response;
+    }
     const symbol = url.searchParams.get('symbol')!;
     asked.push(symbol);
     const start = Date.parse(`${url.searchParams.get('start_date')}T00:00:00Z`);
@@ -117,5 +130,79 @@ describe('startPerfJob update run', () => {
     expect(asked).toHaveLength(0);
     const s = n.perfJobStatus();
     expect(s.kind === 'ready' && s.pending).toBe(5);
+  });
+});
+
+describe('startPerfJob update run with a Massive key', () => {
+  const asked: string[] = [];
+  const ledger: PerfLedger = { trades: [trade('2026-01-05', 'HELD', 'BUY', 5)], splits: [] };
+  const prefs = new Map<string, string>();
+
+  beforeEach(() => {
+    asked.length = 0;
+    prefs.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => prefs.get(k) ?? null,
+      setItem: (k: string, v: string) => prefs.set(k, v),
+    });
+    // Friday evening in New York: the free plan doesn't serve Friday's close yet.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-13T22:00:00Z'));
+  });
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    const { clearPrices } = await load();
+    await clearPrices();
+  });
+
+  /** Stores everything up to a week ago through Twelve Data, then updates with Massive answering. */
+  async function update(massive: FakeMassive) {
+    vi.stubGlobal('fetch', fakeFetch(asked));
+    await (await load()).startPerfJob(ledger, 'k', '2026-11-06');
+    asked.length = 0;
+    vi.stubGlobal('fetch', fakeFetch(asked, massive));
+    const n = await load();
+    const { writeMassiveKey } = await import('@/features/experimental/massive');
+    writeMassiveKey('mk');
+    const totals: number[] = [];
+    const stop = n.onPerfStatus((s) => {
+      if (s.kind === 'loading' && totals.at(-1) !== s.total) totals.push(s.total);
+    });
+    await n.startPerfJob(ledger, 'k', TODAY);
+    stop();
+    return { n, totals, status: n.perfJobStatus() };
+  }
+
+  it('one grouped request per missing week updates stored stocks; Twelve Data keeps USD/THB and the benchmarks', async () => {
+    const massive: FakeMassive = { days: [], closes: { HELD: 12, OTHER: 3 } };
+    const { n, totals, status } = await update(massive);
+    expect(massive.days).toEqual(['2026-11-12']);
+    expect(asked.sort()).toEqual(['GLD', 'QQQ', 'SPY', 'USD/THB']);
+    expect(totals).toEqual([5]);
+    expect(status.kind === 'ready' && status.requests).toBe(5);
+    expect(status.kind === 'ready' && status.bulkError).toBeNull();
+    const stored = await n.readSeries('HELD|none');
+    expect(stored?.rows.slice(-2)).toEqual([
+      ['2026-11-02', 10],
+      ['2026-11-09', 12],
+    ]);
+    expect(stored?.fetchedOn).toBe(TODAY);
+  });
+
+  it('a ticker missing from the grouped days falls back to Twelve Data', async () => {
+    const massive: FakeMassive = { days: [], closes: { OTHER: 3 } };
+    const { totals } = await update(massive);
+    expect(asked.sort()).toEqual(['GLD', 'HELD', 'QQQ', 'SPY', 'USD/THB']);
+    // One grouped day (the stored series ends at this week), then the ticker left over joins the Twelve Data count.
+    expect(totals).toEqual([5, 6]);
+  });
+
+  it('a refused key leaves everything to Twelve Data and says so', async () => {
+    const massive: FakeMassive = { days: [], closes: {}, status: 401 };
+    const { status } = await update(massive);
+    expect(massive.days).toHaveLength(1);
+    expect(asked.sort()).toEqual(['GLD', 'HELD', 'QQQ', 'SPY', 'USD/THB']);
+    expect(status.kind === 'ready' && status.bulkError).toBe('KEY');
   });
 });

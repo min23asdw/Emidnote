@@ -16,7 +16,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  'connect-src https://api.twelvedata.com',
+  'connect-src https://api.twelvedata.com https://api.massive.com',
   "form-action 'none'",
   "base-uri 'none'",
   "object-src 'none'",

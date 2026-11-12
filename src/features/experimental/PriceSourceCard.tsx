@@ -5,7 +5,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/formatDate';
-import { clearPriceCache, PER_MINUTE, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
+import { clearPriceCache, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
+import { readMassiveKey, writeMassiveKey } from './massive';
 import { startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
 
 interface PriceSourceCardProps {
@@ -27,6 +28,7 @@ interface PriceSourceCardProps {
 export function PriceSourceCard({ status, ledger, failed, today, locale }: PriceSourceCardProps) {
   const { t } = useTranslation();
   const [apiKey, setApiKey] = useState(readApiKey);
+  const [massiveKey, setMassiveKey] = useState(readMassiveKey);
   const [agreed, setAgreed] = useState(readConsent);
   const [open, setOpen] = useState(false);
   const loading = status.kind === 'loading';
@@ -36,11 +38,11 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   const settled = !!ready && !!readApiKey().trim() && agreed;
   const symbols = ledger ? new Set(ledger.trades.map((x) => x.symbol)).size : 0;
   const canRun = agreed && !!apiKey.trim() && !loading && !!ledger?.trades.length;
-  // The per-minute quota is the wait: the first batch goes out at once, each further one a minute later.
-  const staleNote =
-    ready?.stale && t('exp.stale', { count: ready.pending, min: Math.max(1, Math.ceil(ready.pending / PER_MINUTE)) });
+  const staleNote = ready?.stale && t('exp.stale', { count: ready.pending, min: ready.etaMin });
+  const bulkNote = ready?.bulkError && !ready.fromStore && t(`exp.massive.failed.${ready.bulkError}`);
   const run = () => {
     writeApiKey(apiKey);
+    writeMassiveKey(massiveKey);
     // Fold the key and consent away now: a run with nothing to fetch never shows the progress view.
     setOpen(false);
     if (ledger) void startPerfJob(ledger, apiKey.trim(), today);
@@ -49,7 +51,24 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   const keyAndConsent = (
     <>
       <Step n={settled ? undefined : 1}>
-        <KeyField value={apiKey} onChange={setApiKey} />
+        <div className="space-y-3">
+          <KeyField
+            id="exp-api-key"
+            label={t('exp.key.label')}
+            help={t('exp.key.help')}
+            href="https://twelvedata.com/pricing"
+            value={apiKey}
+            onChange={setApiKey}
+          />
+          <KeyField
+            id="exp-massive-key"
+            label={t('exp.massive.label')}
+            help={t('exp.massive.help')}
+            href="https://massive.com/pricing"
+            value={massiveKey}
+            onChange={setMassiveKey}
+          />
+        </div>
       </Step>
       <Step n={settled ? undefined : 2}>
         <label className="flex items-start gap-2 text-sm">
@@ -102,6 +121,11 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
           </Button>
         </div>
         {ready.stale && <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs">{staleNote}</p>}
+        {bulkNote && (
+          <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs" data-testid="exp-bulk-failed">
+            {bulkNote}
+          </p>
+        )}
         {error && <div className="mx-4 mb-4">{error}</div>}
         <button
           type="button"
@@ -178,24 +202,35 @@ function Step({ n, children }: { n?: number; children: ReactNode }) {
   );
 }
 
-function KeyField({ value, onChange }: { value: string; onChange(v: string): void }) {
+interface KeyFieldProps {
+  /** Also the input's test id. */
+  id: string;
+  label: string;
+  help: string;
+  /** Where to get a free key. */
+  href: string;
+  value: string;
+  onChange(v: string): void;
+}
+
+function KeyField({ id, label, help, href, value, onChange }: KeyFieldProps) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   return (
     <div className="space-y-1">
-      <label htmlFor="exp-api-key" className="block text-sm font-medium">
-        {t('exp.key.label')}
+      <label htmlFor={id} className="block text-sm font-medium">
+        {label}
       </label>
       <div className="relative">
         <input
-          id="exp-api-key"
+          id={id}
           type={shown ? 'text' : 'password'}
           autoComplete="off"
           spellCheck={false}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="h-11 w-full rounded-xl border bg-background ps-3 pe-11"
-          data-testid="exp-api-key"
+          data-testid={id}
         />
         <button
           type="button"
@@ -208,9 +243,9 @@ function KeyField({ value, onChange }: { value: string; onChange(v: string): voi
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t('exp.key.help')}{' '}
-        <a href="https://twelvedata.com/pricing" target="_blank" rel="noreferrer noopener" className="underline">
-          twelvedata.com
+        {help}{' '}
+        <a href={href} target="_blank" rel="noreferrer noopener" className="underline">
+          {new URL(href).hostname}
         </a>
       </p>
     </div>

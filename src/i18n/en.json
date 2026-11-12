@@ -609,7 +609,7 @@
     "title": "Settings",
     "appearance": "Appearance",
     "privacy": "Privacy",
-    "privacyBody": "EmidNote never sends data off this device. Its Content-Security-Policy allows one destination only, api.twelvedata.com, used by the Experimental network use page after you enter an API key and agree; every other connection is blocked. Check it yourself in DevTools → Network.",
+    "privacyBody": "EmidNote never sends data off this device. Its Content-Security-Policy allows two destinations only, api.twelvedata.com and api.massive.com, used by the Experimental network use page after you enter an API key and agree; every other connection is blocked. Check it yourself in DevTools → Network.",
     "cspActive": "CSP is active",
     "cspMissing": "No CSP found (development mode)",
     "data": "Data",
@@ -988,12 +988,23 @@
     "note": {
       "title": "This page uses the network only to fetch historical prices",
       "more": "Details",
-      "body": "When you press the button below, the app sends the tickers you have traded, QQQ, SPY, GLD, USD/THB, a start date and your API key to {{host}} to get weekly closes. No units, amounts, documents or personal data are sent; all calculations stay on this device. Prices are kept on this device (IndexedDB); later runs fetch only the new weeks, at most once a day, and never again for tickers sold out. Every other page still uses no network."
+      "body": "When you press the button below, the app sends the tickers you have traded, QQQ, SPY, GLD, USD/THB, a start date and your API key to {{host}} to get weekly closes. No units, amounts, documents or personal data are sent; all calculations stay on this device. Prices are kept on this device (IndexedDB); later runs fetch only the new weeks, at most once a day, and never again for tickers sold out. With an optional Massive key, updates instead ask api.massive.com for the closes of the whole US market one day at a time, sending only the date and the key, never a ticker. Every other page still uses no network."
     },
     "key": {
       "label": "Twelve Data API key",
       "show": "API key settings",
       "help": "Your own free key (8 symbols a minute, 800 a day), kept in this browser only. Get one at"
+    },
+    "massive": {
+      "label": "Massive API key (optional)",
+      "help": "Makes updates faster: asks for the whole US market's closes one day at a time (one request a week instead of one per ticker), sending only the date and the key, no ticker. Used for tickers already stored and weeks up to 2 years back; the rest stays on Twelve Data. Free key at",
+      "failed": {
+        "KEY": "Massive refused the key, so every ticker was updated through Twelve Data instead.",
+        "LIMIT": "Massive quota reached (5 a minute), so every ticker was updated through Twelve Data instead.",
+        "NETWORK": "Could not reach Massive, so every ticker was updated through Twelve Data instead.",
+        "BAD_RESPONSE": "Massive answered in an unknown format, so every ticker was updated through Twelve Data instead.",
+        "UNAVAILABLE": "The Massive plan doesn't cover the days needed, so every ticker was updated through Twelve Data instead."
+      }
     },
     "card": {
       "setupTitle": "Connect market prices",
@@ -1005,7 +1016,7 @@
       "showKey": "Show key",
       "hideKey": "Hide key"
     },
-    "consent": "I agree to send about {{n}} ticker symbols to Twelve Data to fetch historical prices",
+    "consent": "I agree to send about {{n}} ticker symbols to Twelve Data to fetch historical prices (and only dates to Massive, if its key is set)",
     "run": "Fetch prices and draw",
     "update": "Update prices",
     "fromStore": "Drawn from prices stored on this device (no network used).",

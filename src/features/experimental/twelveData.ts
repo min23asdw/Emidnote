@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ISODate } from '@/domain/types';
 import { readPref, writePref } from '@/lib/safeStorage';
 import { mondayOf } from '@/domain/performance';
+import { perMinuteLimiter } from './rateLimit';
 import { clearPrices, readSeries, writeSeries, type PriceSeriesRow } from './priceStore';
 
 /**
@@ -14,7 +15,6 @@ import { clearPrices, readSeries, writeSeries, type PriceSeriesRow } from './pri
 
 export const TWELVE_DATA_ORIGIN = 'https://api.twelvedata.com';
 export const PER_MINUTE = 8;
-const MINUTE_MS = 60_000;
 const KEY_PREF = 'emidnote.experimental.twelveDataKey';
 
 export type Adjust = 'none' | 'splits';
@@ -67,13 +67,32 @@ export function planFetch(
   return { kind: 'fetch', start: last };
 }
 
-/** Whether `weeklyCloses` with these options would send a request (the store doesn't cover what is needed). */
-export async function needsRequest(
+/**
+ * What `weeklyCloses` with these options would ask for: null when the store covers it, else the first week to fetch
+ * and whether that is an update of a stored series (rather than its whole history).
+ */
+export async function pendingFetch(
   symbol: string,
   o: Pick<FetchOptions, 'from' | 'needUntil' | 'today' | 'adjust'>,
-): Promise<boolean> {
+): Promise<{ start: ISODate; update: boolean } | null> {
   const stored = await readSeries(seriesKey(symbol, o.adjust));
-  return planFetch(stored, o.from, o.needUntil, o.today).kind === 'fetch';
+  const plan = planFetch(stored, o.from, o.needUntil, o.today);
+  if (plan.kind === 'stored') return null;
+  return { start: plan.start, update: !!stored?.rows.length && plan.start !== o.from };
+}
+
+/** Rows from elsewhere (Massive) merged into a stored series by week, the fresh close winning; marked fetched today. */
+export async function storeWeeks(
+  symbol: string,
+  adjust: Adjust,
+  fresh: WeeklyRows,
+  today: ISODate,
+): Promise<WeeklyRows> {
+  const key = seriesKey(symbol, adjust);
+  const stored = await readSeries(key);
+  const rows = [...new Map([...(stored?.rows ?? []), ...fresh])].sort((a, b) => a[0].localeCompare(b[0]));
+  await writeSeries({ key, from: stored?.from ?? fresh[0]![0], fetchedOn: today, rows });
+  return rows;
 }
 
 /** Stored rows before `start`, then the fresh ones (the newest stored week is replaced by its final close). */
@@ -85,36 +104,8 @@ export async function clearPriceCache(): Promise<void> {
   await clearPrices();
 }
 
-/** Requests sent in the last minute; the free plan refuses the 9th. */
-let sent: number[] = [];
-const wait = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason);
-    const onAbort = () => {
-      clearTimeout(id);
-      reject(signal!.reason);
-    };
-    const id = setTimeout(() => {
-      signal?.removeEventListener('abort', onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener('abort', onAbort, { once: true });
-  });
-
-async function slot(signal?: AbortSignal, onWait?: (ms: number) => void): Promise<void> {
-  for (;;) {
-    signal?.throwIfAborted();
-    const now = Date.now();
-    sent = sent.filter((t) => now - t < MINUTE_MS);
-    if (sent.length < PER_MINUTE) {
-      sent = [...sent, now];
-      return;
-    }
-    const ms = MINUTE_MS - (now - sent[0]!) + 250;
-    onWait?.(ms);
-    await wait(ms, signal);
-  }
-}
+/** The free plan refuses the 9th request in a minute. */
+const slot = perMinuteLimiter(PER_MINUTE);
 
 export function parseResponse(body: unknown): WeeklyRows {
   const ok = okSchema.safeParse(body);

@@ -36,6 +36,10 @@ export type PerfStatus =
       stale: boolean;
       /** fromStore: how many tickers "update prices" would ask the provider for (0 after a fetch). */
       pending: number;
+      /** fromStore: rough minutes "update prices" would take. */
+      etaMin: number;
+      /** A Massive key is set but its grouped update failed; Twelve Data fetched those tickers instead. */
+      bulkError: 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE' | null;
     }
   | { kind: 'error'; error: PerfErrorKind; message: string };
 

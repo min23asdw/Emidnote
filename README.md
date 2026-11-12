@@ -71,12 +71,13 @@ flowchart LR
 
   app -->|คุณกดส่งออกเอง| out["Excel / PDF / ไฟล์สำรอง"]
   app -.->|"เฉพาะเมื่อเปิดใช้เอง:<br/>ชื่อหุ้น + วันที่"| td["api.twelvedata.com<br/>(หน้า Experimental)"]
+  app -.->|"เฉพาะเมื่อใส่ key เอง (ไม่บังคับ):<br/>วันที่เท่านั้น"| ms["api.massive.com<br/>(อัปเดตราคา)"]
   app -.->|"ถูก CSP บล็อก"| other["เว็บอื่นทุกเว็บ"]
 ```
 
 - **ไม่มีเซิร์ฟเวอร์ของผู้พัฒนา** แอปเป็นไฟล์ HTML/JS แบบ static จะเปิดจากโฮสต์ไหนหรือรันในเครื่องเองก็ได้
 - **รหัสผ่าน PDF** (วันเกิดของคุณ) อยู่ในหน่วยความจำระหว่างนำเข้าเท่านั้น ไม่ถูกบันทึกลงเครื่อง
-- **ข้อยกเว้นเดียว** คือหน้า _Experimental network use_ ซึ่งปิดไว้เป็นค่าเริ่มต้น ถ้าคุณใส่ API key ของ Twelve Data เองและกดยอมรับ แอปจะส่ง**ชื่อหุ้นกับวันที่เริ่มต้น**ไปขอราคาปิดรายสัปดาห์ ไม่ส่งจำนวนหุ้น ยอดเงิน หรือข้อมูลส่วนตัว
+- **ข้อยกเว้นเดียว** คือหน้า _Experimental network use_ ซึ่งปิดไว้เป็นค่าเริ่มต้น ถ้าคุณใส่ API key ของ Twelve Data เองและกดยอมรับ แอปจะส่ง**ชื่อหุ้นกับวันที่เริ่มต้น**ไปขอราคาปิดรายสัปดาห์ ไม่ส่งจำนวนหุ้น ยอดเงิน หรือข้อมูลส่วนตัว ถ้าใส่ key ของ Massive ไว้ด้วย (ไม่บังคับ) การอัปเดตจะส่งไปแค่**วันที่**เพื่อขอราคาปิดของหุ้นสหรัฐทั้งตลาด ไม่ส่งชื่อหุ้น
 - ลิงก์ภายนอก (GitHub, Ko-fi, Gmail) เปิดเมื่อคุณกดเองเท่านั้น
 
 รายละเอียดเต็มอยู่ในหน้า **ความเป็นส่วนตัวและข้อตกลง** ในแอป (`/legal`) และใน [`src/i18n/legal.th.json`](src/i18n/legal.th.json)
@@ -89,7 +90,7 @@ flowchart LR
 เปิดแอป กด <kbd>F12</kbd> → แท็บ **Network** แล้วลองนำเข้าไฟล์ จะเห็นว่าไม่มี request ออกไปนอกเว็บของแอปเลย
 
 **2. ดู Content-Security-Policy**
-หน้า **ตั้งค่า → ความเป็นส่วนตัว** แสดง CSP ที่เบราว์เซอร์บังคับใช้อยู่ ปลายทางเดียวที่อนุญาตใน `connect-src` คือ `api.twelvedata.com`
+หน้า **ตั้งค่า → ความเป็นส่วนตัว** แสดง CSP ที่เบราว์เซอร์บังคับใช้อยู่ ปลายทางที่อนุญาตใน `connect-src` มีแค่ `api.twelvedata.com` และ `api.massive.com`
 
 <p align="center"><img src="docs/images/settings.png" alt="หน้าตั้งค่าแสดง Content-Security-Policy" width="760" /></p>
 
@@ -99,12 +100,13 @@ flowchart LR
 grep -rnE "fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource" src
 ```
 
-จะเจอแค่ 2 ที่:
+จะเจอแค่ 3 ที่:
 
-| ไฟล์                                                                                 | ทำอะไร                                                                                              |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| [`src/features/experimental/twelveData.ts`](src/features/experimental/twelveData.ts) | ขอราคาหุ้นจาก Twelve Data (เฉพาะเมื่อคุณเปิดใช้) ส่งแบบ `credentials: 'omit'` และ `no-referrer`     |
-| [`src/workers/cspProbe.worker.ts`](src/workers/cspProbe.worker.ts)                   | ลอง fetch `data:` URL ในเครื่อง เพื่อทดสอบว่า CSP บังคับใช้กับ worker หรือไม่ ไม่ได้ออกอินเทอร์เน็ต |
+| ไฟล์                                                                                 | ทำอะไร                                                                                                 |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| [`src/features/experimental/twelveData.ts`](src/features/experimental/twelveData.ts) | ขอราคาหุ้นจาก Twelve Data (เฉพาะเมื่อคุณเปิดใช้) ส่งแบบ `credentials: 'omit'` และ `no-referrer`        |
+| [`src/features/experimental/massive.ts`](src/features/experimental/massive.ts)       | ขอราคาปิดหุ้นสหรัฐทั้งตลาดรายวันจาก Massive (เฉพาะเมื่อใส่ key เอง) ส่งแค่วันที่กับ key ไม่ส่งชื่อหุ้น |
+| [`src/workers/cspProbe.worker.ts`](src/workers/cspProbe.worker.ts)                   | ลอง fetch `data:` URL ในเครื่อง เพื่อทดสอบว่า CSP บังคับใช้กับ worker หรือไม่ ไม่ได้ออกอินเทอร์เน็ต    |
 
 **4. ดู test ที่คอยเฝ้า**
 [`tests/e2e/privacy.spec.ts`](tests/e2e/privacy.spec.ts) เปิดแอปใน Chrome จริงแล้วดักทุก request ถ้ามี request ไหนออกไปนอก origin ของแอป test จะล้ม

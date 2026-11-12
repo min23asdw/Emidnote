@@ -42,7 +42,7 @@ test('ships a CSP that blocks network connections', async ({ page }) => {
   await page.goto('/');
   const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   // The one exception: the opt-in Experimental network page may reach Twelve Data, nothing else.
-  expect(csp).toContain('connect-src https://api.twelvedata.com;');
+  expect(csp).toContain('connect-src https://api.twelvedata.com https://api.massive.com;');
   expect(csp).toContain("default-src 'self'");
   const blocked = await page.evaluate(async () => {
     try {
