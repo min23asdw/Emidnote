@@ -1001,6 +1001,7 @@
       "readyTitle": "Prices up to the week of {{date}}",
       "readyMeta": "{{priced}} tickers priced · stored on this device",
       "noNetwork": "no network used this time",
+      "usedNetwork": "{{count}} fetched this time",
       "showKey": "Show key",
       "hideKey": "Hide key"
     },
@@ -1008,7 +1009,7 @@
     "run": "Fetch prices and draw",
     "update": "Update prices",
     "fromStore": "Drawn from prices stored on this device (no network used).",
-    "stale": "Newer weeks are missing; “Update prices” fetches just those.",
+    "stale": "{{count}} tickers are missing newer weeks (only ones still held, plus the benchmarks); “Update prices” takes about {{min}} min.",
     "cancel": "Stop",
     "clearCache": "Clear stored prices",
     "progress": "{{done}}/{{total}} fetched · fetching {{symbol}}",
@@ -1050,7 +1051,7 @@
     },
     "stage": {
       "title": "Fetching price history",
-      "done": "done",
+      "done": "fetched",
       "fetching": "Fetching {{symbol}}",
       "hint": "Weekly closes, stored on this device as they arrive",
       "background": "Feel free to leave this page; fetching carries on in the background",

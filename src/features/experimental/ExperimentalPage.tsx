@@ -52,6 +52,12 @@ export function ExperimentalPage() {
       void startPerfJob(ledger, '', today, { storedOnly: true });
     }
   }, [ledger, today]);
+  // Every series is stored as it arrives: a cancelled update falls back to the charts drawn from the store (user
+  // feedback: cancelling looked like it threw away everything fetched before).
+  const cancel = () => {
+    cancelPerfJob();
+    if (ledger?.trades.length) void startPerfJob(ledger, '', today, { storedOnly: true });
+  };
   const colors = useLiveQuery(async () => resolveColors(await readColorStore(getRealDb()))) ?? {};
   const loading = status.kind === 'loading';
   const chart = status.kind === 'ready' && status.result ? { r: status.result, theme, locale, phone, colors } : null;
@@ -73,7 +79,7 @@ export function ExperimentalPage() {
         </details>
       </div>
 
-      {loading && <FetchStage status={status} onCancel={cancelPerfJob} />}
+      {loading && <FetchStage status={status} onCancel={cancel} />}
 
       <PriceSourceCard status={status} ledger={ledger} failed={failed} today={today} locale={locale} />
 

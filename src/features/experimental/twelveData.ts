@@ -13,7 +13,7 @@ import { clearPrices, readSeries, writeSeries, type PriceSeriesRow } from './pri
  */
 
 export const TWELVE_DATA_ORIGIN = 'https://api.twelvedata.com';
-const PER_MINUTE = 8;
+export const PER_MINUTE = 8;
 const MINUTE_MS = 60_000;
 const KEY_PREF = 'emidnote.experimental.twelveDataKey';
 
@@ -65,6 +65,15 @@ export function planFetch(
   // The last week needed has closed and is stored: nothing newer matters.
   if (last >= mondayOf(needUntil) && mondayOf(needUntil) < mondayOf(today)) return { kind: 'stored' };
   return { kind: 'fetch', start: last };
+}
+
+/** Whether `weeklyCloses` with these options would send a request (the store doesn't cover what is needed). */
+export async function needsRequest(
+  symbol: string,
+  o: Pick<FetchOptions, 'from' | 'needUntil' | 'today' | 'adjust'>,
+): Promise<boolean> {
+  const stored = await readSeries(seriesKey(symbol, o.adjust));
+  return planFetch(stored, o.from, o.needUntil, o.today).kind === 'fetch';
 }
 
 /** Stored rows before `start`, then the fresh ones (the newest stored week is replaced by its final close). */
@@ -139,8 +148,6 @@ export interface FetchOptions {
   onRequest?: () => void;
   /** Use only what is stored, never the network (drawing the page on arrival). */
   storedOnly?: boolean;
-  /** storedOnly: called when the stored series is missing newer weeks (an update would fetch them). */
-  onStale?: () => void;
 }
 
 async function request(symbol: string, start: ISODate, o: FetchOptions): Promise<WeeklyRows> {
@@ -176,7 +183,6 @@ export async function weeklyCloses(symbol: string, o: FetchOptions): Promise<Wee
   const stored = await readSeries(key);
   const plan = planFetch(stored, o.from, o.needUntil, o.today);
   if (o.storedOnly) {
-    if (plan.kind === 'fetch') o.onStale?.();
     if (!stored || stored.missing || !stored.rows.length) throw new PriceError('NOT_FOUND', symbol);
     return stored.rows;
   }

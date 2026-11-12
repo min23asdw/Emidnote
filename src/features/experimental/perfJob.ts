@@ -1,10 +1,10 @@
 import { mondayOf, weeklyPerformance, type PerfSplit, type PerfTrade } from '@/domain/performance';
 import type { ISODate } from '@/domain/types';
 import { perfAnalytics } from '@/domain/perfAnalytics';
-import { PriceError, weeklyCloses, type WeeklyRows } from './twelveData';
+import { needsRequest, PriceError, weeklyCloses, type Adjust, type WeeklyRows } from './twelveData';
 import { getController, setController, setPerfStatus as set, type TrailItem } from './perfJobStore';
 
-export { cancelPerfJob, markPerfSeen, perfJobStatus, usePerfJob, type PerfStatus } from './perfJobStore';
+export { cancelPerfJob, markPerfSeen, onPerfStatus, perfJobStatus, usePerfJob, type PerfStatus } from './perfJobStore';
 
 /**
  * The price fetch as one app-wide job: it lives in this module, not in the page, so it keeps going while the user
@@ -22,24 +22,72 @@ export interface PerfLedger {
   splits: PerfSplit[];
 }
 
-/** Each ticker's last needed day: today while any is held, else its last trade (prices after that never matter). */
-function heldUntil(ledger: PerfLedger, today: ISODate): Map<string, ISODate> {
+/**
+ * Each ticker's last needed day: today while any is held, else its last trade (prices after that never matter).
+ * Units are replayed with splits the way `weeklyPerformance` does: a split applies to the units held on its day,
+ * before that day's trades, so a reverse split then a full sale ends the holding, and a split then a partial sale
+ * does not.
+ */
+export function heldUntil(ledger: PerfLedger, today: ISODate): Map<string, ISODate> {
+  type Event = { date: ISODate; symbol: string } & ({ ratio: number } | { delta: number });
+  const events: Event[] = [
+    ...ledger.splits.map((s) => ({ date: s.date, symbol: s.symbol, ratio: s.ratio })),
+    ...ledger.trades.map((t) => ({
+      date: t.date,
+      symbol: t.symbol,
+      delta: (t.type === 'SEL' || t.type === 'OUT' ? -1 : 1) * t.units,
+    })),
+  ].sort((a, b) => a.date.localeCompare(b.date) || Number('delta' in a) - Number('delta' in b));
   const units = new Map<string, number>();
   const last = new Map<string, ISODate>();
-  for (const t of ledger.trades) {
-    const sign = t.type === 'SEL' || t.type === 'OUT' ? -1 : 1;
-    units.set(t.symbol, (units.get(t.symbol) ?? 0) + sign * t.units);
-    if (t.date > (last.get(t.symbol) ?? '')) last.set(t.symbol, t.date);
+  for (const e of events) {
+    const u = units.get(e.symbol) ?? 0;
+    if ('ratio' in e) {
+      units.set(e.symbol, u * e.ratio);
+      continue;
+    }
+    units.set(e.symbol, Math.max(0, u + e.delta));
+    if (e.date > (last.get(e.symbol) ?? '')) last.set(e.symbol, e.date);
   }
-  // A split multiplies units: it never turns a position that is still held into nothing, or the reverse.
   return new Map([...last].map(([s, d]) => [s, (units.get(s) ?? 0) > 1e-6 ? today : d]));
 }
 
 const toMap = (rows: WeeklyRows) => new Map(rows.map(([d, c]) => [mondayOf(d), c]));
 
+interface PriceJob {
+  symbol: string;
+  adjust: Adjust;
+  needUntil: ISODate;
+  /** The store doesn't cover it: a request goes out. */
+  net: boolean;
+}
+
+/** The first Monday any trade needs. */
+const firstWeek = (ledger: PerfLedger): ISODate =>
+  mondayOf(ledger.trades.reduce((m, t) => (t.date < m ? t.date : m), ledger.trades[0]!.date));
+
+/** Every series the result needs, each marked with whether the store already covers it. */
+async function planJobs(ledger: PerfLedger, symbols: string[], today: ISODate): Promise<PriceJob[]> {
+  const from = firstWeek(ledger);
+  const until = heldUntil(ledger, today);
+  const wanted: Omit<PriceJob, 'net'>[] = [
+    { symbol: FX_SYMBOL, adjust: 'none', needUntil: today },
+    ...BENCHMARKS.map((symbol) => ({ symbol, adjust: 'splits' as const, needUntil: today })),
+    ...symbols.map((symbol) => ({ symbol, adjust: 'none' as const, needUntil: until.get(symbol) ?? today })),
+  ];
+  return Promise.all(
+    wanted.map(async (j) => ({
+      ...j,
+      net: await needsRequest(j.symbol, { from, needUntil: j.needUntil, today, adjust: j.adjust }),
+    })),
+  );
+}
+
 /**
  * `storedOnly`: draw from what IndexedDB holds, with no request and no progress view (the page does this on arrival,
- * so charts are there without pressing the button). Stays idle when nothing is stored yet.
+ * so charts are there without pressing the button), and count what an update would ask for. Stays idle when nothing
+ * is stored yet. Otherwise the series the store covers are read first, then the progress view counts only the
+ * requests (user feedback: a ring over every ticker looked like a full refetch).
  */
 export async function startPerfJob(
   ledger: PerfLedger,
@@ -52,23 +100,21 @@ export async function startPerfJob(
   const ctl = new AbortController();
   setController(ctl);
   const mine = () => getController() === ctl;
-  const from = mondayOf(ledger.trades.reduce((m, t) => (t.date < m ? t.date : m), ledger.trades[0]!.date));
+  const from = firstWeek(ledger);
   const symbols = [...new Set(ledger.trades.map((t) => t.symbol))].sort();
-  const until = heldUntil(ledger, today);
-  const jobs: { symbol: string; adjust: 'none' | 'splits'; needUntil: ISODate }[] = [
-    { symbol: FX_SYMBOL, adjust: 'none', needUntil: today },
-    ...BENCHMARKS.map((symbol) => ({ symbol, adjust: 'splits' as const, needUntil: today })),
-    ...symbols.map((symbol) => ({ symbol, adjust: 'none' as const, needUntil: until.get(symbol) ?? today })),
-  ];
   const got = new Map<string, WeeklyRows>();
-  let trail: TrailItem[] = [];
+  let pending = 0;
   let requests = 0;
-  let stale = false;
-  const progress = (i: number, waitUntil: number | null) => {
-    if (!mine() || storedOnly) return;
-    set({ kind: 'loading', done: i, total: jobs.length, current: jobs[i]!.symbol, waitUntil, trail });
-  };
   try {
+    const planned = await planJobs(ledger, symbols, today);
+    pending = planned.filter((j) => j.net).length;
+    const jobs = storedOnly ? planned : [...planned.filter((j) => !j.net), ...planned.filter((j) => j.net)];
+    const firstNet = jobs.length - pending;
+    let trail: TrailItem[] = [];
+    const progress = (i: number, waitUntil: number | null) => {
+      if (!mine() || storedOnly || i < firstNet) return;
+      set({ kind: 'loading', done: i - firstNet, total: pending, current: jobs[i]!.symbol, waitUntil, trail });
+    };
     for (const [i, job] of jobs.entries()) {
       progress(i, null);
       let source: TrailItem['source'] = 'STORED';
@@ -81,14 +127,10 @@ export async function startPerfJob(
           adjust: job.adjust,
           signal: ctl.signal,
           storedOnly,
-          onStale: () => {
-            stale = true;
-          },
           onWait: (ms) => progress(i, Date.now() + ms),
           onRequest: () => {
             source = 'NET';
             requests++;
-            progress(i, null);
           },
         });
         got.set(job.symbol, rows);
@@ -97,7 +139,7 @@ export async function startPerfJob(
         if (!(e instanceof PriceError && e.kind === 'NOT_FOUND')) throw e;
         source = 'MISSING';
       }
-      trail = [...trail, { symbol: job.symbol, source }].slice(-TRAIL);
+      if (job.net) trail = [...trail, { symbol: job.symbol, source }].slice(-TRAIL);
     }
   } catch (e) {
     if (ctl.signal.aborted || !mine()) return;
@@ -122,5 +164,15 @@ export async function startPerfJob(
     until: mondayOf(today),
   });
   const analytics = result ? perfAnalytics({ trades: ledger.trades, splits: ledger.splits, result }) : null;
-  set({ kind: 'ready', result, analytics, requests, seen: storedOnly, fromStore: storedOnly, stale });
+  const left = storedOnly ? pending : 0;
+  set({
+    kind: 'ready',
+    result,
+    analytics,
+    requests,
+    seen: storedOnly,
+    fromStore: storedOnly,
+    stale: left > 0,
+    pending: left,
+  });
 }

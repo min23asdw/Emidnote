@@ -34,6 +34,8 @@ export type PerfStatus =
       fromStore: boolean;
       /** fromStore: some series lack newer weeks; "update prices" would fetch them. */
       stale: boolean;
+      /** fromStore: how many tickers "update prices" would ask the provider for (0 after a fetch). */
+      pending: number;
     }
   | { kind: 'error'; error: PerfErrorKind; message: string };
 
@@ -56,8 +58,15 @@ export function setPerfStatus(next: PerfStatus): void {
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
-  return () => listeners.delete(l);
+  return () => {
+    listeners.delete(l);
+  };
 };
+
+/** Listen to every status change (tests watch the progress this way). Returns the unsubscribe. */
+export function onPerfStatus(listener: (s: PerfStatus) => void): () => void {
+  return subscribe(() => listener(status));
+}
 
 export const usePerfJob = (): PerfStatus => useSyncExternalStore(subscribe, () => status);
 export const perfJobStatus = (): PerfStatus => status;

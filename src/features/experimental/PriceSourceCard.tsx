@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/formatDate';
-import { clearPriceCache, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
+import { clearPriceCache, PER_MINUTE, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
 import { startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
 
 interface PriceSourceCardProps {
@@ -36,8 +36,13 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   const settled = !!ready && !!readApiKey().trim() && agreed;
   const symbols = ledger ? new Set(ledger.trades.map((x) => x.symbol)).size : 0;
   const canRun = agreed && !!apiKey.trim() && !loading && !!ledger?.trades.length;
+  // The per-minute quota is the wait: the first batch goes out at once, each further one a minute later.
+  const staleNote =
+    ready?.stale && t('exp.stale', { count: ready.pending, min: Math.max(1, Math.ceil(ready.pending / PER_MINUTE)) });
   const run = () => {
     writeApiKey(apiKey);
+    // Fold the key and consent away now: a run with nothing to fetch never shows the progress view.
+    setOpen(false);
     if (ledger) void startPerfJob(ledger, apiKey.trim(), today);
   };
 
@@ -89,14 +94,14 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
             <p className="font-medium">{t('exp.card.readyTitle', { date: formatDate(last, locale) })}</p>
             <p className="text-xs text-muted-foreground" data-testid={ready.fromStore ? 'exp-from-store' : undefined}>
               {t('exp.card.readyMeta', { priced: Object.keys(r.market).length })}
-              {ready.fromStore && ` · ${t('exp.card.noNetwork')}`}
+              {` · ${ready.fromStore ? t('exp.card.noNetwork') : t('exp.card.usedNetwork', { count: ready.requests })}`}
             </p>
           </div>
           <Button className="w-full sm:w-auto" disabled={!canRun} onClick={run} data-testid="exp-run">
             <RefreshCw className="size-4" aria-hidden /> {t('exp.update')}
           </Button>
         </div>
-        {ready.stale && <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs">{t('exp.stale')}</p>}
+        {ready.stale && <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs">{staleNote}</p>}
         {error && <div className="mx-4 mb-4">{error}</div>}
         <button
           type="button"
@@ -145,7 +150,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
       {ready && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-muted-foreground" data-testid={ready.fromStore ? 'exp-from-store' : undefined}>
-            {t('exp.fromStore')} {ready.stale && t('exp.stale')}
+            {t('exp.fromStore')} {ready.stale && staleNote}
           </p>
           <Button variant="ghost" size="sm" onClick={() => void clearPriceCache()}>
             {t('exp.clearCache')}

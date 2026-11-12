@@ -103,3 +103,20 @@ test('keeps fetching on other pages, with a progress pill that leads back to the
   await nav.getByRole('link', { name: 'ภาพรวม', exact: true }).click();
   await expect(pill).toHaveCount(0);
 });
+
+test('cancelling an update keeps what was fetched and draws from it', async ({ page }) => {
+  const asked = await stubTwelveData(page, 300);
+  await importAndOpen(page);
+  await page.getByTestId('exp-api-key').fill('test-key');
+  await page.getByTestId('exp-consent').check();
+  await page.getByTestId('exp-run').click();
+  await expect(page.getByTestId('exp-stage')).toBeVisible();
+  await expect.poll(() => asked.length).toBeGreaterThan(5);
+  await page.getByTestId('exp-cancel').click();
+
+  await expect(page.getByTestId('exp-stage')).toHaveCount(0);
+  // The series stored before the cancel are drawn at once, without asking again.
+  const before = asked.length;
+  await expect(page.getByTestId('exp-from-store')).toBeVisible();
+  expect(asked.length).toBe(before);
+});

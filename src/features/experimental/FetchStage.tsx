@@ -176,6 +176,7 @@ export function FetchStage({ status, onCancel }: { status: Loading; onCancel: ()
         <button
           type="button"
           onClick={onCancel}
+          data-testid="exp-cancel"
           className="fs-chip mt-8 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium hover:opacity-80"
         >
           <X className="size-4" aria-hidden /> {t('exp.cancel')}
