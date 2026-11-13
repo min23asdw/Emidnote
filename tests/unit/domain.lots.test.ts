@@ -362,6 +362,30 @@ describe('edge cases', () => {
     });
     expect(runLedger({ transactions: [sell, buy], method: 'FIFO' }).warnings).toEqual([]);
   });
+
+  /*
+   * Several buys of one stock on one day: the oldest is the one ordered first. Dime's order number is a 6-digit
+   * counter that wraps at 1,000,000 (owner's files: one day never spans more than 350k numbers), so 998000 → 999500
+   * → 000700 is one morning in that order, not 000700 first.
+   */
+  const sameDayBuy = (id: string, orderId: string, price: string) => ({
+    ...tx({ id, date: '2025-05-02', type: 'BUY', symbol: 'MSFT', units: '1', gross: [price, '0'] }),
+    orderId,
+  });
+  const sameDaySell = tx({ id: 's', date: '2025-05-09', type: 'SEL', symbol: 'MSFT', units: '1', gross: ['5', '0'] });
+
+  it('on one day, buys are used in order-number order, across the counter wrap', () => {
+    const buys = [sameDayBuy('a', '000700', '3.00'), sameDayBuy('b', '999500', '2.00'), sameDayBuy('c', '998000', '1.00')];
+    const r = runLedger({ transactions: [...buys, sameDaySell], method: 'FIFO' });
+    expect(r.lots.map((l) => l.id)).toEqual(['lot:c', 'lot:b', 'lot:a']);
+    expect(r.matches.map((m) => m.lotId)).toEqual(['lot:c']);
+  });
+
+  it('on one day, order numbers that are not 6 digits fall back to the stable id order', () => {
+    const buys = [sameDayBuy('b', 'X-2', '2.00'), sameDayBuy('a', 'X-1', '1.00')];
+    const r = runLedger({ transactions: [...buys, sameDaySell], method: 'FIFO' });
+    expect(r.lots.map((l) => l.id)).toEqual(['lot:a', 'lot:b']);
+  });
 });
 
 /** Random trade sequences for one ticker: integers of 1/10,000,000 units, like Dime's 7 places. */

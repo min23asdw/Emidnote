@@ -152,13 +152,60 @@ const CLOSES = new Set<TxType>(['SEL', 'EXP']);
 
 export const positionKey = (market: Market, symbol: string): string => `${market}|${symbol}`;
 
-/** Chronological, and on one day openings before closings: a sale can't use shares bought later that day otherwise. */
+/**
+ * Dime's order number is a 6-digit counter that wraps at 1,000,000 (owner's files: one trading day never spans more
+ * than ~350k numbers, and 215 of 221 consecutive trading days move forward). Within one day the orders therefore run
+ * from just after the largest gap between their numbers, around the circle.
+ */
+const ORDER_COUNTER = 1_000_000;
+const COUNTER_ID = /^\d{6}$/;
+
+/** Position of each counter-style order number within its own trade date and market (0 = placed first). */
+function sameDayOrderRanks(txs: readonly Transaction[]): Map<string, number> {
+  const groups = new Map<string, Set<number>>();
+  for (const t of txs) {
+    if (!COUNTER_ID.test(t.orderId)) continue;
+    const key = `${t.market}|${t.tradeDate}`;
+    groups.set(key, (groups.get(key) ?? new Set()).add(Number(t.orderId)));
+  }
+  const ranks = new Map<string, number>();
+  for (const [key, set] of groups) {
+    const ids = [...set].sort((a, b) => a - b);
+    // The day starts right after the widest forward gap (the wrap from 999999 to 000000 when the day crosses it).
+    let start = ids[0]!;
+    let widest = -1;
+    ids.forEach((id, i) => {
+      const next = ids[(i + 1) % ids.length]!;
+      const gap = (next - id + ORDER_COUNTER) % ORDER_COUNTER || ORDER_COUNTER;
+      if (gap > widest) {
+        widest = gap;
+        start = next;
+      }
+    });
+    for (const id of ids) ranks.set(`${key}|${id}`, (id - start + ORDER_COUNTER) % ORDER_COUNTER);
+  }
+  return ranks;
+}
+
+/**
+ * Chronological, and on one day openings before closings: a sale can't use shares bought later that day otherwise.
+ * Several openings on one day go in the order they were placed (order number), so FIFO names the right purchase and
+ * invoice as the cost of a sale; rows without a counter-style number keep the stable id order.
+ */
 function chronological(txs: readonly Transaction[]): Transaction[] {
   const rank = (t: Transaction) => (OPENS.has(t.type) ? 0 : 1);
+  const placed = sameDayOrderRanks(txs);
+  const orderRank = (t: Transaction) => placed.get(`${t.market}|${t.tradeDate}|${Number(t.orderId)}`);
+  const byOrder = (a: Transaction, b: Transaction) => {
+    const ra = orderRank(a);
+    const rb = orderRank(b);
+    return ra === undefined || rb === undefined ? 0 : ra - rb;
+  };
   return [...txs].sort(
     (a, b) =>
       a.tradeDate.localeCompare(b.tradeDate) ||
       rank(a) - rank(b) ||
+      byOrder(a, b) ||
       a.settlementDate.localeCompare(b.settlementDate) ||
       a.id.localeCompare(b.id),
   );
