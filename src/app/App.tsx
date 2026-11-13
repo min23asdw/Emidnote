@@ -4,33 +4,26 @@ import { Layout } from './Layout';
 import { NeedsDocuments } from './NeedsDocuments';
 import { VaultGate } from './VaultGate';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
+import { ChartLoader } from '@/components/ChartLoader';
+import * as load from './routeLoaders';
 
 /**
  * Routes other than the Dashboard load on first visit, so the first paint doesn't parse the table, review, import
- * and backup code (TanStack Table, zod, …). Everything is precached by the service worker, so it works offline.
+ * and backup code (TanStack Table, zod, …). They are also fetched ahead of time (routeLoaders.ts: when idle, and on
+ * hover or touch of a nav link), and everything is precached by the service worker, so it works offline.
  */
-const ImportPage = lazy(() => import('@/features/import/ImportPage').then((m) => ({ default: m.ImportPage })));
-const TransactionsPage = lazy(() =>
-  import('@/features/transactions/TransactionsPage').then((m) => ({ default: m.TransactionsPage })),
-);
-const ReviewPage = lazy(() => import('@/features/review/ReviewPage').then((m) => ({ default: m.ReviewPage })));
-import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
-const TaxPage = lazy(() => import('@/features/tax/TaxPage').then((m) => ({ default: m.TaxPage })));
-const GmailGuidePage = lazy(() =>
-  import('@/features/import/guide/GmailGuidePage').then((m) => ({ default: m.GmailGuidePage })),
-);
-const OutlookGuidePage = lazy(() =>
-  import('@/features/import/guide/OutlookGuidePage').then((m) => ({ default: m.OutlookGuidePage })),
-);
-const ExperimentalPage = lazy(() =>
-  import('@/features/experimental/ExperimentalPage').then((m) => ({ default: m.ExperimentalPage })),
-);
-const LegalPage = lazy(() => import('@/features/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
-const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+const ImportPage = lazy(() => load.loadImport().then((m) => ({ default: m.ImportPage })));
+const TransactionsPage = lazy(() => load.loadTransactions().then((m) => ({ default: m.TransactionsPage })));
+const ReviewPage = lazy(() => load.loadReview().then((m) => ({ default: m.ReviewPage })));
+const TaxPage = lazy(() => load.loadTax().then((m) => ({ default: m.TaxPage })));
+const GmailGuidePage = lazy(() => load.loadGmailGuide().then((m) => ({ default: m.GmailGuidePage })));
+const OutlookGuidePage = lazy(() => load.loadOutlookGuide().then((m) => ({ default: m.OutlookGuidePage })));
+const ExperimentalPage = lazy(() => load.loadExperimental().then((m) => ({ default: m.ExperimentalPage })));
+const LegalPage = lazy(() => load.loadLegal().then((m) => ({ default: m.LegalPage })));
+const SettingsPage = lazy(() => load.loadSettings().then((m) => ({ default: m.SettingsPage })));
 
-const page = (node: ReactNode) => (
-  <Suspense fallback={<div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />}>{node}</Suspense>
-);
+const page = (node: ReactNode) => <Suspense fallback={<ChartLoader />}>{node}</Suspense>;
 
 // Spec §10.1 information architecture.
 const router = createBrowserRouter([

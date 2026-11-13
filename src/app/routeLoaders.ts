@@ -1,0 +1,80 @@
+/**
+ * The lazy pages' imports, shared by the router (App.tsx) and prefetching, so a page fetched ahead of time is the one
+ * the router renders. The browser keeps each module after its first import, so calling a loader twice costs nothing.
+ */
+export const loadImport = () => import('@/features/import/ImportPage');
+export const loadTransactions = () => import('@/features/transactions/TransactionsPage');
+export const loadReview = () => import('@/features/review/ReviewPage');
+export const loadTax = () => import('@/features/tax/TaxPage');
+export const loadGmailGuide = () => import('@/features/import/guide/GmailGuidePage');
+export const loadOutlookGuide = () => import('@/features/import/guide/OutlookGuidePage');
+export const loadExperimental = () => import('@/features/experimental/ExperimentalPage');
+export const loadLegal = () => import('@/features/legal/LegalPage');
+export const loadSettings = () => import('@/features/settings/SettingsPage');
+
+const BY_PATH: Readonly<Record<string, () => Promise<unknown>>> = {
+  '/import': loadImport,
+  '/transactions': loadTransactions,
+  '/review': loadReview,
+  '/tax': loadTax,
+  '/experimental': loadExperimental,
+  '/settings': loadSettings,
+  '/legal': loadLegal,
+};
+
+/** The pages most visits go to next, fetched in this order once the first page has settled. */
+export const IDLE_PREFETCH = ['/transactions', '/import', '/review', '/tax', '/settings'] as const;
+
+const started = new Set<string>();
+
+/** Starts loading a page's code (hover, focus or touch on its link). Safe to call often; a failure may retry. */
+export function prefetchRoute(path: string): void {
+  const load = BY_PATH[path];
+  if (!load || started.has(path)) return;
+  started.add(path);
+  load().catch(() => started.delete(path));
+}
+
+interface NetworkInfo {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+/** Data saver on, or a 2G-class link: don't spend the user's data on pages they may never open. */
+export function shouldSkipIdlePrefetch(connection: NetworkInfo | undefined): boolean {
+  if (!connection) return false;
+  return connection.saveData === true || /(^|-)2g$/.test(connection.effectiveType ?? '');
+}
+
+const whenIdle = (fn: () => void, timeout: number): void => {
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(fn, { timeout });
+  else window.setTimeout(fn, Math.min(timeout, 1000));
+};
+
+/**
+ * Phones have no hover, so the main pages are fetched ahead of time instead: one at a time, each when the browser is
+ * idle, so they never compete with what the user is doing. First visit only matters: later visits come from the
+ * service worker's precache.
+ */
+export function prefetchWhenIdle(paths: readonly string[] = IDLE_PREFETCH, timeout = 4000): void {
+  const nav = navigator as Navigator & { connection?: NetworkInfo };
+  if (shouldSkipIdlePrefetch(nav.connection)) return;
+  const next = (i: number) => {
+    const path = paths[i];
+    if (path === undefined) return;
+    whenIdle(() => {
+      const load = BY_PATH[path];
+      if (!load || started.has(path)) return next(i + 1);
+      started.add(path);
+      load()
+        .catch(() => started.delete(path))
+        .finally(() => next(i + 1));
+    }, timeout);
+  };
+  next(0);
+}
+
+/** Tests only. */
+export function resetPrefetchForTests(): void {
+  started.clear();
+}

@@ -6,32 +6,36 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="theme-color" content="#059669" />
     <meta name="description" content="EmidNote — จดบันทึกการลงทุนจากเอกสาร Dime! ทำงานในเครื่องของคุณเท่านั้น · ไม่มีส่วนเกี่ยวข้องกับ บล. เคเคพี ไดม์" />
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>EmidNote — สมุดจดการลงทุนจากเอกสาร Dime! ที่ทำงานในเบราว์เซอร์ของคุณ</title>
     <style>
-      /* Shown only until React mounts (it replaces everything in #root). The fish wait 0.3s, so a normal load shows
-         nothing (no flash) and a slow one shows them swimming in the middle of the screen. The text is visually hidden
-         the standard screen-reader way (not same-colour text, which search engines treat as spam). */
+      /* Shown only until React mounts (it replaces everything in #root). The chart waits 0.3s, so a normal load shows
+         nothing (no flash) and a slow one shows a line drawing itself upward, like the logo. The same classes are the
+         page loader in the app (src/components/ChartLoader.tsx; keep the SVGs in sync), so this <style> must stay in
+         <head>. The text is visually hidden the standard screen-reader way (not same-colour text, which search engines
+         treat as spam). */
       .boot { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
-      .boot-fish { opacity: 0; animation: boot-in 0.3s ease-out 0.3s forwards; }
+      .boot-chart { opacity: 0; animation: boot-in 0.3s ease-out 0.3s forwards; }
       .boot-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-      .boot-swim { transform-origin: 50px 50px; animation: boot-spin 2.4s linear infinite; }
-      .boot-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: boot-wag 0.4s ease-in-out infinite alternate; }
+      .boot-line { stroke-dasharray: 100; stroke-dashoffset: 100; animation: boot-draw 1.8s ease-in-out infinite; }
+      .boot-arrow { opacity: 0; animation: boot-tip 1.8s ease-in-out infinite; }
       @keyframes boot-in { to { opacity: 1; } }
-      @keyframes boot-spin { to { transform: rotate(360deg); } }
-      @keyframes boot-wag { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+      @keyframes boot-draw { 0% { stroke-dashoffset: 100; opacity: 1; } 55%, 85% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+      @keyframes boot-tip { 0%, 45% { opacity: 0; transform: translate(-4px, 4px); } 60%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
       @media (prefers-reduced-motion: reduce) {
-        .boot-fish { animation-duration: 0s; }
-        .boot-swim, .boot-tail { animation: none; }
+        .boot-chart { animation-duration: 0s; }
+        .boot-line { animation: none; stroke-dashoffset: 0; }
+        .boot-arrow { animation: none; opacity: 1; }
       }
     </style>
     <noscript>
-      <!-- Without JavaScript the app never mounts: show the description instead of fish that would swim forever. -->
+      <!-- Without JavaScript the app never mounts: show the description instead of a chart that would draw forever. -->
       <style>
         .boot { min-height: auto; padding: 2rem 1rem; text-align: center; }
-        .boot-fish { display: none; }
+        .boot-chart { display: none; }
         .boot-sr { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
       </style>
     </noscript>
@@ -43,20 +47,13 @@
     -->
     <div id="root">
       <main class="boot">
-        <svg class="boot-fish" width="96" height="96" viewBox="0 0 100 100" role="img" aria-label="กำลังโหลด">
-          <circle cx="50" cy="50" r="30" fill="none" stroke="#059669" stroke-opacity="0.15" stroke-width="2" stroke-dasharray="2 6" />
-          <g class="boot-swim">
-            <!-- each fish faces its direction of travel (clockwise); the second is the first turned half a circle -->
-            <g transform="translate(50 20)" fill="#059669">
-              <path class="boot-tail" d="M-15 -6 L-7 0 L-15 6 Z" />
-              <ellipse rx="10" ry="5.5" />
-              <circle cx="5" cy="-1.5" r="1.2" fill="#fff" />
-            </g>
-            <g transform="rotate(180 50 50) translate(50 20)" fill="#34d399">
-              <path class="boot-tail" d="M-15 -6 L-7 0 L-15 6 Z" />
-              <ellipse rx="10" ry="5.5" />
-              <circle cx="5" cy="-1.5" r="1.2" fill="#fff" />
-            </g>
+        <svg class="boot-chart" width="96" height="96" viewBox="0 0 100 100" role="img" aria-label="กำลังโหลด">
+          <!-- keep in sync with src/components/ChartLoader.tsx -->
+          <path d="M14 30H86M14 50H86M14 70H86" stroke="#059669" stroke-opacity="0.15" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" />
+          <path d="M14 82H86" stroke="#059669" stroke-opacity="0.3" stroke-width="2" stroke-linecap="round" />
+          <g fill="none" stroke="#059669" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+            <path class="boot-line" pathLength="100" d="M18 70L40 48L55 59L80 30" />
+            <path class="boot-arrow" d="M69 27H83V41" />
           </g>
         </svg>
         <div class="boot-sr">

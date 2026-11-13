@@ -32,6 +32,7 @@ import { GithubMark } from './GithubMark';
 import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
 import { setDemoActive } from '@/db/dexie';
+import { prefetchRoute, prefetchWhenIdle } from './routeLoaders';
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -53,9 +54,14 @@ const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 export function Layout() {
   const { t } = useTranslation();
   const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
+  // The language button shows the language it switches to.
+  const otherLocale = locale === 'th' ? 'EN' : 'ไทย';
   const vaultOn = useVault((v) => v.enabled);
   const [update, setUpdate] = useState<(() => Promise<void>) | null>(null);
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
+  // Fetch the main pages' code ahead of time, so the first tap on a tab doesn't wait for the network (phones have no
+  // hover, so this matters most there).
+  useEffect(() => prefetchWhenIdle(), []);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
   const imports = useImportState();
@@ -83,12 +89,12 @@ export function Layout() {
               aria-disabled="true"
               title={t('nav.importing')}
             >
-              <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
+              <img src="/icons/logo.svg" alt="" width={24} height={24} />
               {t('app.name')}
             </span>
           ) : (
             <NavLink to="/" className="flex items-center gap-2 font-semibold">
-              <img src="/icons/favicon-32.png" alt="" width={24} height={24} className="rounded-md" />
+              <img src="/icons/logo.svg" alt="" width={24} height={24} />
               {t('app.name')}
             </NavLink>
           )}
@@ -132,10 +138,12 @@ export function Layout() {
             <Button
               variant="ghost"
               size="sm"
-              aria-label={t('lang.label')}
+              // The accessible name starts with the visible text, so voice control ("click EN") works (WCAG 2.5.3).
+              aria-label={`${otherLocale} · ${t('lang.label')}`}
+              title={t('lang.label')}
               onClick={() => setLocale(locale === 'th' ? 'en' : 'th')}
             >
-              {locale === 'th' ? 'EN' : 'ไทย'}
+              {otherLocale}
             </Button>
             <a
               href={SOURCE_URL}
@@ -174,6 +182,10 @@ export function Layout() {
                 key={to}
                 to={to}
                 end={to === '/'}
+                // Desktop: hover or keyboard focus. Phone: touchstart comes ~100-300 ms before the click.
+                onPointerEnter={() => prefetchRoute(to)}
+                onFocus={() => prefetchRoute(to)}
+                onTouchStart={() => prefetchRoute(to)}
                 className={({ isActive }) =>
                   cn(
                     'flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap transition',
