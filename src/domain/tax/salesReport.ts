@@ -27,7 +27,18 @@ export interface SaleLotPart {
   costTHB: DecStr;
   fxBuy: DecStr | null;
   buyInvoice: string | null;
+  /** The purchase's PDF and the row's place on it, so the invoice can be opened or downloaded; null under AVERAGE. */
+  buyDoc: BuyDocRef | null;
 }
+
+export interface BuyDocRef {
+  id: string;
+  page?: number;
+  y?: number;
+}
+
+const docRefOf = (t: Transaction | undefined): BuyDocRef | null =>
+  t ? { id: t.documentId, ...(t.source ? { page: t.source.page, y: t.source.y } : {}) } : null;
 
 export interface SaleRow {
   txId: string;
@@ -109,13 +120,15 @@ export function salesReport(input: {
       sellInvoice: invoiceOf(byId.get(txId)),
       parts: ms.map((m) => {
         const lot = lotById.get(m.lotId);
+        const buyTx = lot ? byId.get(lot.openTxId) : undefined;
         return {
           buyDate: m.openDate,
           units: m.units,
           costUSD: m.costCcy,
           costTHB: m.costTHB,
           fxBuy: rate(new D(m.costTHB), new D(m.costCcy)),
-          buyInvoice: lot ? invoiceOf(byId.get(lot.openTxId)) : null,
+          buyInvoice: invoiceOf(buyTx),
+          buyDoc: docRefOf(buyTx),
         };
       }),
     };

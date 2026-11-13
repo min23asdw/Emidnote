@@ -12,10 +12,22 @@ interface SheetProps {
   closeLabel: string;
   className?: string;
   testId?: string;
+  /** No header or padding of its own: for content that brings its own title bar and close button (the PDF viewer). */
+  bare?: boolean;
 }
 
 /** Side sheet on wide screens, bottom sheet on phones (spec §8 detail sheet, §10.4 BottomSheet). */
-export function Sheet({ open, onOpenChange, title, description, children, closeLabel, className, testId }: SheetProps) {
+export function Sheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  closeLabel,
+  className,
+  testId,
+  bare,
+}: SheetProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -28,25 +40,34 @@ export function Sheet({ open, onOpenChange, title, description, children, closeL
             className,
           )}
         >
-          <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
-            <div className="min-w-0">
-              <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
-              {description ? (
-                <RadixDialog.Description className="text-sm text-muted-foreground">
-                  {description}
-                </RadixDialog.Description>
-              ) : (
-                <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
-              )}
+          {bare ? (
+            <>
+              <RadixDialog.Title className="sr-only">{title}</RadixDialog.Title>
+              <RadixDialog.Description className="sr-only">{description ?? title}</RadixDialog.Description>
+            </>
+          ) : (
+            <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
+              <div className="min-w-0">
+                <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
+                {description ? (
+                  <RadixDialog.Description className="text-sm text-muted-foreground">
+                    {description}
+                  </RadixDialog.Description>
+                ) : (
+                  <RadixDialog.Description className="sr-only">{title}</RadixDialog.Description>
+                )}
+              </div>
+              <RadixDialog.Close
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-muted"
+                aria-label={closeLabel}
+              >
+                <X className="size-5" aria-hidden />
+              </RadixDialog.Close>
             </div>
-            <RadixDialog.Close
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-muted"
-              aria-label={closeLabel}
-            >
-              <X className="size-5" aria-hidden />
-            </RadixDialog.Close>
+          )}
+          <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain', !bare && 'px-4 py-4')}>
+            {children}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4">{children}</div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

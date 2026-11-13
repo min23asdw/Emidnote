@@ -23,6 +23,11 @@ export function formatDate(iso: ISODate | undefined, locale: 'th' | 'en'): strin
   return dateFormat(locale).format(new Date(`${iso}T00:00:00Z`));
 }
 
+/** "10–15 ก.ค. 2568" or "27 มิ.ย. – 1 ก.ค. 2568": shared month and year said once; one date when both are the same. */
+export function formatDateRange(from: ISODate, to: ISODate, locale: 'th' | 'en'): string {
+  return dateFormat(locale).formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
+}
+
 /** Date and time in Asia/Bangkok, e.g. "21 ก.ค. 2568 21:04" (Dime's e-mails are Bangkok time). */
 export function formatDateTime(isoInstant: string, locale: 'th' | 'en'): string {
   const d = new Date(isoInstant);

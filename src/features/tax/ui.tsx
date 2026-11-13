@@ -289,7 +289,9 @@ export function DraftBanner({ onOff }: { onOff(): void }) {
  * Long lists scroll inside their own box, with a sticky table header, so the next section of the page is never far
  * below (user feedback: step 2's 88 transfers and the 26 holdings findings took several screens each).
  */
-export const SCROLL_BOX = 'max-h-[min(60dvh,34rem)] overflow-auto overscroll-contain';
+// svh, not dvh: dvh follows the phone browser's toolbar as it hides and shows while scrolling, so the box kept
+// resizing under the reader's finger (user feedback: "it grows by itself when scrolling, not smooth").
+export const SCROLL_BOX = 'max-h-[min(60svh,34rem)] overflow-auto overscroll-contain';
 
 /** A keyboard-focusable, named scrolling region (WCAG: a scrollable region must be reachable without a mouse). */
 export function ScrollBox({

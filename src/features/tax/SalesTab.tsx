@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download } from 'lucide-react';
+import { ChevronDown, Download } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
-import { formatDate } from '@/lib/formatDate';
+import { formatDate, formatDateRange } from '@/lib/formatDate';
 import { formatDec } from '@/lib/format';
 import type { SaleRow } from '@/domain/tax/salesReport';
 import type { TaxData } from './useTaxData';
@@ -120,24 +120,35 @@ export function SalesTab({ data, year: taxYear }: { data: TaxData; year: number 
 
       <Card className="space-y-3" data-testid="sales-rows">
         <CardTitle>{t('tax.sales.rowsTitle', { year, count: rows.length })}</CardTitle>
+        {/* Before the list: on a phone the list runs long, and the hint is what tells you a sale can be opened. */}
+        {rows.length > 0 && <Note>{t('tax.sales.howToUse')}</Note>}
         {rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('tax.sales.noneYear', { year })}</p>
         ) : (
-          // Scrolls in its own box; "show more" sits at its foot, where the reader already is.
-          <ScrollBox label={t('tax.sales.rowsTitle', { year, count: rows.length })} className="space-y-2 pr-1">
+          // From sm up it scrolls in its own box; on a phone the page itself scrolls (user feedback: a box inside a
+          // scrolling page showed two and a half sales at a time). "Show more" keeps the drawn count small either way.
+          <ScrollBox
+            label={t('tax.sales.rowsTitle', { year, count: rows.length })}
+            className="space-y-2 max-sm:max-h-none max-sm:overflow-visible sm:pr-1"
+          >
             <ul className="space-y-2">
               {rows.slice(0, shown).map((r) => (
                 <SaleItem key={r.txId} r={r} locale={locale} />
               ))}
             </ul>
             {rows.length > shown && (
-              <Button variant="secondary" size="sm" onClick={() => setShown((n) => n + PAGE)} data-testid="sales-more">
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full sm:w-auto"
+                onClick={() => setShown((n) => n + PAGE)}
+                data-testid="sales-more"
+              >
                 {t('tax.sales.more', { count: Math.min(PAGE, rows.length - shown), left: rows.length - shown })}
               </Button>
             )}
           </ScrollBox>
         )}
-        <Note>{t('tax.sales.howToUse')}</Note>
       </Card>
     </div>
   );
@@ -151,37 +162,47 @@ function SaleItem({ r, locale }: { r: SaleRow; locale: 'th' | 'en' }) {
     .map((p) => p.buyDate)
     .filter((d): d is string => !!d)
     .sort();
-  const bought =
-    buyDates.length === 0
-      ? t('tax.sales.avgOrUnknown')
-      : buyDates[0] === buyDates[buyDates.length - 1]
-        ? formatDate(buyDates[0], locale)
-        : `${formatDate(buyDates[0], locale)} – ${formatDate(buyDates[buyDates.length - 1], locale)}`;
-  // Labelled figures instead of one run-on sentence (user feedback: hard to read on a phone): what it sold for and
-  // what it cost, each in baht with the USD amount × rate beneath, then units and when the shares were bought.
+  const first = buyDates[0];
+  const last = buyDates.at(-1);
+  const bought = first && last ? formatDateRange(first, last, locale) : t('tax.sales.avgOrUnknown');
+  // Three levels, so the eye lands on what matters first (user feedback: readable, compact on a phone):
+  // 1. the share and its gain, large; 2. baht sold and cost, labelled inline; 3. USD × rate, units, purchase dates,
+  // small and muted. The chevron says the card opens.
   return (
     <li className="rounded-lg border bg-background text-sm" data-testid={`sale-${r.txId}`}>
-      <details>
-        <summary className="cursor-pointer list-none space-y-2 p-3 [&::-webkit-details-marker]:hidden">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <span className="font-medium">
-              {r.symbol} · {formatDate(r.sellDate, locale)}
+      <details className="group">
+        <summary className="cursor-pointer list-none space-y-1.5 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="text-base font-semibold">{r.symbol}</span>
+              <span className="num truncate text-xs text-muted-foreground">{formatDate(r.sellDate, locale)}</span>
             </span>
-            <span className={loss ? 'num font-semibold text-negative' : 'num font-semibold text-positive'}>
-              {loss ? '▼' : '▲'} {thb(r.gainTHB)}
+            <span className="flex shrink-0 items-center gap-1">
+              <span className={cn('num text-base font-semibold', loss ? 'text-negative' : 'text-positive')}>
+                {loss ? '▼' : '▲'} {thb(r.gainTHB)}
+              </span>
+              <ChevronDown
+                className="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+                aria-hidden
+              />
             </span>
           </div>
           {r.unmatchedUnits && <Badge tone="warn">{t('tax.sales.unmatched', { units: r.unmatchedUnits })}</Badge>}
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-            <Figure
-              label={t('tax.sales.proceeds')}
+          <dl className="grid grid-cols-2 gap-x-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
+            <Amount
+              label={t('tax.sales.soldShort')}
               value={thb(r.proceedsTHB)}
               sub={`${usd(r.proceedsUSD)} × ${fx(r.fxSell)}`}
             />
-            <Figure label={t('tax.sales.costTHB')} value={thb(r.costTHB)} sub={`${usd(r.costUSD)} × ${fx(r.fxBuy)}`} />
+            <Amount
+              label={t('tax.sales.costShort')}
+              value={thb(r.costTHB)}
+              sub={`${usd(r.costUSD)} × ${fx(r.fxBuy)}`}
+            />
           </dl>
           <p className="num text-xs text-muted-foreground">
-            {t('tax.sales.units')} {formatDec(r.units, 7)} · {t('tax.sales.buyDate')} {bought}
+            {t('tax.sales.unitsCount', { units: trimZeros(formatDec(r.units, 7)) })} ·{' '}
+            {buyDates.length === 0 ? bought : t('tax.sales.boughtOn', { dates: bought })}
           </p>
         </summary>
         <div className="space-y-2 border-t p-3">
@@ -192,6 +213,20 @@ function SaleItem({ r, locale }: { r: SaleRow; locale: 'th' | 'en' }) {
         </div>
       </details>
     </li>
+  );
+}
+
+/** "40.0000000" → "40", "0.1464500" → "0.14645": the full precision stays, the padding goes. */
+const trimZeros = (s: string) => (s.includes('.') ? s.replace(/\.?0+$/, '') : s);
+
+/** A baht figure with its short label on the same line, and the USD × rate behind it beneath. */
+function Amount({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <div className="grid min-w-0 grid-cols-[auto_1fr] items-baseline gap-x-1.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="num font-medium">{value}</dd>
+      <dd className="num col-span-2 truncate text-xs text-muted-foreground">{sub}</dd>
+    </div>
   );
 }
 

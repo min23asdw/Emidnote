@@ -87,8 +87,22 @@ describe('sales report (what was bought, what was sold, at what rates)', () => {
     eq(s.gainTHB, '5800');
     eq(s.fxComponentTHB, '-1000'); // 1,000 × (34 − 35)
     expect(s.parts).toEqual([
-      { buyDate: '2025-01-10', units: '10', costUSD: '1000', costTHB: '35000', fxBuy: '35', buyInvoice: 'INV' },
+      {
+        buyDate: '2025-01-10',
+        units: '10',
+        costUSD: '1000',
+        costTHB: '35000',
+        fxBuy: '35',
+        buyInvoice: 'INV',
+        buyDoc: { id: 'doc' },
+      },
     ]);
+  });
+
+  it("each purchase points at its PDF and the row's place on the page, so the card can open or download it", () => {
+    const placed = trades.map((t) => (t.id === 'b1' ? { ...t, documentId: 'pdf-b1', source: { page: 2, y: 310 } } : t));
+    const r = salesReport({ ledger, transactions: placed, newMoney: { byYear: [] } });
+    expect(r.rows[0]!.parts[0]!.buyDoc).toEqual({ id: 'pdf-b1', page: 2, y: 310 });
   });
 
   it('yearly summary: new money, everything bought, cost of what was sold, proceeds and gain', () => {
