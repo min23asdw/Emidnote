@@ -85,7 +85,7 @@ describe('transaction rows (spec §8)', () => {
   it('flattens every field with file name and validation state, newest first', async () => {
     await seed();
     const { rows: r } = await rows();
-    expect(r.length).toBeGreaterThan(0);
+    expect(r).toHaveLength(single.rows.length + dupOriginal.rows.length + dupCopy.rows.length + brokenTotal.rows.length);
     expect(r.every((x) => x.fileName.endsWith('.pdf'))).toBe(true);
     expect([...r].map((x) => x.tradeDate)).toEqual(
       [...r]
@@ -140,7 +140,7 @@ describe('Excel workbook (spec §7.7)', () => {
     expect(ws.getRow(1).font?.bold).toBe(true);
     expect(ws.getCell('A1').fill).toMatchObject({ type: 'pattern', pattern: 'solid' });
     expect(ws.views[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
-    expect(ws.autoFilter).toBeTruthy();
+    expect(ws.autoFilter).toBe('A1:AB1'); // header row, every column
 
     const col = (key: string) => EXPORT_COLUMNS.findIndex((c) => c.key === key) + 1;
     const first = ws.getRow(2);

@@ -19,6 +19,8 @@ describe('validateParse (spec §4.5)', () => {
     const r = await parseSpec(single); // 0.25 units: tolerance 0.01125
     expect(rulesOf(withRow(r, 0, { unitPrice: '200.15' }))).toEqual([]); // 50.0375 vs gross 50.03: 0.0075 off
     expect(rulesOf(withRow(r, 0, { unitPrice: '201.00' }))).toContain('V1:WARN');
+    expect(rulesOf(withRow(r, 0, { unitPrice: '200.20' }))).toContain('V1:WARN'); // 0.0175 off, just past 0.01125
+    expect(rulesOf(withRow(r, 0, { unitPrice: '199.90' }))).toContain('V1:WARN'); // below as well as above
   });
 
   it('V2 errors when total ≠ gross ± fee ± WHT beyond 0.01, per currency', async () => {
@@ -46,6 +48,28 @@ describe('validateParse (spec §4.5)', () => {
     expect(rulesOf({ ...r, summary: { ...r.summary, totalSellTHB: '1.00' } })).toContain('V3b:ERROR');
   });
 
+  it('V3 allows a cent per row and no more', async () => {
+    const r = await parseSpec(fortyRows);
+    const buys = r.rows.filter((x) => x.type === 'BUY');
+    const sum = buys.reduce((a, x) => a + Math.round(Number(x.total.thb) * 100), 0);
+    const printed = (d: number) => ({ ...r, summary: { ...r.summary, totalBuyTHB: ((sum + d) / 100).toFixed(2) } });
+    expect(rulesOf(printed(buys.length))).not.toContain('V3:ERROR');
+    expect(rulesOf(printed(buys.length + 1))).toContain('V3:ERROR');
+    expect(rulesOf(printed(-(buys.length + 1)))).toContain('V3:ERROR');
+  });
+
+  it('V2 also covers REW rows (fee added)', async () => {
+    const r = await parseSpec(selWhtRew);
+    expect(r.rows[0]!.type).toBe('REW');
+    const fee = { ...r.rows[0]!.feeInclVat, ccy: '1.00' };
+    expect(rulesOf(withRow(r, 0, { feeInclVat: fee }))).toContain('V2:ERROR');
+  });
+
+  it('V6 flags a settlement date that is the day before the trade date', async () => {
+    const r = await parseSpec(single);
+    expect(rulesOf(withRow(r, 0, { settlementDate: '2025-05-29' }))).toEqual(['V6:WARN']);
+  });
+
   it('V4 tolerance grows with the number of rows', async () => {
     const r = await parseSpec(fortyRows); // 40 rows → tolerance 0.22
     const fee = r.summary!.totalFeeAfterDiscountExVatTHB!;
@@ -61,6 +85,9 @@ describe('validateParse (spec §4.5)', () => {
     const r = await parseSpec(single);
     expect(rulesOf({ ...r, fxNote: { ...r.fxNote!, rate: '32.70' } })).toEqual([]);
     expect(rulesOf({ ...r, fxNote: { ...r.fxNote!, rate: '31.00' } })).toContain('V5:WARN');
+    expect(rulesOf({ ...r, fxNote: { ...r.fxNote!, rate: '32.60' } })).toContain('V5:WARN'); // 0.74% off
+    expect(rulesOf({ ...r, fxNote: { ...r.fxNote!, rate: '33.10' } })).toContain('V5:WARN'); // other direction
+    expect(rulesOf({ ...r, fxNote: undefined })).toEqual([]); // no BOT note, nothing to compare
   });
 
   it('V6 warns on settlement before trade date or beyond T+5 business days', async () => {

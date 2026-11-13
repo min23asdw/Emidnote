@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import Decimal from 'decimal.js';
+import { dupOriginal, single, threeRows } from '../fixtures/cases';
 import { fixture, freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
 
 /** Every chart widget of spec §6.2 (#2–#13); KPIs (#1) and insights (#14) are checked separately. */
@@ -19,6 +21,18 @@ const WIDGETS = [
   'weekday',
   'sankey',
 ];
+
+/** True when any canvas of the widget has a pixel that is not fully transparent (runs in the page). */
+function anyCanvasHasInk(cs: Element[]): boolean {
+  return cs.some((el) => {
+    const c = el as HTMLCanvasElement;
+    const g = c.getContext('2d');
+    if (!g || c.width === 0 || c.height === 0) return false;
+    const d = g.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i]! > 0) return true;
+    return false;
+  });
+}
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -42,6 +56,9 @@ test('empty dashboard offers import and sample data; every widget renders with a
     await expect(w).toBeVisible();
     // a drawn chart (canvas) or, for the timeline, its SVG rows
     await expect(w.locator(id === 'timeline' ? '[data-testid=timeline-rows] li' : 'canvas').first()).toBeVisible();
+    // a drawn chart must have pixels, not just exist
+    if (id !== 'timeline')
+      await expect.poll(() => w.locator('canvas').evaluateAll(anyCanvasHasInk), { message: `${id} canvas is blank` }).toBe(true);
     await w.getByTestId(`toggle-table-${id}`).click();
     await expect(w.getByTestId(`table-${id}`).locator('tbody tr').first()).toBeVisible();
     await w.getByTestId(`toggle-table-${id}`).click();
@@ -83,6 +100,12 @@ test('real imports: KPIs match the ledger; drill-downs open the filtered Transac
   await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
   await expect(page.getByTestId('kpi-counted')).toHaveText('6');
   await expect(page.getByTestId('kpi-buys')).toHaveText('5'); // 6 counted rows: 5 buys + 1 sale
+  // net invested = money in − money out of the counted fixture rows (THB, to the satang)
+  const thb = (x: string) => new Decimal(x.replace(/,/g, ''));
+  const rows = [...single.rows, ...threeRows.rows, ...dupOriginal.rows];
+  const net = rows.reduce((a, r) => (r.type === 'SEL' ? a.minus(thb(r.total[1])) : a.plus(thb(r.total[1]))), new Decimal(0));
+  await expect(page.getByTestId('kpi-invested')).toContainText(`฿${net.toNumber().toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  await expect(page.getByTestId('kpi-tickers')).toHaveText('5'); // TSM, GOOGL, SBLK, AAPL, MSFT (KO is only sold)
   // few trades: widgets that need more data say so instead of drawing nothing
   await expect(page.getByTestId('empty-dca')).toBeVisible();
 

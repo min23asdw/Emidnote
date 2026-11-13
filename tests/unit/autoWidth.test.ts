@@ -52,4 +52,37 @@ describe('auto-fit column widths', () => {
     const w = fitWidths([], null, 'th', label);
     for (const c of TX_COLUMNS) expect(w[c.key]).toBe(c.width);
   });
+
+  it('gives exact widths: max(header, content, 56) plus 26 of padding, for text, badge and number columns', () => {
+    const w = fitWidths([row({})], measure, 'en', label);
+    // symbol: "KO" bold 14 + 4 + "XNYS" small 28 = 46; header "symbol" 42 + 16 + 4 = 62 wins
+    expect(w.symbol).toBe(62 + 26);
+    // type badge: "BUY" 21 + 16 = 37; header "type" = 28 + 20 = 48; the 56 minimum wins
+    expect(w.type).toBe(56 + 26);
+    // totalThb: formatDec('100.00', 2) = "100.00" (6 chars = 42); header "totalThb" = 56 + 20 = 76 wins
+    expect(w.totalThb).toBe(76 + 26);
+  });
+
+  it('measures a number column by its widest integer part, not its longest string', () => {
+    const narrow = fitWidths([row({ totalThb: '99.123456' }), row({ totalThb: '100.00' })], measure, 'en', label);
+    const same = fitWidths([row({ totalThb: '100.00' })], measure, 'en', label);
+    expect(narrow.totalThb).toBe(same.totalThb); // "100.00" is wider than "99.12"
+    const big = fitWidths([row({ totalThb: '1234567.89' }), row({ totalThb: '1.00' })], measure, 'en', label);
+    expect(big.totalThb).toBe(Math.round(Math.max(56, 76, '1,234,567.89'.length * 7) + 26)); // grouped like the cell
+  });
+
+  it('adds room for the edited mark in the check column only when a row was edited', () => {
+    const base = fitWidths([row({ check: 'OK' })], measure, 'en', label);
+    const edited = fitWidths([row({ check: 'OK', manualOverride: true } as Partial<TxRow>)], measure, 'en', label);
+    expect(edited.check! - base.check!).toBe(16);
+  });
+
+  it('stays between 82 (56 minimum + 26 padding) and 360 whatever the content', () => {
+    const w = fitWidths([row({ symbol: 'S'.repeat(300) })], measure, 'en', label);
+    for (const v of Object.values(w)) {
+      expect(v).toBeGreaterThanOrEqual(82);
+      expect(v).toBeLessThanOrEqual(360);
+    }
+    expect(w.symbol).toBe(360);
+  });
 });

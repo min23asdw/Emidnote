@@ -22,7 +22,19 @@ describe('numbers (spec §4.3 step 6)', () => {
     expect(() => parseDec('USD')).toThrow();
     expect(sum(['0.1', '0.2', null]).toString()).toBe('0.3');
   });
+  it('reads Thai-style negatives and grouping exactly, keeping the printed decimals', () => {
+    expect(parseDec('-1,234.50').toString()).toBe('-1234.5');
+    expect(parseDec('+7').toString()).toBe('7');
+    expect(parseDec('(1,234.50)').toString()).toBe('-1234.5');
+    expect(decStr('(1,234.50)')).toBe('-1234.50');
+    expect(decStr('-1,234.5')).toBe('-1234.5');
+    expect(decStr('1,000')).toBe('1000');
+    expect(decStr('0.1000000')).toBe('0.1000000');
+    for (const bad of ['', '1.2.3', '1,2,3x', '--1', '(1.00', '12 USD', '1e5']) expect(() => parseDec(bad)).toThrow();
+  });
   it('recognises printed amounts only', () => {
+    expect(['-1,234.50', '+3.10', '(1,234.50)', '7'].every(isAmount)).toBe(true);
+    expect(['--1', '-', '(-1.00)', '1.', '.5', '1e5', '(1.00'].some(isAmount)).toBe(false);
     expect(['1,622.11', '0.00', '(1.19)', '40.0000000'].every(isAmount)).toBe(true);
     expect(['USD', '22/08/2025', '1.2.3', '(1.19', ''].some(isAmount)).toBe(false);
   });
@@ -33,6 +45,17 @@ describe('dates', () => {
     expect(parseDmy('02/06/2025')).toBe('2025-06-02');
     expect(parseDmy('02/06/2568')).toBe('2025-06-02');
     expect(parseDmy('31/02/2025')).toBeUndefined();
+    expect(parseDmy('29/02/2024')).toBe('2024-02-29');
+    expect(parseDmy('29/02/2025')).toBeUndefined();
+    expect(parseDmy('29/02/2567')).toBe('2024-02-29'); // BE leap year
+    expect(parseDmy('31/12/2400')).toBe('2400-12-31'); // 2400 is still CE; 2401+ is read as BE
+    expect(parseDmy('01/01/2401')).toBe('1858-01-01');
+    expect(parseDmy('2/6/2025')).toBeUndefined();
+    expect(parseDmy('02-06-2025')).toBeUndefined();
+    expect(parseDmy('00/06/2025')).toBeUndefined();
+    expect(parseDmy('15/13/2025')).toBeUndefined();
+    expect(parseLongDate('1 มกราคม 2569')).toBe('2026-01-01');
+    expect(parseLongDate('29 February 2025')).toBeUndefined();
     expect(parseLongDate('22 August 2025')).toBe('2025-08-22');
     expect(parseLongDate('30 ธันวาคม 2568')).toBe('2025-12-30');
     expect(parseLongDate('1 Smarch 2025')).toBeUndefined();
@@ -41,7 +64,16 @@ describe('dates', () => {
     expect(businessDaysBetween('2025-08-22', '2025-08-25')).toBe(1); // Fri → Mon
     expect(addDays('2025-12-31', 1)).toBe('2026-01-01');
     expect(bangkokDate('2025-12-31T17:30:00Z')).toBe('2026-01-01');
+    expect(bangkokDate('2025-12-31T16:59:59Z')).toBe('2025-12-31'); // 23:59:59 in Bangkok
+    expect(bangkokDate('2025-12-31T17:00:00Z')).toBe('2026-01-01'); // midnight in Bangkok
+    expect(bangkokDate('2025-03-01T00:00:00+07:00')).toBe('2025-03-01');
+    expect(bangkokDate('2024-02-28T18:00:00Z')).toBe('2024-02-29');
     expect(bangkokDate('nope')).toBeUndefined();
+    expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
+    expect(addDays('2025-03-01', -1)).toBe('2025-02-28');
+    expect(businessDaysBetween('2025-08-22', '2025-08-22')).toBe(0);
+    expect(businessDaysBetween('2025-08-23', '2025-08-24')).toBe(0); // Sat → Sun
+    expect(businessDaysBetween('2025-08-18', '2025-08-25')).toBe(5);
   });
 });
 

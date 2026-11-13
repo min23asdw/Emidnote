@@ -37,4 +37,40 @@ describe('number field grouping', () => {
     expect(eraseAcrossSeparator('1234', 1, 'deleteContentForward')).toEqual({ raw: '134', kept: 1 });
     expect(eraseAcrossSeparator('1234', 1, 'insertText')).toBeNull();
   });
+
+  it('groups at exactly the thousands boundaries and keeps leading zeros, signs and a decimal tail untouched', () => {
+    expect(groupNumber('999')).toBe('999');
+    expect(groupNumber('1000')).toBe('1,000');
+    expect(groupNumber('999999')).toBe('999,999');
+    expect(groupNumber('1000000')).toBe('1,000,000');
+    expect(groupNumber('+1234')).toBe('+1,234');
+    expect(groupNumber('0.12345')).toBe('0.12345'); // the decimals are never grouped
+    expect(groupNumber('1234.56789')).toBe('1,234.56789');
+    expect(groupNumber('12abc')).toBe('12abc'); // non-digits are left for the field's own filter
+  });
+
+  it('ungroups pasted Thai-style text only of commas and spaces', () => {
+    expect(ungroupNumber('-1,234.50')).toBe('-1234.50');
+    expect(ungroupNumber('1,2,3')).toBe('123');
+    expect(ungroupNumber('1 000')).toBe('1000'); // no-break space from a copied cell
+    expect(ungroupNumber('1.5.5')).toBe('1.5.5'); // never "fixes" a bad number
+  });
+
+  it('counts kept characters and places the caret across several separators', () => {
+    expect(keptBefore('1,234,567', 0)).toBe(0);
+    expect(keptBefore('1,234,567', 5)).toBe(4);
+    expect(keptBefore('1,234,567', 9)).toBe(7);
+    expect(caretAt('1,234,567', 4)).toBe(5);
+    expect(caretAt('1,234,567', 1)).toBe(1);
+    expect(caretAt('1,234,567', 7)).toBe(9);
+    expect(caretAt('1,234,567', 99)).toBe(9);
+    expect(caretAt('1,234,567', -3)).toBe(0);
+  });
+
+  it('Backspace at the start and Delete at the end change nothing', () => {
+    expect(eraseAcrossSeparator('1234', 0, 'deleteContentBackward')).toBeNull();
+    expect(eraseAcrossSeparator('1234', 4, 'deleteContentForward')).toBeNull();
+    expect(eraseAcrossSeparator('1234', 4, 'deleteContentBackward')).toEqual({ raw: '123', kept: 3 });
+    expect(eraseAcrossSeparator('1234', 2, undefined)).toBeNull();
+  });
 });

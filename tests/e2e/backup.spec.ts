@@ -37,6 +37,10 @@ test('encrypted backup → wipe → restore gives byte-identical data', async ({
 
   await wipe(page);
   expect(await fingerprint(page)).not.toBe(before);
+  // really empty: the wipe left no ledger behind
+  await page.goto('/');
+  await expect(page.getByTestId('dashboard-empty')).toBeVisible();
+  await page.goto('/settings');
 
   await page
     .getByTestId('restore-input')
@@ -53,6 +57,9 @@ test('encrypted backup → wipe → restore gives byte-identical data', async ({
   await expect(page.getByTestId('restore-done')).toBeVisible();
 
   expect(await fingerprint(page)).toBe(before);
+  // the restored ledger is what the user sees, not just an equal hash: 6 counted trades (2 voided by the mbox notice)
+  await page.getByRole('link', { name: 'ภาพรวม' }).first().click();
+  await expect(page.getByTestId('kpi-counted')).toHaveText('6');
   // the restored PDFs still open
   await page.getByRole('link', { name: 'รายการ', exact: true }).first().click();
   await page.getByTestId('tx-row').first().click();

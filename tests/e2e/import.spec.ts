@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dupCopy, dupOriginal } from '../fixtures/cases';
+import { dupCopy, dupOriginal, single, threeRows } from '../fixtures/cases';
 import { dumpStorage, fixture, freshApp, pdfFixtures, reviewFixture, submitPassword, E2E_PASSWORD } from './helpers';
 
 test.beforeEach(async ({ page }) => freshApp(page));
@@ -24,6 +24,9 @@ test('wrong password can be retried; the password never reaches storage or the c
 
   const stored = await dumpStorage(page);
   expect(stored).toContain('DIMEOS20250602000101'); // sanity: we are looking at the right data
+  // the parsed numbers are stored exactly as printed on the note, not just the file names
+  expect(stored).toContain(single.rows[0]!.total[1].replace(/,/g, ''));
+  expect(stored).toContain(threeRows.rows[0]!.total[1].replace(/,/g, ''));
   for (const pw of [E2E_PASSWORD, '11111111', '22222222']) {
     expect(stored).not.toContain(pw);
     expect(consoleText.join('\n')).not.toContain(pw);

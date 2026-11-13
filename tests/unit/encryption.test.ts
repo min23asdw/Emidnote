@@ -200,6 +200,9 @@ describe('encryption at rest (spec §9.3)', () => {
 
   it('refuses a short passphrase and a second switch-on', async () => {
     await expect(enableEncryption(db, 'short')).rejects.toThrow();
+    await expect(enableEncryption(db, '1234567')).rejects.toThrow('too short'); // 7 < 8
+    expect(await readVaultMeta(db)).toBeNull(); // a refused switch-on leaves nothing behind
+    expect(await rawDump()).not.toContain(SEALED);
     await enableEncryption(db, PASS);
     await expect(enableEncryption(db, PASS)).rejects.toThrow();
   });
@@ -266,6 +269,45 @@ describe('encryption at rest (spec §9.3)', () => {
     await enableEncryption(db, composed);
     setVaultKeys(null);
     expect(await unlock(db, decomposed)).toBe(true);
+  });
+
+  it('a changed check value or salt in the vault record refuses even the right passphrase', async () => {
+    await enableEncryption(db, PASS);
+    setVaultKeys(null);
+    const meta = (await readVaultMeta(db))!;
+    const flipFirst = (b64: string) => (b64[0] === 'A' ? 'B' : 'A') + b64.slice(1);
+    await db.kv.put({ key: VAULT_KEY, value: { ...meta, check: flipFirst(meta.check) } });
+    expect(await unlock(db, PASS)).toBe(false);
+    await db.kv.put({ key: VAULT_KEY, value: { ...meta, salt: flipFirst(meta.salt) } });
+    expect(await unlock(db, PASS)).toBe(false);
+    expect(vaultKeys()).toBeNull();
+    await expect(db.cash.get('c1')).rejects.toBeInstanceOf(LockedError);
+    await db.kv.put({ key: VAULT_KEY, value: meta });
+    expect(await unlock(db, PASS)).toBe(true);
+  });
+
+  it('a stored record changed in IndexedDB is refused instead of read as other data', async () => {
+    await enableEncryption(db, PASS);
+    await new Promise<void>((res) => {
+      const r = indexedDB.open(name);
+      r.onsuccess = () => {
+        const t = r.result.transaction('cash', 'readwrite');
+        const store = t.objectStore('cash');
+        const get = store.get('c1');
+        get.onsuccess = () => {
+          const row = get.result as Record<string, unknown>;
+          const key = Object.keys(row).find((k) => row[k] instanceof Uint8Array)!;
+          const bytes = (row[key] as Uint8Array).slice();
+          bytes[bytes.length - 1] = bytes[bytes.length - 1]! ^ 1;
+          store.put({ ...row, [key]: bytes });
+        };
+        t.oncomplete = () => {
+          r.result.close();
+          res();
+        };
+      };
+    });
+    await expect(db.cash.get('c1')).rejects.toThrow();
   });
 
   it('a damaged vault record is reported, never read as "not encrypted"', async () => {

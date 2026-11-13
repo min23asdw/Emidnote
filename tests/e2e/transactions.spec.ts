@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
-import { dupCopy, threeRows } from '../fixtures/cases';
+import Decimal from 'decimal.js';
+import { dupCopy, dupOriginal, single, threeRows } from '../fixtures/cases';
 import { fixture, freshApp, pdfFixtures, submitPassword, E2E_PASSWORD } from './helpers';
 
 /** All synthetic notes plus the mbox with a cancelled duplicate. */
@@ -12,6 +13,12 @@ async function importAll(page: Page): Promise<void> {
   await expect(page.getByTestId('import-summary')).toBeVisible();
   await page.getByRole('link', { name: 'รายการ', exact: true }).first().click();
 }
+
+const thb = (s: string) => new Decimal(s.replace(/,/g, ''));
+/** Counted rows of the imported fixtures (the mbox keeps dupOriginal, voids dupCopy): money in, money out, in THB. */
+const counted = [...single.rows, ...threeRows.rows, ...dupOriginal.rows];
+const bought = counted.filter((r) => r.type === 'BUY').reduce((a, r) => a.plus(thb(r.total[1])), new Decimal(0));
+const sold = counted.filter((r) => r.type === 'SEL').reduce((a, r) => a.plus(thb(r.total[1])), new Decimal(0));
 
 /** Rows in the current view (the table is virtualised, so the DOM holds only the rows on screen). */
 // Search filters in a deferred render, so wait until the count is for the text in the box.
@@ -34,8 +41,10 @@ test('search, filters, multi-sort, grouping with sums, columns and the excluded 
     .match(/[\d,]+\.\d{2}/g)!
     .map((x) => Number(x.replace(/,/g, '')));
   expect(sums).toHaveLength(3);
-  expect(sums[2]).toBeCloseTo(sums[0]! - sums[1]!, 2);
-  expect(sums[1]).toBeGreaterThan(0); // the fixtures include a sale // single (1) + threeRows (3) + the mbox's kept invoice (2)
+  expect(counted).toHaveLength(total);
+  expect(sums[0]).toBeCloseTo(bought.toNumber(), 2);
+  expect(sums[1]).toBeCloseTo(sold.toNumber(), 2);
+  expect(sums[2]).toBeCloseTo(bought.minus(sold).toNumber(), 2);
   // the cancelled duplicate is hidden by default and shown struck through on demand
   await expect(page.locator('[data-testid=tx-row][data-excluded]')).toHaveCount(0);
   await page.getByTestId('show-excluded').check();
@@ -60,8 +69,7 @@ test('search, filters, multi-sort, grouping with sums, columns and the excluded 
   await page.getByTestId('toggle-filters').click();
   await page.getByTestId('filter-type').getByRole('button', { name: 'SEL', exact: true }).click();
   const sells = await rowCount(page);
-  expect(sells).toBeGreaterThan(0);
-  expect(sells).toBeLessThan(total);
+  expect(sells).toBe(counted.filter((r) => r.type === 'SEL').length);
   for (const badge of await page.getByTestId('tx-row').locator('td:nth-child(3)').allInnerTexts()) {
     expect(badge).toContain('SEL');
   }
@@ -70,7 +78,14 @@ test('search, filters, multi-sort, grouping with sums, columns and the excluded 
     .getByTestId('filter-tradeDate')
     .getByLabel(/ตั้งแต่/)
     .fill('2026-01-01');
-  await expect(page.getByTestId('tx-no-match').or(page.getByTestId('tx-row').first())).toBeVisible();
+  // the only sale is dated 2025, so a range starting in 2026 leaves nothing
+  await expect(page.getByTestId('tx-no-match')).toBeVisible();
+  await expectRows(page, 0);
+  await page
+    .getByTestId('filter-tradeDate')
+    .getByLabel(/ตั้งแต่/)
+    .fill('2025-01-01');
+  await expectRows(page, sells);
   await page.getByRole('button', { name: 'ล้างตัวกรอง' }).click();
   await expectRows(page, total);
 
@@ -179,6 +194,12 @@ test('exports: styled Excel workbook and a CSV of the current view', async ({ pa
   const voided = ws.getSheetValues().findIndex((v, i) => i > 1 && Array.isArray(v) && v.includes(dupCopy.taxInvoiceNo));
   expect(ws.getRow(voided).font?.strike).toBe(true);
 
+  // the TSM row's printed total (THB) is in the workbook as a number, not text
+  const tsm = threeRows.rows[0]!;
+  const tsmRow = ws.getSheetValues().find((v) => Array.isArray(v) && v.includes('TSM')) as unknown[];
+  expect(tsmRow, 'TSM row in the workbook').toBeTruthy();
+  expect(tsmRow).toContain(thb(tsm.total[1]).toNumber());
+
   await page.getByTestId('tx-search').fill('tsm');
 
   await settled(page);
@@ -190,6 +211,7 @@ test('exports: styled Excel workbook and a CSV of the current view', async ({ pa
   expect(lines[0]).toContain('หลักทรัพย์');
   expect(lines).toHaveLength(shown + 1);
   expect(lines.slice(1).every((l) => l.includes('TSM'))).toBe(true);
+  expect(lines[1]).toContain(thb(tsm.total[1]).toFixed(2).replace(/\.?0+$/, ''));
 });
 
 test('cards, filter sheet and detail sheet on a phone @mobile', async ({ page, isMobile }) => {

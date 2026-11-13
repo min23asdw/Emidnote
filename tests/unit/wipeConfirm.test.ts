@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isWipeConfirmed } from '@/lib/wipeConfirm';
+import { isWipeConfirmed, WIPE_WORD } from '@/lib/wipeConfirm';
 
 describe('wipe confirmation word', () => {
   it('accepts DELETE however a phone keyboard capitalises or pads it', () => {
@@ -11,5 +11,12 @@ describe('wipe confirmation word', () => {
     expect(isWipeConfirmed('')).toBe(false);
     expect(isWipeConfirmed('DELET')).toBe(false);
     expect(isWipeConfirmed('ลบ')).toBe(false);
+  });
+  it('is exactly the word: no letters added, dropped or spaced out', () => {
+    expect(WIPE_WORD).toBe('DELETE');
+    const greekEpsilon = 'DELETΕ';
+    for (const typed of ['DELETEE', 'DE LETE', 'XDELETE', 'DELETE ME', 'delete.', 'D', greekEpsilon])
+      expect(isWipeConfirmed(typed)).toBe(false);
+    expect(isWipeConfirmed('\tdelete\n')).toBe(true);
   });
 });

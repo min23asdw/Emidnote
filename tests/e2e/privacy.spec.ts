@@ -28,6 +28,9 @@ test('makes no request outside its own origin, before or after load', async ({ p
   // Experimental network use included: it must not fetch anything until the user enters a key and agrees.
   for (const name of ['รายการ', 'ตรวจทาน', 'ภาษี', 'Experimental network use', 'ตั้งค่า', 'ภาพรวม']) {
     await nav.getByRole('link', { name, exact: true }).click();
+    // lazy chunks and workers start after the click: let each page settle before the next one, so late requests count
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('main')).toBeVisible();
   }
 
   const foreign = requests.filter((u) => !u.startsWith(origin) && !u.startsWith('data:') && !u.startsWith('blob:'));
@@ -44,6 +47,9 @@ test('ships a CSP that blocks network connections', async ({ page }) => {
   // The one exception: the opt-in Experimental network page may reach Twelve Data, nothing else.
   expect(csp).toContain('connect-src https://api.twelvedata.com https://api.massive.com;');
   expect(csp).toContain("default-src 'self'");
+  // nothing may be allowed from anywhere via a wildcard or a scheme-wide source
+  expect(csp).not.toMatch(/(^|[ ;])(\*|https?:|wss?:)(?=[ ;]|$)/);
+  expect(csp).not.toContain("'unsafe-eval'");
   const blocked = await page.evaluate(async () => {
     try {
       await fetch('https://example.com/');
