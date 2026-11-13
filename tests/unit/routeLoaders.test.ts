@@ -53,7 +53,7 @@ describe('prefetchWhenIdle', () => {
   it('loads the pages one per idle callback, in order', async () => {
     const queue: Array<() => void> = [];
     vi.stubGlobal('requestIdleCallback', (cb: () => void) => queue.push(cb));
-    prefetchWhenIdle(['/review', '/tax']);
+    prefetchWhenIdle(['/review', '/tax'], 4000, 0);
     expect(queue).toHaveLength(1);
 
     queue.shift()!();
@@ -72,7 +72,36 @@ describe('prefetchWhenIdle', () => {
     const ric = vi.fn();
     vi.stubGlobal('requestIdleCallback', ric);
     vi.stubGlobal('navigator', { connection: { saveData: true } });
-    prefetchWhenIdle(['/settings']);
+    prefetchWhenIdle(['/settings'], 4000, 0);
     expect(ric).not.toHaveBeenCalled();
+  });
+
+  it('waits a while after the load event, so prefetching never competes with the first paint', () => {
+    vi.useFakeTimers();
+    try {
+      const ric = vi.fn();
+      vi.stubGlobal('requestIdleCallback', ric);
+      prefetchWhenIdle(['/settings'], 4000, 3000);
+      vi.advanceTimersByTime(2999);
+      expect(ric).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(ric).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits for the load event when the page is still loading', () => {
+    const ric = vi.fn();
+    vi.stubGlobal('requestIdleCallback', ric);
+    const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
+    try {
+      prefetchWhenIdle(['/settings'], 4000, 0);
+      expect(ric).not.toHaveBeenCalled();
+      window.dispatchEvent(new Event('load'));
+      expect(ric).toHaveBeenCalledTimes(1);
+    } finally {
+      state.mockRestore();
+    }
   });
 });

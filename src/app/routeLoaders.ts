@@ -51,12 +51,20 @@ const whenIdle = (fn: () => void, timeout: number): void => {
   else window.setTimeout(fn, Math.min(timeout, 1000));
 };
 
+/** Runs `fn` `delayMs` after the window's load event (at once if it has fired and there is no delay). */
+const afterLoad = (fn: () => void, delayMs: number): void => {
+  const later = () => (delayMs > 0 ? window.setTimeout(fn, delayMs) : fn());
+  if (document.readyState === 'complete') later();
+  else window.addEventListener('load', later, { once: true });
+};
+
 /**
  * Phones have no hover, so the main pages are fetched ahead of time instead: one at a time, each when the browser is
- * idle, so they never compete with what the user is doing. First visit only matters: later visits come from the
- * service worker's precache.
+ * idle, so they never compete with what the user is doing. It waits until a while after the load event: requests that
+ * start earlier count against the first paint (Lighthouse folds them into LCP, and TaxPage pulls in the 250 KB chart
+ * library). First visit only matters: later visits come from the service worker's precache.
  */
-export function prefetchWhenIdle(paths: readonly string[] = IDLE_PREFETCH, timeout = 4000): void {
+export function prefetchWhenIdle(paths: readonly string[] = IDLE_PREFETCH, timeout = 4000, afterLoadMs = 3000): void {
   const nav = navigator as Navigator & { connection?: NetworkInfo };
   if (shouldSkipIdlePrefetch(nav.connection)) return;
   const next = (i: number) => {
@@ -71,7 +79,7 @@ export function prefetchWhenIdle(paths: readonly string[] = IDLE_PREFETCH, timeo
         .finally(() => next(i + 1));
     }, timeout);
   };
-  next(0);
+  afterLoad(() => next(0), afterLoadMs);
 }
 
 /** Tests only. */
