@@ -682,6 +682,11 @@
     "emptyCta": "Drop Dime! PDFs here, or choose files",
     "emptyCtaTouch": "Import Dime! files",
     "trySample": "Try with sample data",
+    "features": [
+      "Sums up cost and profit or loss (FIFO / average cost), including the effect of exchange rates, with 20+ charts",
+      "Estimates Thai tax on foreign income and plans when to bring money home",
+      "Exports to Excel, CSV, PDF, or a backup file you can encrypt"
+    ],
     "localOnly": "Your data stays on this device and is never sent anywhere.",
     "sampleBanner": "Viewing sample data (generated, not real, not saved)",
     "sampleExit": "Leave sample data",

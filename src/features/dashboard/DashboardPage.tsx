@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { FileUp, FlaskConical, ShieldCheck, X } from 'lucide-react';
+import { Check, FileUp, FlaskConical, ShieldCheck, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -113,6 +113,15 @@ export function DashboardPage() {
               <FlaskConical className="size-5" aria-hidden /> {t('dash.trySample')}
             </Link>
           </div>
+          {/* What the app does, for a first visit and for search engines (they index the rendered page). */}
+          <ul className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm text-muted-foreground" data-testid="dashboard-features">
+            {(t('dash.features', { returnObjects: true }) as string[]).map((line) => (
+              <li key={line} className="flex gap-2">
+                <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                {line}
+              </li>
+            ))}
+          </ul>
           <p className="mt-4 text-xs text-muted-foreground">{t('dash.localOnly')}</p>
         </div>
       </div>

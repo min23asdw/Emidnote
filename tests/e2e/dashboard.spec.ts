@@ -46,6 +46,10 @@ test.beforeEach(async ({ page }) => freshApp(page));
 test('empty dashboard offers import and sample data; every widget renders with a table fallback', async ({ page }) => {
   const errors = watchErrors(page);
   await expect(page.getByTestId('dashboard-empty')).toBeVisible();
+  // A first visit (and a search engine) learns what the app does, and the index.html fallback text is gone.
+  await expect(page.getByTestId('dashboard-features').getByRole('listitem')).toHaveCount(3);
+  await expect(page.getByTestId('dashboard-features')).toContainText('ภาษีเงินได้จากต่างประเทศ');
+  await expect(page.getByText('A local-only web app that turns')).toHaveCount(0);
   await page.getByTestId('try-sample').click();
   await expect(page.getByTestId('sample-banner')).toBeVisible();
   await expect(page.getByTestId('kpi-strip')).toBeVisible();

@@ -9,11 +9,65 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>EmidNote</title>
+    <title>EmidNote — สมุดจดการลงทุนจากเอกสาร Dime! ที่ทำงานในเบราว์เซอร์ของคุณ</title>
+    <style>
+      /* Shown only until React mounts (it replaces everything in #root). The fish wait 0.3s, so a normal load shows
+         nothing (no flash) and a slow one shows them swimming in the middle of the screen. The text is visually hidden
+         the standard screen-reader way (not same-colour text, which search engines treat as spam). */
+      .boot { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
+      .boot-fish { opacity: 0; animation: boot-in 0.3s ease-out 0.3s forwards; }
+      .boot-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+      .boot-swim { transform-origin: 50px 50px; animation: boot-spin 2.4s linear infinite; }
+      .boot-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: boot-wag 0.4s ease-in-out infinite alternate; }
+      @keyframes boot-in { to { opacity: 1; } }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+      @keyframes boot-wag { from { transform: rotate(-18deg); } to { transform: rotate(18deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-fish { animation-duration: 0s; }
+        .boot-swim, .boot-tail { animation: none; }
+      }
+    </style>
+    <noscript>
+      <!-- Without JavaScript the app never mounts: show the description instead of fish that would swim forever. -->
+      <style>
+        .boot { min-height: auto; padding: 2rem 1rem; text-align: center; }
+        .boot-fish { display: none; }
+        .boot-sr { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+      </style>
+    </noscript>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>EmidNote ต้องใช้ JavaScript</noscript>
+    <!--
+      A loading animation, plus a short description for search engines and screen readers.
+      React's createRoot().render() replaces everything inside #root on first render.
+    -->
+    <div id="root">
+      <main class="boot">
+        <svg class="boot-fish" width="96" height="96" viewBox="0 0 100 100" role="img" aria-label="กำลังโหลด">
+          <circle cx="50" cy="50" r="30" fill="none" stroke="#059669" stroke-opacity="0.15" stroke-width="2" stroke-dasharray="2 6" />
+          <g class="boot-swim">
+            <!-- each fish faces its direction of travel (clockwise); the second is the first turned half a circle -->
+            <g transform="translate(50 20)" fill="#059669">
+              <path class="boot-tail" d="M-15 -6 L-7 0 L-15 6 Z" />
+              <ellipse rx="10" ry="5.5" />
+              <circle cx="5" cy="-1.5" r="1.2" fill="#fff" />
+            </g>
+            <g transform="rotate(180 50 50) translate(50 20)" fill="#34d399">
+              <path class="boot-tail" d="M-15 -6 L-7 0 L-15 6 Z" />
+              <ellipse rx="10" ry="5.5" />
+              <circle cx="5" cy="-1.5" r="1.2" fill="#fff" />
+            </g>
+          </g>
+        </svg>
+        <div class="boot-sr">
+          <h1>EmidNote</h1>
+          <p>สมุดจดการลงทุนจากเอกสาร Dime! ที่ทำงานในเบราว์เซอร์ของคุณทั้งหมด ไม่มีการอัปโหลดข้อมูล</p>
+          <p lang="en">A local-only web app that turns your Dime! confirmation notes into a ledger and a Thai tax estimate.</p>
+          <p>ไม่มีส่วนเกี่ยวข้องกับ บล. เคเคพี ไดม์ และไม่ใช่คำแนะนำทางภาษีหรือการลงทุน</p>
+        </div>
+      </main>
+    </div>
+    <noscript>EmidNote needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
