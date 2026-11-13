@@ -5,6 +5,7 @@ import { Check, FileUp, FlaskConical, ShieldCheck, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
+import { useAfterIdle } from '@/lib/useAfterIdle';
 import { formatDate } from '@/lib/formatDate';
 import { fileDate } from '@/export/download';
 import { usePrefs } from '@/app/prefs';
@@ -17,6 +18,8 @@ import { Insights, KpiStrip } from './Summary';
 import { DashboardWhtBanner } from '@/features/tax/WhtBanner';
 
 const Widgets = lazy(() => import('./Widgets'));
+
+const CHARTS_PLACEHOLDER = <div className="h-96 animate-pulse rounded-card bg-muted" aria-busy="true" />;
 
 const INITIAL: DashFilters = { symbols: [], market: 'OFFSHORE', currency: 'THB' };
 
@@ -63,6 +66,9 @@ export function DashboardPage() {
   const [dragging, setDragging] = useState(false);
   const touch = useMediaQuery('(pointer: coarse)');
   const today = fileDate();
+  // The chart grid (and its ~250 KB ECharts chunk) loads once the KPI strip and insights have painted, so it doesn't
+  // hold up the text the user reads first (Lighthouse LCP).
+  const chartsReady = useAfterIdle();
 
   // Everything heavy (IndexedDB reads, cost lots, metrics) happens in the dashboard worker.
   const state = useDashboardModel(filters, sample, today);
@@ -189,8 +195,8 @@ export function DashboardPage() {
               {t('dash.filteredEmpty')}
             </Card>
           ) : (
-            <Suspense fallback={<div className="h-96 animate-pulse rounded-card bg-muted" aria-busy="true" />}>
-              <Widgets m={model} locale={locale} />
+            <Suspense fallback={CHARTS_PLACEHOLDER}>
+              {chartsReady ? <Widgets m={model} locale={locale} /> : CHARTS_PLACEHOLDER}
             </Suspense>
           )}
         </>

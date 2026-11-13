@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Loader2, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useImportBusy } from '@/features/import/importBusy';
-import { usePerfJob } from '@/features/experimental/perfJob';
+import { usePerfJob } from '@/features/experimental/perfJobStore';
 
 /**
  * "A new version is ready" (user feedback: a tab opened before a release should say so, nicely). Sits in the

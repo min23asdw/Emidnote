@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
+import { deferStylesheets } from './scripts/vite/deferStylesheets';
 
 /**
  * Spec §9.1 zero egress, with one exception: the Experimental network page may reach Twelve Data for weekly prices,
@@ -37,6 +38,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     cspMeta(),
+    deferStylesheets(),
     VitePWA({
       strategies: 'generateSW',
       registerType: 'prompt',
