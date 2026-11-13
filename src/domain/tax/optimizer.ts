@@ -63,6 +63,8 @@ export function waterFill(years: readonly FillYear[], total: DecStr): FillResult
     });
     if (!best) break;
     const { i, step } = best as { i: number; step: Dec };
+    // A zero step can never finish the loop; stop and report the rest as unplaced instead of hanging.
+    if (step.lte(0)) break;
     amounts[i] = amounts[i]!.plus(step);
     rest = rest.minus(step);
   }
