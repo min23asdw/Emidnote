@@ -69,6 +69,15 @@ describe('dates', () => {
     ).toEqual(['2026-10-26', '2026-11-02', '2026-11-09']);
     expect(bulkWeeks([])).toEqual([]);
   });
+
+  it('weeks no want needs are not asked for', () => {
+    expect(
+      bulkWeeks([
+        { symbol: 'A', start: '2026-09-07', through: '2026-09-14' },
+        { symbol: 'B', start: '2026-11-02', through: '2026-11-09' },
+      ]),
+    ).toEqual(['2026-09-07', '2026-09-14', '2026-11-02', '2026-11-09']);
+  });
 });
 
 describe('bulkWeekly', () => {

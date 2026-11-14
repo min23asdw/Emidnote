@@ -81,17 +81,21 @@ export async function pendingFetch(
   return { start: plan.start, update: !!stored?.rows.length && plan.start !== o.from };
 }
 
-/** Rows from elsewhere (Massive) merged into a stored series by week, the fresh close winning; marked fetched today. */
+/**
+ * Rows from elsewhere (Massive) merged into a stored series by week, the fresh close winning; marked fetched today.
+ * `from`, given for a first fetch, is the first week asked for; an update keeps the stored one.
+ */
 export async function storeWeeks(
   symbol: string,
   adjust: Adjust,
   fresh: WeeklyRows,
   today: ISODate,
+  from?: ISODate,
 ): Promise<WeeklyRows> {
   const key = seriesKey(symbol, adjust);
   const stored = await readSeries(key);
   const rows = [...new Map([...(stored?.rows ?? []), ...fresh])].sort((a, b) => a[0].localeCompare(b[0]));
-  await writeSeries({ key, from: stored?.from ?? fresh[0]![0], fetchedOn: today, rows });
+  await writeSeries({ key, from: from ?? stored?.from ?? fresh[0]![0], fetchedOn: today, rows });
   return rows;
 }
 

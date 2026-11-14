@@ -79,6 +79,16 @@ describe('heldUntil', () => {
   });
 });
 
+describe('etaMinutes', () => {
+  it('the two quotas run side by side: the slower one sets the time', async () => {
+    const { etaMinutes } = await load();
+    expect(etaMinutes(0, 0)).toBe(1);
+    // 11 grouped calls take 3 minutes at 5 a minute, 17 Twelve Data calls 3 at 8 a minute: 3 side by side, not 5.
+    expect(etaMinutes(11, 17)).toBe(3);
+    expect(etaMinutes(2, 17)).toBe(3);
+  });
+});
+
 describe('startPerfJob update run', () => {
   const asked: string[] = [];
   const ledger: PerfLedger = {
@@ -157,7 +167,7 @@ describe('startPerfJob update run with a Massive key', () => {
   });
 
   /** Stores everything up to a week ago through Twelve Data, then updates with Massive answering. */
-  async function update(massive: FakeMassive) {
+  async function update(massive: FakeMassive, next: PerfLedger = ledger) {
     vi.stubGlobal('fetch', fakeFetch(asked));
     await (await load()).startPerfJob(ledger, 'k', '2026-11-06');
     asked.length = 0;
@@ -169,7 +179,7 @@ describe('startPerfJob update run with a Massive key', () => {
     const stop = n.onPerfStatus((s) => {
       if (s.kind === 'loading' && totals.at(-1) !== s.total) totals.push(s.total);
     });
-    await n.startPerfJob(ledger, 'k', TODAY);
+    await n.startPerfJob(next, 'k', TODAY);
     stop();
     return { n, totals, status: n.perfJobStatus() };
   }
@@ -196,6 +206,58 @@ describe('startPerfJob update run with a Massive key', () => {
     expect(asked.sort()).toEqual(['GLD', 'HELD', 'QQQ', 'SPY', 'USD/THB']);
     // One grouped day (the stored series ends at this week), then the ticker left over joins the Twelve Data count.
     expect(totals).toEqual([5, 6]);
+  });
+
+  it('a ticker first bought inside the grouped weeks is read from them, not fetched from Twelve Data', async () => {
+    const massive: FakeMassive = { days: [], closes: { HELD: 12, NEW: 7 } };
+    const next: PerfLedger = { ...ledger, trades: [...ledger.trades, trade('2026-11-10', 'NEW', 'BUY', 1)] };
+    const { n } = await update(massive, next);
+    expect(massive.days).toEqual(['2026-11-12']);
+    expect(asked.sort()).toEqual(['GLD', 'QQQ', 'SPY', 'USD/THB']);
+    const stored = await n.readSeries('NEW|none');
+    expect(stored?.rows).toEqual([['2026-11-09', 7]]);
+    expect(stored?.from).toBe('2026-11-09');
+  });
+
+  it('a first fetch of many recently bought tickers reads them from grouped weeks', async () => {
+    const recent: PerfLedger = {
+      trades: Array.from({ length: 12 }, (_, i) => trade('2026-11-10', `T${i}`, 'BUY', 1)),
+      splits: [],
+    };
+    const massive: FakeMassive = {
+      days: [],
+      closes: Object.fromEntries(recent.trades.map((t) => [t.symbol, 5])),
+    };
+    vi.stubGlobal('fetch', fakeFetch(asked, massive));
+    const n = await load();
+    (await import('@/features/experimental/massive')).writeMassiveKey('mk');
+    await n.startPerfJob(recent, 'k', TODAY);
+    expect(massive.days).toEqual(['2026-11-12']);
+    expect(asked.sort()).toEqual(['GLD', 'QQQ', 'SPY', 'USD/THB']);
+    const stored = await n.readSeries('T0|none');
+    expect(stored?.rows).toEqual([['2026-11-09', 5]]);
+    expect(stored?.from).toBe('2026-11-09');
+  });
+
+  it('Twelve Data starts while the grouped days are still loading (separate quotas)', async () => {
+    let twelveAsked!: () => void;
+    const twelveStarted = new Promise<void>((r) => (twelveAsked = r));
+    const inner = fakeFetch(asked, { days: [], closes: { HELD: 12 } });
+    vi.stubGlobal('fetch', fakeFetch(asked));
+    await (await load()).startPerfJob(ledger, 'k', '2026-11-06');
+    asked.length = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        if (url.hostname === 'api.massive.com') await twelveStarted;
+        else twelveAsked();
+        return inner(url);
+      }),
+    );
+    const n = await load();
+    (await import('@/features/experimental/massive')).writeMassiveKey('mk');
+    await n.startPerfJob(ledger, 'k', TODAY);
+    expect(asked.sort()).toEqual(['GLD', 'QQQ', 'SPY', 'USD/THB']);
   });
 
   it('a refused key leaves everything to Twelve Data and says so', async () => {

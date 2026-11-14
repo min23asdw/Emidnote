@@ -263,14 +263,26 @@
           "Positions / Lots / Realized",
           "Holdings, cost lots (FIFO: oldest lot sold first) and realized gain per sale. Buy fees are part of the cost; the THB gain is split into the share-price part and the exchange-rate part."
         ],
-        ["Checks", "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."],
-        ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
+        [
+          "Checks",
+          "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."
+        ],
+        [
+          "Raw",
+          "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."
+        ],
         [
           "Effective price",
           "Gross ÷ units. The printed price is rounded to 2 places, so it is not used in calculations."
         ],
-        ["Implied FX", "Gross (THB) ÷ gross (USD) of that row."],
-        ["Date", "The document's Effective Date, dd/mm/yyyy (Gregorian)."]
+        [
+          "Implied FX",
+          "Gross (THB) ÷ gross (USD) of that row."
+        ],
+        [
+          "Date",
+          "The document's Effective Date, dd/mm/yyyy (Gregorian)."
+        ]
       ],
       "label": "Export:",
       "excelHint": "Download an Excel file of every row (rows that don’t count are struck through) with a per-file summary",
@@ -698,7 +710,15 @@
     "viewChart": "View as chart",
     "png": "Download as PNG",
     "other": "Other",
-    "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    "weekdays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
     "filters": {
       "range": "Period",
       "all": "All",
@@ -994,7 +1014,7 @@
     "note": {
       "title": "This page uses the network only to fetch historical prices",
       "more": "Details",
-      "body": "When you press the button below, the app sends the tickers you have traded, QQQ, SPY, GLD, USD/THB, a start date and your API key to {{host}} to get weekly closes. No units, amounts, documents or personal data are sent; all calculations stay on this device. Prices are kept on this device (IndexedDB); later runs fetch only the new weeks, at most once a day, and never again for tickers sold out. With an optional Massive key, updates instead ask api.massive.com for the closes of the whole US market one day at a time, sending only the date and the key, never a ticker. Every other page still uses no network."
+      "body": "Sends only traded tickers, QQQ, SPY, GLD, USD/THB, start date, and your API key to Twelve Data for weekly closes. (With an optional Massive key, updates fetch the whole US market instead—sending only the date and key, no tickers.)"
     },
     "key": {
       "label": "Twelve Data API key",

@@ -112,14 +112,13 @@ export interface BulkWant {
   through: ISODate;
 }
 
-/** Mondays from the earliest start to the latest end of `wants`. */
+/** Every Monday some want needs, oldest first; a gap between wants costs no request. */
 export function bulkWeeks(wants: readonly BulkWant[]): ISODate[] {
-  if (!wants.length) return [];
-  const first = wants.reduce((m, w) => (w.start < m ? w.start : m), wants[0]!.start);
-  const last = wants.reduce((m, w) => (w.through > m ? w.through : m), wants[0]!.through);
-  const out: ISODate[] = [];
-  for (let d = mondayOf(first); d <= last; d = addDays(d, 7)) out.push(d);
-  return out;
+  const weeks = new Set<ISODate>();
+  for (const w of wants) {
+    for (let d = mondayOf(w.start); d <= w.through; d = addDays(d, 7)) weeks.add(d);
+  }
+  return [...weeks].sort();
 }
 
 /**
