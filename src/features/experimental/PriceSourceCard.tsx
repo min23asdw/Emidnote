@@ -43,50 +43,55 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   const run = () => {
     writeApiKey(apiKey);
     writeMassiveKey(massiveKey);
-    // Fold the key and consent away now: a run with nothing to fetch never shows the progress view.
     setOpen(false);
     if (ledger) void startPerfJob(ledger, apiKey.trim(), today);
   };
 
-  const keyAndConsent = (
-    <>
-      <Step n={settled ? undefined : 1}>
-        <div className="space-y-3">
-          <KeyField
-            id="exp-api-key"
-            label={t('exp.key.label')}
-            help={t('exp.key.help')}
-            href="https://twelvedata.com/pricing"
-            value={apiKey}
-            onChange={setApiKey}
-          />
-          <KeyField
-            id="exp-massive-key"
-            label={t('exp.massive.label')}
-            help={t('exp.massive.help')}
-            href="https://massive.com/pricing"
-            value={massiveKey}
-            onChange={setMassiveKey}
-          />
-        </div>
-      </Step>
-      <Step n={settled ? undefined : 2}>
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1 size-4 shrink-0 accent-primary"
-            checked={agreed}
-            onChange={(e) => {
-              setAgreed(e.target.checked);
-              writeConsent(e.target.checked);
-            }}
-            data-testid="exp-consent"
-          />
-          {t('exp.consent', { n: symbols + 4 })}
-        </label>
-      </Step>
-    </>
+  const clearButton = (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-danger hover:bg-danger/10"
+      onClick={() => void clearPriceCache()}
+    >
+      <Trash2 className="size-4" aria-hidden /> {t('exp.clearCache')}
+    </Button>
   );
+
+  const keyAndConsent = (
+    <div className="space-y-3">
+      <KeyField
+        id="exp-api-key"
+        label={t('exp.key.label')}
+        help={t('exp.key.help')}
+        href="https://twelvedata.com/pricing"
+        value={apiKey}
+        onChange={setApiKey}
+      />
+      <KeyField
+        id="exp-massive-key"
+        label={t('exp.massive.label')}
+        help={t('exp.massive.help')}
+        href="https://massive.com/pricing"
+        value={massiveKey}
+        onChange={setMassiveKey}
+      />
+      <label className="flex items-start gap-2 pt-1 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0 accent-primary"
+          checked={agreed}
+          onChange={(e) => {
+            setAgreed(e.target.checked);
+            writeConsent(e.target.checked);
+          }}
+          data-testid="exp-consent"
+        />
+        {t('exp.consent', { n: symbols + 4 })}
+      </label>
+    </div>
+  );
+
   const error = (status.kind === 'error' || failed) && (
     <p className="flex items-start gap-2 text-sm text-danger" role="alert" data-testid="exp-error">
       <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -142,14 +147,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
         {open && (
           <div className="space-y-3 border-t bg-muted/30 p-4">
             {keyAndConsent}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-danger hover:bg-danger/10"
-              onClick={() => void clearPriceCache()}
-            >
-              <Trash2 className="size-4" aria-hidden /> {t('exp.clearCache')}
-            </Button>
+            <div className="flex justify-end">{clearButton}</div>
           </div>
         )}
       </Card>
@@ -157,50 +155,28 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   }
 
   return (
-    <Card className={cn('space-y-4', loading && 'hidden')} data-testid="exp-source">
-      <div className="flex gap-3">
+    <Card className={cn('overflow-hidden p-0', loading && 'hidden')} data-testid="exp-source">
+      <div className="flex flex-wrap items-center gap-3 p-4">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 text-primary" aria-hidden>
           <KeyRound className="size-5" />
         </span>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="font-medium">{t('exp.card.setupTitle')}</p>
-          <p className="text-sm text-muted-foreground">{t('exp.card.setupBody')}</p>
+          <p className="text-xs text-muted-foreground">{t('exp.card.setupBody')}</p>
         </div>
+        <Button className="w-full sm:w-auto" disabled={!canRun} onClick={run} data-testid="exp-run">
+          <RefreshCw className="size-4" aria-hidden /> {t(ready ? 'exp.update' : 'exp.run')}
+        </Button>
       </div>
-      {keyAndConsent}
-      <Button size="lg" className="w-full sm:w-auto" disabled={!canRun} onClick={run} data-testid="exp-run">
-        {t(ready ? 'exp.update' : 'exp.run')}
-      </Button>
-      {ready && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground" data-testid={ready.fromStore ? 'exp-from-store' : undefined}>
-            {t('exp.fromStore')} {ready.stale && staleNote}
-          </p>
-          <Button variant="ghost" size="sm" onClick={() => void clearPriceCache()}>
-            {t('exp.clearCache')}
-          </Button>
-        </div>
-      )}
-      {error}
+      {error && <div className="mx-4 mb-4">{error}</div>}
+      <div className="space-y-3 border-t bg-muted/30 p-4">
+        {keyAndConsent}
+        <div className="flex justify-end">{clearButton}</div>
+      </div>
     </Card>
   );
 }
 
-/** One set-up step, numbered while setting up; plain once set up. */
-function Step({ n, children }: { n?: number; children: ReactNode }) {
-  if (n === undefined) return <div>{children}</div>;
-  return (
-    <div className="flex gap-3">
-      <span
-        className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-muted text-xs font-semibold"
-        aria-hidden
-      >
-        {n}
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
-}
 
 interface KeyFieldProps {
   /** Also the input's test id. */

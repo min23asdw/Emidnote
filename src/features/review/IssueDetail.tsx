@@ -188,7 +188,7 @@ function Technical({ item, docs }: { item: ReviewItem; docs: SourceDocument[] })
   return (
     <details className="rounded-lg bg-muted p-3 text-xs">
       <summary className="cursor-pointer font-medium">{t('review.sections.technical')}</summary>
-      <ul className="mt-2 space-y-1 font-mono">
+      <ul className="mt-2 space-y-1 font-mono break-all">
         <li>key: {item.key}</li>
         {docs.map((d) => (
           <li key={d.id}>
@@ -624,13 +624,13 @@ export function IssueDetail({ item, data, onOpenPdf, onRetry }: IssueDetailProps
         title = t('review.kinds.H.title');
         const ruleText = ['V1', 'V5', 'V6'].includes(issue.rule)
           ? t(`review.kinds.H.${issue.rule}`, {
-              unitPrice: row?.unitPrice,
-              gross: row?.gross.ccy,
-              impliedFx: row?.impliedFx ?? issue.details?.impliedFx,
-              fxNote: issue.details?.fxNote ?? d.fxNote?.rate,
-              settlementDate: formatDate(row?.settlementDate, locale),
-              tradeDate: formatDate(row?.tradeDate, locale),
-            })
+            unitPrice: row?.unitPrice,
+            gross: row?.gross.ccy,
+            impliedFx: row?.impliedFx ?? issue.details?.impliedFx,
+            fxNote: issue.details?.fxNote ?? d.fxNote?.rate,
+            settlementDate: formatDate(row?.settlementDate, locale),
+            tradeDate: formatDate(row?.tradeDate, locale),
+          })
           : t('review.kinds.H.other', { message: issue.message });
         const where = row
           ? t('review.kinds.H.where', { file: d.fileName, symbol: row.symbol, orderId: row.orderId })

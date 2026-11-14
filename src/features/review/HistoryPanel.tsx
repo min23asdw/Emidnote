@@ -25,25 +25,28 @@ export function HistoryPanel({ audit, docs }: { audit: AuditEntry[]; docs: Map<s
           {audit.map((e) => (
             <li
               key={e.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2"
+              className="flex items-center justify-between gap-3 py-2.5"
               data-testid="history-entry"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className={e.undoneAt ? 'text-muted-foreground line-through' : 'font-medium'}>
                   {t(`review.history.actions.${e.action}`)}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {formatDateTime(e.at, locale)} ·{' '}
-                  {e.documentIds.map((id) => docs.get(id)?.fileName ?? id.slice(0, 8)).join(', ')}
+                  {formatDateTime(e.at, locale)}
+                  {e.documentIds.length > 0 && (
+                    <> · {e.documentIds.map((id) => docs.get(id)?.fileName ?? id.slice(0, 8)).join(', ')}</>
+                  )}
                 </p>
               </div>
               {e.action !== 'UNDO' &&
                 (e.undoneAt ? (
-                  <span className="text-xs text-muted-foreground">{t('review.history.undone')}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{t('review.history.undone')}</span>
                 ) : (
                   <Button
                     size="sm"
                     variant="secondary"
+                    className="h-7 shrink-0 gap-1.5 rounded-md px-2.5 text-xs font-normal"
                     disabled={busy !== null}
                     data-testid="history-undo"
                     onClick={() => {
