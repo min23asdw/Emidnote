@@ -50,6 +50,8 @@ describe('dashboard exact values (THB)', () => {
       ['2026-01-19', 2057],
       ['2026-02-02', 1818],
     ]);
+    // sells get their own per-day series (total = gross - fee)
+    expect(m.heatmap.sellDays).toEqual([['2026-02-16', 2432.5]]);
     // AAA: Jan 3434 + 2057 = 5491; BBB: Feb 1818; cumulative 5491, 7309
     expect(m.monthly.months).toEqual(['2026-01', '2026-02']);
     expect(m.monthly.series).toEqual([

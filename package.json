@@ -23,7 +23,9 @@
     "icons": "node scripts/gen-icons.mjs",
     "fixtures": "tsx tests/fixtures/gen.ts",
     "harness": "tsx scripts/harness/real-files.ts",
-    "demo:files": "tsx scripts/demo/build-demo-files.ts"
+    "demo:files": "tsx scripts/demo/build-demo-files.ts",
+    "ci": "npm run demo:files && npm run lint && tsc -b --force && vitest run && vite build",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-thai": "5.3.0",

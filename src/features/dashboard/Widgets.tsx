@@ -1,7 +1,8 @@
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useChartTheme } from './charts/theme';
 import type { DashboardModel } from './model';
-import { CapitalWidget, FeesWidget, FxWidget, HeatmapWidget, MonthlySellWidget, MonthlyWidget } from './widgets/flow';
+import { CapitalWidget, FeesWidget, FxWidget, MonthlySellWidget, MonthlyWidget } from './widgets/flow';
+import { HeatmapWidget } from './widgets/heatmap';
 import { BreakdownWidget, SankeyWidget, TimelineWidget, TreemapWidget } from './widgets/portfolio';
 import { DbiWidget, DcaWidget, SizesWidget, WeekdayWidget } from './widgets/behaviour';
 import {

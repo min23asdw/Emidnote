@@ -5,6 +5,7 @@
 import * as echarts from 'echarts/core';
 import {
   BarChart,
+  CustomChart,
   GaugeChart,
   HeatmapChart,
   LineChart,
@@ -29,6 +30,7 @@ import { CanvasRenderer } from 'echarts/renderers';
 
 echarts.use([
   BarChart,
+  CustomChart,
   GaugeChart,
   HeatmapChart,
   LineChart,

@@ -1,104 +1,10 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
-import { axisStyle, chartHeight, compact, currencySymbol, money, monthLabel, pct, tooltipStyle } from '../fmt';
+import { axisStyle, chartHeight, compact, money, monthLabel, pct, tooltipStyle } from '../fmt';
 import { OTHER } from '../model';
 import { colorOf, type WidgetProps } from './types';
-
-const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-
-/** #2 Calendar heatmap of THB (or USD) bought per day; click a day to see its trades (spec §6.2). */
-export function HeatmapWidget({ m, theme, locale, phone }: WidgetProps) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const years = m.heatmap.years;
-  const [picked, setPicked] = useState<number | null>(null);
-  const year = picked !== null && years.includes(picked) ? picked : (years.at(-1) ?? new Date().getFullYear());
-  const days = m.heatmap.days.filter(([d]) => d.startsWith(String(year)));
-  const max = Math.max(1, ...days.map(([, v]) => v));
-  const sym = currencySymbol(m.currency);
-  const option = useMemo(
-    () => ({
-      tooltip: {
-        ...tooltipStyle(theme),
-        formatter: (p: { value: [string, number] }) => `${p.value[0]}<br/>${sym}${money(p.value[1], locale)}`,
-      },
-      visualMap: {
-        min: 0,
-        max,
-        show: false,
-        inRange: { color: [theme.dark ? '#1f3b36' : '#d9f2ea', theme.primary] },
-      },
-      calendar: {
-        range: String(year),
-        orient: phone ? 'vertical' : 'horizontal',
-        cellSize: phone ? [14, 14] : ['auto', 16],
-        top: phone ? 30 : 24,
-        left: phone ? 30 : 36,
-        right: phone ? 10 : 12,
-        itemStyle: { color: theme.card, borderColor: theme.border, borderWidth: 1 },
-        splitLine: { lineStyle: { color: theme.muted, width: 1 } },
-        yearLabel: { show: false },
-        dayLabel: {
-          color: theme.muted,
-          fontSize: 10,
-          nameMap: locale === 'th' ? ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'] : 'en',
-        },
-        monthLabel: { color: theme.muted, fontSize: 10, nameMap: locale === 'th' ? TH_MONTHS : 'en' },
-      },
-      series: [{ type: 'heatmap', coordinateSystem: 'calendar', data: days }],
-    }),
-    [theme, year, days, max, phone, locale, sym],
-  );
-
-  return (
-    <ChartCard
-      id="heatmap"
-      title={t('dash.heatmap.title')}
-      info={t('dash.heatmap.info')}
-      empty={years.length === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full"
-      table={() => ({
-        columns: [t('dash.col.date'), t('dash.col.amount', { ccy: m.currency })],
-        rows: days.map(([d, v]) => [d, money(v, locale)]),
-      })}
-      extra={
-        years.length > 1 && (
-          <select
-            className="h-8 rounded-lg border bg-background px-2 text-sm"
-            value={year}
-            onChange={(e) => setPicked(Number(e.target.value))}
-            aria-label={t('dash.heatmap.year')}
-            data-testid="heatmap-year"
-          >
-            {years.map((y) => (
-              <option key={y} value={y}>
-                {locale === 'th' ? y + 543 : y}
-              </option>
-            ))}
-          </select>
-        )
-      }
-    >
-      {(ref) => (
-        <EChart
-          ref={ref}
-          option={option}
-          height={phone ? 700 : 150}
-          label={t('dash.heatmap.title')}
-          theme={theme}
-          testId="chart-heatmap"
-          onClick={(p) => {
-            const v = p.value as [string, number] | undefined;
-            if (v?.[0]) navigate(`/transactions?date=${v[0]}`);
-          }}
-        />
-      )}
-    </ChartCard>
-  );
-}
 
 /** Months × tickers for #3 (bought) and the monthly sales next to it. */
 function MonthlyBarsWidget({ m, theme, locale, phone, sells }: WidgetProps & { sells: boolean }) {

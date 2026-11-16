@@ -57,6 +57,7 @@ describe('dashboard model (spec §6.2)', () => {
     expect(sellTHB).toBeGreaterThan(0);
     expect(sum(m.monthlySells.series.flatMap((s) => s.data))).toBeCloseTo(sellTHB, 4);
     expect(m.monthlySells.cumulative.at(-1)).toBeCloseTo(sellTHB, 4);
+    expect(sum(m.heatmap.sellDays.map(([, v]) => v))).toBeCloseTo(sellTHB, 4);
     expect(m.monthlySells.months).toEqual(m.monthly.months);
   });
 

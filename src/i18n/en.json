@@ -770,8 +770,14 @@
     },
     "heatmap": {
       "title": "Buying calendar",
+      "titleSell": "Selling calendar",
+      "titleBoth": "Trading calendar",
       "year": "Year",
-      "info": "Each cell is a day, darker for more bought that day. Click a day to see its trades."
+      "mode": "Show",
+      "buy": "Buy",
+      "sell": "Sell",
+      "both": "Both",
+      "info": "Each cell is a day: green for money bought, red for money sold, darker for more (relative to the year's biggest buy or sell day). Both splits each cell: left half buys, right half sells. Click a day to see its trades."
     },
     "monthly": {
       "title": "Bought per month ({{ccy}})",

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Local CI gate: runs the same checks Cloudflare runs before every push.
+# Skip once with: git push --no-verify
+set -e
+
+cd "$(git rev-parse --show-toplevel)"
+
+# Cloudflare builds only what is committed. Warn when local edits could make
+# this check pass while the pushed commit still fails.
+dirty=$(git status --porcelain -- src scripts tests public index.html package.json package-lock.json tsconfig.json vite.config.ts)
+if [ -n "$dirty" ]; then
+  echo "pre-push: warning - uncommitted changes are included in this check but NOT in the push:"
+  echo "$dirty" | sed 's/^/  /'
+fi
+
+echo "pre-push: running npm run ci (lint, typecheck, test, build)..."
+if ! npm run ci --silent; then
+  echo ""
+  echo "pre-push: FAILED - push aborted. Fix the errors above (or bypass with git push --no-verify)."
+  exit 1
+fi
+echo "pre-push: all checks passed."

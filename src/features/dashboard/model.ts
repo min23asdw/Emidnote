@@ -59,7 +59,8 @@ export interface DashboardModel {
     streak: number;
     streakMax: number;
   };
-  heatmap: { years: number[]; days: [ISODate, number][] };
+  /** Per-day money bought (`days`) and sold (`sellDays`); `years` covers both. */
+  heatmap: { years: number[]; days: [ISODate, number][]; sellDays: [ISODate, number][] };
   monthly: MonthlyBars;
   /** Sales per month (net received), by ticker, same months as `monthly`. */
   monthlySells: MonthlyBars;
@@ -131,6 +132,13 @@ function monthlyByTicker(buys: Transaction[], amount: (t: Transaction) => number
 }
 
 /** Effective FX per trade day: Σ gross.thb / Σ gross.ccy of that day's offshore buys (≤ one point per day). */
+/** Money per trade date, oldest first (the calendar heatmap's cells). */
+function perDay(trades: Transaction[], amount: (t: Transaction) => number): [ISODate, number][] {
+  const days = new Map<ISODate, number>();
+  for (const t of trades) days.set(t.tradeDate, (days.get(t.tradeDate) ?? 0) + amount(t));
+  return [...days].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
 function fxPerDay(buys: Transaction[]): [ISODate, number, number][] {
   const days = new Map<ISODate, { thb: number; ccy: number; n: number }>();
   for (const t of buys) {
@@ -230,8 +238,9 @@ export function buildDashboard(
   const boughtMonths = new Set(buys.map((t) => month(t.tradeDate)));
   const buyMonths = buys.length ? monthsBetween(month(buys[0]!.tradeDate), month(buys.at(-1)!.tradeDate)) : [];
 
-  const days = new Map<ISODate, number>();
-  for (const t of buys) days.set(t.tradeDate, (days.get(t.tradeDate) ?? 0) + amount(t));
+  const sells = trades.filter((t) => t.type === 'SEL');
+  const days = perDay(buys, amount);
+  const sellDays = perDay(sells, amount);
 
   const exchanges = new Map<string, number>();
   const sectors = new Map<Sector | 'Unknown', number>();
@@ -285,15 +294,12 @@ export function buildDashboard(
       streakMax: streak.monthly.max,
     },
     heatmap: {
-      years: [...new Set(buys.map((t) => Number(t.tradeDate.slice(0, 4))))].sort(),
-      days: [...days].sort((a, b) => a[0].localeCompare(b[0])),
+      years: [...new Set([...buys, ...sells].map((t) => Number(t.tradeDate.slice(0, 4))))].sort(),
+      days,
+      sellDays,
     },
     monthly: monthlyByTicker(buys, amount, months),
-    monthlySells: monthlyByTicker(
-      trades.filter((t) => t.type === 'SEL'),
-      amount,
-      months,
-    ),
+    monthlySells: monthlyByTicker(sells, amount, months),
     timeline: timelines(trades, amount),
     concentration: conc,
     dbi,
