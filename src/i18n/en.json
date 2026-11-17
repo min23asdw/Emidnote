@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "EmidNote",
-    "tagline": "An investment journal from your Dime! documents, on your device",
+    "tagline": "Your Dime! investment journal, on your device",
     "localOnly": "Your data stays on this device",
     "disclaimer": "Works with Dime! documents · Not affiliated with KKP Dime Securities · Not tax advice",
     "loading": "Loading",
@@ -22,8 +22,8 @@
     "tax": "Tax",
     "settings": "Settings",
     "experimental": "Experimental network use",
-    "needsImport": "Import your Dime documents first to use {{page}}",
-    "importing": "Importing — wait until it finishes"
+    "needsImport": "Import Dime documents to use {{page}}",
+    "importing": "Importing — please wait"
   },
   "theme": {
     "light": "Light",
@@ -38,7 +38,7 @@
   },
   "dashboard": {
     "emptyTitle": "No data yet",
-    "emptyBody": "Import confirmation-note PDFs, or the .mbox file from Google Takeout, to get started",
+    "emptyBody": "Import Dime! PDFs or a Google Takeout .mbox to start",
     "cta": "Import documents",
     "documents": "Documents",
     "transactions": "Counted transactions",
@@ -48,16 +48,16 @@
   },
   "import": {
     "title": "Import documents",
-    "intro": "Drop Dime! PDFs, or .mbox / .eml files exported from your mail. Everything runs in the browser; nothing is uploaded.",
+    "intro": "Drop Dime! PDFs, or .mbox / .eml mail exports. Everything stays in your browser.",
     "drop": "Drop .pdf, .mbox or .eml files here",
     "dropTouch": "Choose .pdf, .mbox or .eml files",
     "or": "or",
     "pick": "Choose files",
     "pickFolder": "Choose a folder",
-    "notUploaded": "Files are not uploaded; they are read on this device only",
-    "rejected": "Skipped {{count}} unsupported file(s) (.pdf, .mbox and .eml only)",
+    "notUploaded": "Read on this device only. Nothing is uploaded.",
+    "rejected": "Skipped {{count}} unsupported file(s) (.pdf, .mbox, .eml only)",
     "readingMail": "Reading e-mail",
-    "mailStats": "{{emails}} e-mails read · {{pdfs}} Dime! PDFs · {{cancellations}} cancel/replace notices",
+    "mailStats": "{{emails}} e-mails · {{pdfs}} Dime! PDFs · {{cancellations}} cancel notices",
     "progress": "Progress",
     "files": "Files",
     "summaryTitle": "Import finished",
@@ -65,7 +65,7 @@
     "toReview": "Go to Review",
     "toTransactions": "View transactions",
     "again": "Import more",
-    "failed": "The import stopped. Files read so far are kept; please try again.",
+    "failed": "Import stopped. Files read so far are kept. Try again.",
     "busy": "Importing…",
     "state": {
       "queued": "Waiting",
@@ -80,47 +80,47 @@
       "failed": "Could not open"
     },
     "toDashboard": "See your portfolio",
-    "toReviewCount": "Decide {{count}} items in Review",
-    "decideHint": "decide these first so the totals are right",
-    "checkHint": "Your data is ready. {{count}} files are worth a look when convenient.",
-    "allGood": "Your data is ready. Go see your portfolio.",
-    "details": "Details per file ({{count}})",
-    "leaveConfirm": "Files are being imported. Leaving now stops the import (files already saved stay; you can import the rest later without duplicates). Leave anyway?",
+    "toReviewCount": "Review {{count}} items",
+    "decideHint": "decide these first so totals are right",
+    "checkHint": "Ready. {{count}} files are worth a look later.",
+    "allGood": "Ready. Go see your portfolio.",
+    "details": "File details ({{count}})",
+    "leaveConfirm": "Import in progress. Leave and stop it? Saved files stay, and you can import the rest later without duplicates.",
     "guide": {
       "title": "What to import",
       "notes": {
         "level": "required",
         "name": "Confirmation notes",
-        "why": "Dime's e-mail for every trade: the source of every row, cost and gain."
+        "why": "Dime's e-mail for each trade. Every row, cost and gain comes from these."
       },
       "monthly": {
         "level": "recommended",
         "name": "Monthly statements",
-        "why": "Already in your e-mail (an .mbox brings them along). They give dividends and show splits and ticker changes the notes never mention."
+        "why": "Already in your e-mail (an .mbox includes them). Adds dividends, splits and ticker changes."
       },
       "kkp": {
         "level": "optional",
         "name": "Dime! Save / FCD statements (KKP)",
-        "why": "Requested in the Dime app; import them on the Tax page, step 2 (or here). They show money brought home and prove principal."
+        "why": "Request them in the Dime app. They show money brought home and prove principal. Import on the Tax page, step 2, or here."
       },
-      "home": "Money brought home is not in the notes: without statements, record it on the Tax page, step 2, for the years it happened."
+      "home": "Notes don't show money brought home. Without statements, enter it on the Tax page, step 2."
     }
   },
   "password": {
     "title": "Enter the PDF password",
-    "hint": "The password is your date of birth as 8 digits (DDMMYYYY, Gregorian year), as stated in Dime's e-mails",
+    "hint": "Your date of birth as 8 digits: DDMMYYYY, Gregorian year",
     "label": "Password",
     "show": "Show password",
     "hide": "Hide password",
-    "useForBatch": "Use for every file in this batch",
-    "incorrect": "Incorrect password, please try again",
+    "useForBatch": "Use for all files in this batch",
+    "incorrect": "Wrong password. Try again",
     "otherTitle": "These files use a different password",
-    "otherBody": "The previous password did not open these files ({{count}})",
+    "otherBody": "The previous password didn't open these files ({{count}})",
     "submit": "Open files",
     "skip": "Skip this file",
     "skipAll": "Skip these files",
-    "notStored": "The password is your date of birth (personal data). EmidNote keeps it in memory during the import only and never saves it.",
-    "weak": "Note: a date-of-birth password is easy to guess, so PDF encryption is not real protection"
+    "notStored": "Your date of birth is personal data: it stays in memory during the import only and is never saved.",
+    "weak": "A birth-date password is easy to guess, so PDF encryption isn't real protection"
   },
   "tx": {
     "title": "Transactions",
@@ -133,11 +133,11 @@
     "suspected": "Possible duplicate",
     "edited": "Edited by hand",
     "unitsShort": "units",
-    "note": "All figures come from the imported Dime documents. Rows that don't count (cancelled / possible duplicate) are left out of totals · Click a header to sort, Shift+click to sort by several columns",
-    "sortHint": "Click to sort · Shift+click to add a sort level",
+    "note": "All figures come from your Dime documents. Cancelled and possible-duplicate rows are left out of totals · Shift+click headers to sort by several columns",
+    "sortHint": "Click to sort · Shift+click to add a level",
     "sortBy": "Sort by",
     "search": "Search",
-    "searchPlaceholder": "Search ticker, order no., invoice no., file name",
+    "searchPlaceholder": "Ticker, order no., invoice no., file",
     "filters": "Filters",
     "clearFilters": "Clear filters",
     "groupBy": "Group by",
@@ -165,7 +165,7 @@
       "max": "max",
       "from": "from",
       "to": "to",
-      "hiddenHint": "Filters are shown for visible columns. Show more columns with “Columns”."
+      "hiddenHint": "Filters show for visible columns only. Add columns via “Columns”."
     },
     "columns": {
       "title": "Columns",
@@ -232,11 +232,11 @@
       "edit": "Edit",
       "delete": "Delete row",
       "review": "Open in Review",
-      "voided": "This row doesn't count: its invoice was cancelled.",
-      "suspected": "This row doesn't count yet: it may duplicate another invoice.",
+      "voided": "Not counted: the invoice was cancelled.",
+      "suspected": "Not counted yet: it may duplicate another invoice.",
       "deleteTitle": "Delete this row?",
-      "deleteBody": "{{symbol}}, {{thb}} THB, from {{file}} will no longer count. You can undo it from “Decision history” in Review.",
-      "auditNote": "Every edit and deletion is logged with the previous values and can be undone from Review.",
+      "deleteBody": "{{symbol}}, {{thb}} THB, from {{file}} will stop counting. Undo from “Decision history” in Review.",
+      "auditNote": "Edits and deletions are logged and can be undone in Review.",
       "failed": "Could not save. Try again."
     },
     "export": {
@@ -285,11 +285,11 @@
         ]
       ],
       "label": "Export:",
-      "excelHint": "Download an Excel file of every row (rows that don’t count are struck through) with a per-file summary",
-      "csvHint": "Download a CSV of the rows shown, with the current filters and sort"
+      "excelHint": "Excel of every row (uncounted rows struck through) with a per-file summary",
+      "csvHint": "CSV of the rows shown, with current filters and sort"
     },
     "resize": "Resize column {{column}}",
-    "resizeHint": "Drag to resize · double-click to fit the content",
+    "resizeHint": "Drag to resize · double-click to fit",
     "xlsx": {
       "pos": {
         "market": "Market",
@@ -352,7 +352,7 @@
       }
     },
     "flow": "Bought ฿{{bought}} · sold ฿{{sold}} · net invested ฿{{net}}",
-    "flowHint": "Total (THB) of the rows shown that count: bought = paid incl. fees, sold = received after fees, net invested = bought − sold (not the current portfolio value)",
+    "flowHint": "Counted rows shown, in THB. Bought = paid incl. fees · sold = received after fees · net = bought − sold (not portfolio value)",
     "groupNet": "Net: buys add, sells subtract (fees and tax add up on both sides)",
     "views": {
       "label": "Transaction views",
@@ -364,8 +364,8 @@
       "proceeds": "Sold for",
       "cost": "Cost",
       "gain": "Gain/loss (THB)",
-      "none": "No cost for this row yet (for example it is still in Review, or not a foreign stock).",
-      "how": "The cost comes from the purchases above, matched {{method}}; cost at the buy-date rate, proceeds at the sell-date rate · of this gain, {{fxPart}} is from the exchange rate.",
+      "none": "No cost yet (e.g. still in Review, or not a foreign stock).",
+      "how": "Cost from the buys above, matched {{method}}: cost at buy-date FX, proceeds at sell-date FX · {{fxPart}} of this gain is from FX.",
       "all": "See every sale",
       "from_one": "From {{count}} purchase",
       "from_other": "From {{count}} purchases",
@@ -374,12 +374,12 @@
   },
   "review": {
     "title": "Review",
-    "allClear": "Nothing to review ✓ Every number comes from documents that passed the checks",
-    "summary": "To decide {{decide}} · Worth checking {{check}} · For information {{info}}",
+    "allClear": "All clear ✓ Every document passed the checks",
+    "summary": "Decide {{decide}} · Check {{check}} · Info {{info}}",
     "groups": {
       "decide": "Needs a decision",
       "check": "Worth checking",
-      "info": "For information / handled"
+      "info": "Info / handled"
     },
     "level": {
       "decide": "Decide",
@@ -387,7 +387,7 @@
       "info": "Info"
     },
     "handled": "Handled",
-    "selectHint": "Pick an item on the left to see the details",
+    "selectHint": "Pick an item to see details",
     "back": "Back to the list",
     "filterAll": "All files",
     "filterFile": "Filter by file",
@@ -395,16 +395,16 @@
       "what": "What happened",
       "files": "Files involved",
       "evidence": "Evidence",
-      "effect": "Effect on the numbers now",
+      "effect": "Effect on totals",
       "actions": "What you can do",
       "technical": "Technical details"
     },
     "effect": {
-      "notCounted": "{{rows}} row(s) ({{thb}} THB) are not counted right now",
-      "none": "Does not change any number",
-      "countedAsPrinted": "Still counted, using the values printed on the document",
-      "fileNotCounted": "This file has no rows in the ledger yet",
-      "waiting": "The {{rows}} row(s) of this copy are not counted until you choose"
+      "notCounted": "{{rows}} row(s) ({{thb}} THB) not counted",
+      "none": "No effect on totals",
+      "countedAsPrinted": "Counted as printed on the document",
+      "fileNotCounted": "No rows from this file in the ledger yet",
+      "waiting": "{{rows}} row(s) of this copy wait for your choice"
     },
     "file": {
       "copyName": "Copy name",
@@ -433,17 +433,17 @@
     "kinds": {
       "A": {
         "title": "Two invoices contain the same trades",
-        "what": "{{fileB}} has {{rows}} row(s) identical to {{fileA}} in every field (order, settlement date, type, security, units and amounts), but the invoice numbers differ. This usually means Dime issued an invoice twice or replaced one.",
-        "effect": "Only the earlier invoice ({{fileA}}) is counted; the {{rows}} row(s) in {{fileB}} ({{thb}} THB) are not, so nothing is counted twice",
-        "mboxHint": "If you have the .mbox file from Google Takeout, import it: EmidNote reads Dime's cancellation e-mails and resolves this for you",
+        "what": "{{fileB}} has {{rows}} row(s) identical to {{fileA}} (order, settlement, type, security, units, amounts) under a different invoice number. Dime likely reissued or replaced the invoice.",
+        "effect": "Only the earlier invoice ({{fileA}}) counts; the {{rows}} row(s) in {{fileB}} ({{thb}} THB) don't, so nothing is double-counted",
+        "mboxHint": "Have a Google Takeout .mbox? Import it and EmidNote resolves this from Dime's cancellation e-mails",
         "useA": "Use {{fileA}} · cancel {{fileB}}",
-        "useAHelp": "Totals stay the same; this moves to “handled”",
+        "useAHelp": "Totals stay the same",
         "useB": "Use {{fileB}} · cancel {{fileA}}",
-        "useBHelp": "Count the later invoice instead; totals change only where rows differ",
+        "useBHelp": "Count the later invoice; totals change only where rows differ",
         "keepBoth": "Not duplicates, keep both",
-        "keepBothHelp": "Count both invoices; only if you really traded these twice",
+        "keepBothHelp": "Count both. Only if you really traded these twice",
         "confirmTitle": "Keep both?",
-        "confirmBody": "Counted totals will grow by {{rows}} row(s) ({{thb}} THB). Do this only if you really traded these twice.",
+        "confirmBody": "Counted totals grow by {{rows}} row(s) ({{thb}} THB). Only if you really traded these twice.",
         "confirmYes": "Yes, keep both",
         "manualVoidTitle": "You cancelled this invoice",
         "manualVoidWhat": "You chose {{fileA}} and cancelled {{fileB}}, so the rows in {{fileB}} are not counted",
@@ -460,7 +460,7 @@
         "whatDuplicate": "Dime e-mailed on {{emailDate}} that {{fileB}} duplicates {{fileA}}, so the rows in {{fileB}} are not counted",
         "whatReissued": "Dime e-mailed on {{emailDate}} that the note sent on {{sentDate}} (trades of {{effectiveDate}}) had a wrong issue date and sent a corrected one on {{replacementSentDate}}. {{fileA}} is used and {{fileB}} is not counted",
         "email": "E-mail from Dime: “{{subject}}” · {{date}}",
-        "noEvidence": "(The text of this e-mail was not kept; import the .mbox again to show it)",
+        "noEvidence": "(E-mail text not kept; re-import the .mbox to show it)",
         "unmatch": "This match is wrong",
         "unmatchHelp": "Rarely needed: undo the match and pick the file yourself"
       },
@@ -474,21 +474,21 @@
         "candidates": "Files that may match",
         "noCandidates": "No file with a matching date yet",
         "pick": "This is the file",
-        "pickHelp": "The chosen file is cancelled as the e-mail says and not counted",
+        "pickHelp": "This file is cancelled as the e-mail says",
         "wait": "Not here yet · wait for the next import",
-        "waitHelp": "Fine to leave: EmidNote tries again on every import",
+        "waitHelp": "Safe to leave: checked again on every import",
         "dismiss": "Not relevant, hide",
-        "dismissHelp": "Moves to “handled”; you can undo it from the history"
+        "dismissHelp": "Undo from the history"
       },
       "D": {
         "title": "The same file arrived twice",
-        "what": "{{fileA}} and {{fileB}} are the same invoice with identical text (Dime regenerated the PDF and sent it again). It is counted once."
+        "what": "{{fileA}} and {{fileB}} are identical copies of one invoice (Dime re-sent the PDF). Counted once."
       },
       "E": {
         "titleSuperseded": "Dime sent a corrected invoice",
         "titlePending": "Two files with one invoice number but different numbers",
         "whatSuperseded": "Dime sent invoice {{invoice}} twice; {{fileA}} is used instead of {{fileB}}",
-        "whatPending": "Invoice {{invoice}} exists in two files whose numbers differ, and there is no e-mail date to tell which is newer",
+        "whatPending": "Invoice {{invoice}} is in two files with different numbers, and nothing shows which is newer",
         "use": "Use {{file}}",
         "useHelp": "The other file is replaced and not counted",
         "diff": "Fields that differ",
@@ -500,25 +500,25 @@
         "what": "In {{file}}, page {{page}}, {{symbol}} (order {{orderId}}): the total is not gross + fee",
         "formula": "{{expected}} by the formula, but the document prints {{printed}} (off by {{diff}} {{ccy}})",
         "edit": "Edit values",
-        "editHelp": "The original values are kept in the history and can be restored",
+        "editHelp": "Originals stay in the history and can be restored",
         "ack": "The document is right",
-        "ackHelp": "Acknowledge; this moves to “handled”"
+        "ackHelp": "Mark as handled"
       },
       "G": {
         "title": "The summary page does not match the rows",
-        "whatBuy": "{{file}}: buy rows add up to {{sum}} THB but the summary prints {{printed}} THB (off by {{diff}}). A row may be missing or misread",
-        "whatSell": "{{file}}: sell rows add up to {{sum}} THB but the summary prints {{printed}} THB (off by {{diff}}). A row may be missing or misread",
-        "whatFee": "{{file}}: fees add up to {{sum}} THB but the summary (fee + VAT) is {{printed}} THB (off by {{diff}})",
+        "whatBuy": "{{file}}: buy rows sum to {{sum}} THB, the summary says {{printed}} THB (off by {{diff}}). A row may be missing or misread",
+        "whatSell": "{{file}}: sell rows sum to {{sum}} THB, the summary says {{printed}} THB (off by {{diff}}). A row may be missing or misread",
+        "whatFee": "{{file}}: fees sum to {{sum}} THB, the summary (fee + VAT) says {{printed}} THB (off by {{diff}})",
         "rowsTitle": "All rows on this invoice",
         "addRow": "Add the missing row",
-        "addRowHelp": "Type it from the document; totals are re-checked at once",
+        "addRowHelp": "Type it from the document; totals re-check instantly",
         "ack": "Acknowledge",
-        "ackHelp": "Moves to “handled”; numbers do not change"
+        "ackHelp": "Numbers don't change"
       },
       "H": {
         "title": "Something looks odd (totals unaffected)",
-        "V1": "The printed price ({{unitPrice}}) times the units does not give the printed gross ({{gross}}) — more than rounding explains",
-        "V5": "The exchange rate implied by this row ({{impliedFx}}) is more than 0.5% from the BOT rate on the note ({{fxNote}})",
+        "V1": "Printed price ({{unitPrice}}) × units ≠ printed gross ({{gross}}), beyond rounding",
+        "V5": "Implied FX ({{impliedFx}}) is over 0.5% off the BOT rate on the note ({{fxNote}})",
         "V6": "Settlement ({{settlementDate}}) is unusually far from the effective date ({{tradeDate}})",
         "other": "{{message}}",
         "where": "{{file}} · {{symbol}} (order {{orderId}})",
@@ -536,25 +536,25 @@
           "V7": "the same order appears twice with different values"
         },
         "add": "Add a row by hand",
-        "addHelp": "Type it from the document; totals are re-checked at once",
+        "addHelp": "Type it from the document; totals re-check instantly",
         "ignore": "Ignore this file",
-        "ignoreHelp": "The file is not counted at all; you can undo it from the history"
+        "ignoreHelp": "The file won't count at all; undo from the history"
       },
       "J": {
         "title": "A file EmidNote cannot read yet",
         "titleIgnored": "A file you ignored",
-        "whatNotDime": "{{file}} is not a Dime document EmidNote can read. It does not change any number",
-        "whatUnsupported": "{{file}} is a monthly statement, but its dividends-to-date could not be read, so it is not used. Trade figures are unaffected.",
+        "whatNotDime": "{{file}} isn't a Dime document EmidNote can read. No effect on totals",
+        "whatUnsupported": "{{file}} is a monthly statement, but its dividends couldn't be read, so it's unused. Trades are unaffected.",
         "whatIgnored": "You chose to ignore {{file}}, so its rows are not counted",
         "remove": "Remove this file",
-        "removeHelp": "Moves to “handled”; you can undo it from the history"
+        "removeHelp": "Undo from the history"
       },
       "K": {
         "title": "A file that failed to import",
-        "whatPassword": "{{file}} is not open yet because the password did not match (it may belong to another account)",
+        "whatPassword": "{{file}} didn't open: wrong password (maybe another account)",
         "whatCorrupt": "{{file}} could not be opened (it may be incomplete)",
         "password": "Enter password",
-        "passwordHelp": "EmidNote tries this file again with the password you enter",
+        "passwordHelp": "Retry this file with the password you enter",
         "retry": "Try again",
         "retryHelp": "Read the stored file again",
         "ignore": "Ignore",
@@ -622,7 +622,7 @@
     "title": "Settings",
     "appearance": "Appearance",
     "privacy": "Privacy",
-    "privacyBody": "EmidNote never sends data off this device. Its Content-Security-Policy allows two destinations only, api.twelvedata.com and api.massive.com, used by the Experimental network use page after you enter an API key and agree; every other connection is blocked. Check it yourself in DevTools → Network.",
+    "privacyBody": "EmidNote never sends your data anywhere. Its Content-Security-Policy allows only api.twelvedata.com and api.massive.com, used by the Market prices page after you add a key and agree. Everything else is blocked. Check in DevTools → Network.",
     "cspActive": "CSP is active",
     "cspMissing": "No CSP found (development mode)",
     "data": "Data",
@@ -630,7 +630,7 @@
     "wipeConfirm": "Type \"{{word}}\" to confirm",
     "wipeDone": "All data deleted",
     "backup": "Backup and restore",
-    "backupBody": "A backup holds all your data including the original PDFs (still password-protected). Add a backup passphrase to encrypt it (recommended). If you forget it, the backup cannot be opened.",
+    "backupBody": "A backup holds all your data, including the original PDFs. Add a passphrase to encrypt it (recommended). Forget it and the backup can't be opened.",
     "backupPassphrase": "Backup passphrase (optional)",
     "backupPassphraseShort": "Use at least {{min}} characters, or leave it empty.",
     "backupCreate": "Create backup",
@@ -638,7 +638,7 @@
     "backupDone": "Backup created ({{size}})",
     "backupFailed": "Could not create the backup",
     "fingerprint": "Data fingerprint",
-    "fingerprintHint": "The same value means byte-identical data; use it to check a restore is complete.",
+    "fingerprintHint": "Same value = identical data. Use it to confirm a restore is complete.",
     "fingerprintCompute": "Compute",
     "restore": "Restore from backup",
     "restorePick": "Choose a backup file (.json or .emidnote)",
@@ -647,8 +647,8 @@
     "restoreUnlock": "Open file",
     "restoreInvalid": "This is not an EmidNote backup, or it comes from a newer version.",
     "restoreFrom": "Backup from {{date}}",
-    "restoreEmpty": "This device has no data yet; everything will be restored as in the backup.",
-    "restoreMerge": "This device already has data. The backup will be merged and the transactions recomputed.",
+    "restoreEmpty": "No data here yet; the backup is restored as is.",
+    "restoreMerge": "This device has data. The backup will be merged and transactions recomputed.",
     "restoreTable": "Table",
     "restoreAdded": "New",
     "restoreSame": "Same",
@@ -675,36 +675,36 @@
     },
     "colors": {
       "title": "Ticker colours",
-      "body": "Every Dashboard chart uses the same colour for a ticker, and it never changes by itself. The tone comes from the sector (e.g. technology = blue); a new ticker gets the next shade of its sector. Click a swatch to pick your own, or change the sector to get that sector's tone.",
+      "body": "Each ticker keeps one colour across all Dashboard charts. Tones follow the sector (e.g. technology = blue). Click a swatch to pick your own, or change the sector.",
       "empty": "No tickers yet. Import documents first.",
       "search": "Search {{count}} tickers",
       "resetAll": "Reset all to automatic ({{count}})",
       "pick": "Pick the colour of {{symbol}}",
       "reset": "Back to automatic",
-      "unknownHint": "{{count}} tickers aren't in the app's sector table, so they get neutral colours. Pick each one's sector on the right: its colour moves to that sector's tone and the Dashboard's sector chart counts it there (kept on this device only).",
+      "unknownHint": "{{count}} tickers have no known sector, so they get neutral colours. Pick a sector on the right to set their tone and Dashboard sector group (saved on this device).",
       "sector": "Sector of {{symbol}}"
     },
     "restoreSkipped_one": "Skipping {{count}} row that is incomplete (no key); the rest restores normally.",
     "restoreSkipped_other": "Skipping {{count}} rows that are incomplete (no key); the rest restores normally.",
     "workerCspActive": "Workers are blocked from the network too",
-    "workerCspMissing": "This host does not send the CSP header to workers (the app's code makes no requests anyway, but self-hosters should set the headers in public/_headers)",
-    "backupPlainWarning": "Data on this device is encrypted, but a backup without a passphrase holds everything in the clear. Set a passphrase above, or tick to confirm you want an unencrypted file."
+    "workerCspMissing": "This host doesn't send the CSP header to workers (the app makes no requests anyway; self-hosters: see public/_headers)",
+    "backupPlainWarning": "Your data is encrypted, but a backup without a passphrase isn't. Set one above, or tick to confirm an unencrypted file."
   },
   "dash": {
     "emptyTitle": "No data yet",
-    "emptyCta": "Drop Dime! PDFs here, or choose files",
+    "emptyCta": "Drop Dime! PDFs here or choose files",
     "emptyCtaTouch": "Import Dime! files",
     "trySample": "Try with sample data",
     "features": [
-      "Sums up cost and profit or loss (FIFO / average cost), including the effect of exchange rates, with 20+ charts",
-      "Estimates Thai tax on foreign income and plans when to bring money home",
-      "Exports to Excel, CSV, PDF, or a backup file you can encrypt"
+      "Cost and P&L (FIFO / average), with the FX effect and 20+ charts",
+      "Thai tax estimate on foreign income, and when to bring money home",
+      "Export to Excel, CSV, PDF or an encrypted backup"
     ],
-    "localOnly": "Your data stays on this device and is never sent anywhere.",
-    "sampleBanner": "Viewing sample data (generated, not real, not saved)",
+    "localOnly": "Your data never leaves this device.",
+    "sampleBanner": "Sample data (made up, not saved)",
     "sampleExit": "Leave sample data",
     "noTrades": "No counted trades in this market yet",
-    "filteredEmpty": "No trades in the selected range or tickers",
+    "filteredEmpty": "No trades for this period or tickers",
     "info": "How it is calculated",
     "viewTable": "View as table",
     "viewChart": "View as chart",
@@ -764,8 +764,8 @@
       "noTrades": "No trades in this period",
       "noHoldings": "Nothing held at the end of the period",
       "noFx": "No offshore buys in this period",
-      "dbi": "Buy the same ticker at least twice to measure dip buying",
-      "dca": "Needs a ticker bought on at least 3 different days",
+      "dbi": "Buy a ticker at least twice to measure dip buying",
+      "dca": "Needs a ticker bought on 3+ different days",
       "noSells": "No sales in this period"
     },
     "heatmap": {
@@ -777,21 +777,21 @@
       "buy": "Buy",
       "sell": "Sell",
       "both": "Both",
-      "info": "Each cell is a day: green for money bought, red for money sold, darker for more (relative to the year's biggest buy or sell day). Both splits each cell: left half buys, right half sells. Click a day to see its trades."
+      "info": "Each cell is a day: green = bought, red = sold, darker = more. “Both” splits each cell: buys left, sells right. Click a day to see its trades."
     },
     "monthly": {
       "title": "Bought per month ({{ccy}})",
       "cumulative": "Cumulative",
-      "info": "Amount bought (fees included) per month for your top 8 tickers; the rest is \"Other\". The line is the running total (right axis)."
+      "info": "Amount bought (incl. fees) per month, top 8 tickers; the rest is \"Other\". Line = running total (right axis)."
     },
     "timeline": {
       "title": "Buys per ticker",
       "lastAvg": "Latest average cost",
       "open": "Show {{symbol}} trades",
-      "legend": "Dots = your buy prices (bigger = larger amount) · line = your average cost",
+      "legend": "Dots = your buys (bigger = more) · line = your average cost",
       "all": "Show all ({{count}})",
       "fewer": "Show fewer",
-      "info": "The price you actually paid on each buy (gross ÷ units, not the rounded printed price) against your average cost at the time."
+      "info": "Price paid per buy (gross ÷ units, not the rounded printed price) vs your average cost at the time."
     },
     "treemap": {
       "title": "Concentration",
@@ -800,14 +800,14 @@
         "MODERATE": "moderate",
         "CONCENTRATED": "concentrated"
       },
-      "info": "Boxes sized by the cost of what you still hold (THB, FIFO). HHI = Σ weight² × 10,000: < 1,500 diversified, 1,500–2,500 moderate, > 2,500 concentrated. N≈ is the equivalent number of equally weighted holdings."
+      "info": "Box size = cost of current holdings (THB, FIFO). HHI = Σ weight² × 10,000: < 1,500 diversified, 1,500–2,500 moderate, > 2,500 concentrated. N≈ = equivalent number of equal holdings."
     },
     "breakdown": {
       "title": "Where you bought ({{ccy}})",
       "exchange": "Exchange",
       "sector": "Sector",
       "group": "By",
-      "info": "Amount bought by the exchange printed on the documents (MIC) and by sector from a table bundled with the app; tickers not in it show as \"Unknown\"."
+      "info": "Amount bought by exchange (MIC, from the documents) and by sector (built-in table; others show as \"Unknown\")."
     },
     "dbi": {
       "title": "Dip-Buy Index",
@@ -818,8 +818,8 @@
       "vsLast": "Cheaper than last trade",
       "vsAvg": "Below average cost",
       "depth": "Average dip depth",
-      "offline": "Measured against prices you traded at, not the market (the app fetches no prices).",
-      "info": "DBI = 100 × (½ share of buys more than 2% below your previous trade price + ½ share of buys below your average cost), weighted by money invested per ticker. Scatter: each dot is a buy. Green on the left = below your average cost (a dip buy); red on the right = above it. The further from the middle line, the bigger the gap; height is the amount bought.",
+      "offline": "Measured against your own trade prices, not market prices.",
+      "info": "DBI = 100 × (½ × share of buys > 2% below your last trade price + ½ × share of buys below your average cost), weighted by money per ticker. Each dot is a buy: green left = below average cost (dip), red right = above. Height = amount bought.",
       "axis": "Buy price vs your average cost at the time",
       "bought": "Bought",
       "atAvg": "at your average cost",
@@ -837,26 +837,26 @@
       "cvGap": "CV of gaps",
       "cvAmt": "CV of amounts",
       "score": "Score",
-      "noGaps": "You bought every month in this period.",
+      "noGaps": "Bought every month in this period.",
       "gaps": "Months without a buy: {{months}}",
-      "info": "For tickers bought on ≥ 3 days: score = 100 × (1 − average of the CV of days between buys and the CV of amounts). 100 = perfectly regular."
+      "info": "Tickers bought on ≥ 3 days: score = 100 × (1 − mean of the CV of gaps between buys and the CV of amounts). 100 = perfectly regular."
     },
     "fees": {
       "title": "Fees over time",
       "fee": "Fees (THB)",
       "pct": "% of traded value",
       "policy": "0.01 USD/share (18 Sep 2023)",
-      "info": "Fees incl. VAT per month, and as a share of traded value (BUY + SEL)."
+      "info": "Fees incl. VAT per month, and % of traded value (BUY + SEL)."
     },
     "fx": {
       "title": "FX actually paid",
       "paid": "You paid (THB/USD)",
       "bot": "BOT rate in documents",
-      "info": "Dots = THB ÷ USD of each buy. Line = the Bank of Thailand average buying TT rate printed on the documents."
+      "info": "Dots = THB ÷ USD per buy. Line = Bank of Thailand average buying TT rate on the documents."
     },
     "capital": {
       "title": "Invested over time: THB vs USD",
-      "info": "Running total bought minus sold, in baht and in dollars (two axes). A widening gap means the exchange rate moved your baht cost."
+      "info": "Running total bought minus sold, in THB and USD (two axes). A widening gap = FX moved your baht cost."
     },
     "sizes": {
       "title": "Size of each buy",
@@ -866,7 +866,7 @@
     "weekday": {
       "title": "Buys by weekday",
       "day": "Day",
-      "info": "Buys counted by weekday of the effective date (documents carry no time of day)."
+      "info": "Buys by weekday of the effective date (documents have no time)."
     },
     "sankey": {
       "title": "Where the money went",
@@ -875,15 +875,15 @@
       "held": "Still held",
       "from": "From",
       "to": "To",
-      "note": "Deposits, withdrawals and remittances to Thailand will appear once cash statements are supported (M9).",
-      "info": "THB cost (FIFO) put into each ticker, split into what has been sold and what is still held."
+      "note": "Deposits, withdrawals and remittances will appear once cash statements are supported.",
+      "info": "THB cost (FIFO) per ticker, split into sold and still held."
     },
     "insight": {
       "title": "Insights",
       "busyMonth": "In {{month}} you bought {{symbol}} {{count}} times, {{ratio}}× your usual month.",
       "dipBuyer": "{{pct}} of your {{symbol}} buys ({{buys}}) were below your average cost.",
       "concentrated": "{{symbol}} is {{pct}} of your portfolio cost.",
-      "streakRecord": "You have bought {{count}} months in a row — your longest streak.",
+      "streakRecord": "{{count}} months of buying in a row — your best streak.",
       "cheapestFx": "Your best exchange rate was in {{month}}: {{fx}} THB/USD (period average {{avg}}).",
       "feeDrop": "Fees over the last 3 months were {{recent}} of traded value, down from {{earlier}}."
     },
@@ -940,11 +940,11 @@
       },
       "tickers": {
         "title": "Who made money, who lost it",
-        "info": "Total P&L per ticker = realized from sales in this period (FIFO) + unrealized on what is still held. The best and worst 12. Dividends not included. Current prices are the latest monthly statement's month-end prices, or your last own trade price when there is none or it is older (no network prices)."
+        "info": "Per ticker: realized from sales this period (FIFO) + unrealized on holdings. Best and worst 12. No dividends. Prices: latest monthly statement, or your last trade if newer or missing (no network)."
       },
       "themeReturn": {
         "title": "Return by theme",
-        "info": "Total P&L (realized + unrealized) ÷ everything bought in that theme in this period. The theme is the ticker's sector, editable in Settings."
+        "info": "Total P&L ÷ amount bought in that theme this period. Theme = sector (edit in Settings)."
       },
       "themeWeight": {
         "title": "Weight of each theme",
@@ -952,19 +952,19 @@
       },
       "held": {
         "title": "P&L per held ticker (%)",
-        "info": "Current price vs average cost (fees included) in the trade currency (USD offshore), so currency moves are left out. Best first."
+        "info": "Current price vs average cost (incl. fees) in the trade currency, so FX is left out. Best first."
       },
       "monthly": {
         "title": "Realized gain per month ({{ccy}})",
-        "info": "Gain from each month's sales against the FIFO cost of the lots sold."
+        "info": "Each month's sale gains vs the FIFO cost of lots sold."
       },
       "scatter": {
         "title": "Every sale: holding period vs return",
-        "info": "One dot per sale. Holding period is weighted by the cost of the lots sold (FIFO); log scale. Dot size follows cost. The y axis is cut at −100% to +300% (points beyond sit on the edge)."
+        "info": "One dot per sale. Holding period weighted by lot cost (FIFO), log scale. Dot size = cost. Y axis capped at −100% to +300%."
       },
       "hold": {
         "title": "How long before selling",
-        "info": "Bars are the realized gain of sales in each holding period; the label is the number of sales and the share sold at a gain."
+        "info": "Bars = realized gain per holding period; label = number of sales and share sold at a gain."
       },
       "activity": {
         "title": "Trades per month",
@@ -981,14 +981,14 @@
     "resume": "Finishing what was left… {{done}}/{{total}}",
     "wrong": "Wrong passphrase",
     "forgot": "Forgot the passphrase?",
-    "forgotBody": "The passphrase is not stored anywhere, so the data cannot be recovered. The only way back is to delete everything on this device and import your documents again. Type \"{{word}}\" to confirm.",
+    "forgotBody": "The passphrase isn't stored, so the data can't be recovered. The only way back: delete everything here and import again. Type \"{{word}}\" to confirm.",
     "wipe": "Delete all data",
     "lockLabel": "Lock now",
     "card": {
       "title": "Encrypt data on this device",
-      "off": "Off: data is stored unencrypted; anyone who can open this browser can read it.",
-      "on": "On: data is encrypted with AES-256; the passphrase is asked every time the app opens or after locking.",
-      "how": "The passphrase is not stored anywhere; if you forget it, the data cannot be recovered. Amounts, file names, notes and PDFs become unreadable; dates, tickers and document numbers stay readable so searching still works.",
+      "off": "Off: data is stored unencrypted. Anyone using this browser can read it.",
+      "on": "On: AES-256 encrypted. The passphrase is asked on every open or after locking.",
+      "how": "The passphrase isn't stored; forget it and the data is lost. Amounts, file names, notes and PDFs are encrypted; dates, tickers and document numbers stay searchable.",
       "new": "New passphrase (at least {{min}} characters)",
       "confirm": "Type it again",
       "short": "At least {{min}} characters",
@@ -999,48 +999,48 @@
       "working": "Encrypting… {{done}}/{{total}}",
       "workingOff": "Decrypting… {{done}}/{{total}}",
       "failed": "That did not work. Try again.",
-      "backupNote": "Backups do not use this passphrase; set a backup passphrase separately under Backup."
+      "backupNote": "Backups use their own passphrase, set under Backup."
     },
-    "corrupt": "The encryption record on this device is damaged, so the data cannot be opened safely. The only way back is to delete everything and import your documents again (or restore a backup)."
+    "corrupt": "The encryption record is damaged, so the data can't be opened safely. Delete everything and import again (or restore a backup)."
   },
   "mask": {
     "label": "Hide numbers",
-    "help": "Blur amounts and charts on every page, for screen sharing"
+    "help": "Blur amounts and charts for screen sharing"
   },
   "demo": {
     "chip": "Demo",
     "title": "Viewing sample data",
-    "body": "Every figure here is made up, not yours. Click around freely; nothing you change touches your own data.",
+    "body": "All figures are made up. Click around freely; your own data isn't touched.",
     "import": "Import your documents",
     "reset": "Restart the demo",
     "seeding": "Preparing the sample data…"
   },
   "exp": {
-    "title": "Experimental network use",
+    "title": "Market prices (beta)",
     "note": {
-      "title": "This page uses the network only to fetch historical prices",
+      "title": "This page uses the network only to fetch past prices",
       "more": "Details",
-      "body": "Sends only traded tickers, QQQ, SPY, GLD, USD/THB, start date, and your API key to Twelve Data for weekly closes. (With an optional Massive key, updates fetch the whole US market instead—sending only the date and key, no tickers.)"
+      "body": "Sends only your traded tickers, QQQ, SPY, GLD, USD/THB, a start date and your key to Twelve Data for weekly closes. With an optional Massive key, updates fetch the whole US market instead, sending only the date and key."
     },
     "key": {
       "label": "Twelve Data API key",
       "show": "API key settings",
-      "help": "Your own free key (8 symbols a minute, 800 a day), kept in this browser only. Get one at"
+      "help": "Your own free key (8 symbols/min, 800/day), kept in this browser only. Get one at"
     },
     "massive": {
       "label": "Massive API key (optional)",
-      "help": "Makes updates faster: asks for the whole US market's closes one day at a time (one request a week instead of one per ticker), sending only the date and the key, no ticker. Used for tickers already stored and weeks up to 2 years back; the rest stays on Twelve Data. Free key at",
+      "help": "Faster updates: fetches the whole US market one day at a time, sending only the date and key. Used for stored tickers up to 2 years back; the rest uses Twelve Data. Free key at",
       "failed": {
-        "KEY": "Massive refused the key, so every ticker was updated through Twelve Data instead.",
-        "LIMIT": "Massive quota reached (5 a minute), so every ticker was updated through Twelve Data instead.",
-        "NETWORK": "Could not reach Massive, so every ticker was updated through Twelve Data instead.",
-        "BAD_RESPONSE": "Massive answered in an unknown format, so every ticker was updated through Twelve Data instead.",
-        "UNAVAILABLE": "The Massive plan doesn't cover the days needed, so every ticker was updated through Twelve Data instead."
+        "KEY": "Massive rejected the key; used Twelve Data instead.",
+        "LIMIT": "Massive quota reached (5/min); used Twelve Data instead.",
+        "NETWORK": "Couldn't reach Massive; used Twelve Data instead.",
+        "BAD_RESPONSE": "Unexpected reply from Massive; used Twelve Data instead.",
+        "UNAVAILABLE": "The Massive plan doesn't cover these days; used Twelve Data instead."
       }
     },
     "card": {
       "setupTitle": "Connect market prices",
-      "setupBody": "Enter your free Twelve Data API key, then fetch. Only ticker symbols and a start date are sent.",
+      "setupBody": "Add your free Twelve Data API key, then fetch. Only tickers and a start date are sent.",
       "readyTitle": "Prices up to the week of {{date}}",
       "readyMeta": "{{priced}} tickers priced · stored on this device",
       "noNetwork": "no network used this time",
@@ -1048,21 +1048,21 @@
       "showKey": "Show key",
       "hideKey": "Hide key"
     },
-    "consent": "I agree to send about {{n}} ticker symbols to Twelve Data to fetch historical prices (and only dates to Massive, if its key is set)",
+    "consent": "I agree to send about {{n}} tickers to Twelve Data for past prices (and only dates to Massive, if its key is set)",
     "run": "Fetch prices and draw",
     "update": "Update prices",
-    "fromStore": "Drawn from prices stored on this device (no network used).",
-    "stale": "{{count}} tickers are missing newer weeks (only ones still held, plus the benchmarks); “Update prices” takes about {{min}} min.",
+    "fromStore": "Drawn from stored prices (no network used).",
+    "stale": "{{count}} tickers need newer weeks; “Update prices” takes about {{min}} min.",
     "cancel": "Stop",
     "clearCache": "Clear stored prices",
     "progress": "{{done}}/{{total}} fetched · fetching {{symbol}}",
-    "waiting": "waiting {{s}} s for the per-minute quota",
+    "waiting": "waiting {{s}} s for the rate limit",
     "noTrades": "No offshore trades yet",
     "ownPriceSummary": "{{count}} tickers have no market price; valued at your last trade price",
-    "ownPrice": "No market price for {{symbols}} (delisted, renamed or on a paid plan only), so they are valued at your last own trade price",
+    "ownPrice": "No market price for {{symbols}} (delisted, renamed or paid plan only), so they use your last trade price",
     "error": {
       "KEY": "The API key is wrong or not active",
-      "LIMIT": "Twelve Data quota reached (8 a minute / 800 a day). Try again later; prices fetched so far are kept and the next run carries on.",
+      "LIMIT": "Twelve Data quota reached (8/min, 800/day). Try later; fetched prices are kept and the next run resumes.",
       "NOT_FOUND": "Ticker not found",
       "NETWORK": "Could not reach Twelve Data (offline or blocked)",
       "BAD_RESPONSE": "Twelve Data answered in an unknown format",
@@ -1077,15 +1077,15 @@
     },
     "twr": {
       "title": "Time-weighted return (TWR)",
-      "info": "Stock-picking skill alone, whatever the timing of your money, against QQQ, SPY and gold (GLD), all in baht. Weekly Modified Dietz returns (money in taken mid-week, money out at the week's end), chained. Benchmarks are price × USD/THB without dividends; the portfolio leaves dividends out too, and options and Thai stocks."
+      "info": "Stock-picking skill alone, whatever the timing of your money, vs QQQ, SPY and gold (GLD), all in baht. Weekly Modified Dietz returns, chained. Dividends, options and Thai stocks are left out."
     },
     "equity": {
       "title": "Money in vs portfolio value vs buying QQQ instead",
-      "info": "The QQQ/SPY/gold lines are shadow portfolios: every time you buy or sell, the same baht goes into or out of QQQ/SPY/gold that week (floored at 0). The gap between the portfolio and money-in lines is the gain still in the portfolio."
+      "info": "QQQ/SPY/gold lines are shadow portfolios: each buy or sell moves the same baht into or out of them that week. The gap between the portfolio and money-in lines is the gain still in the portfolio."
     },
     "stack": {
       "title": "Value of each holding over time",
-      "info": "Weekly value of what you hold today (the 8 largest), stacked; the rest and everything sold are folded into “Other / sold”, so the top edge is the whole portfolio. Switch to % to see shares. Units follow the splits read from monthly statements, times closes not adjusted for splits.",
+      "info": "Weekly value of today's holdings (top 8), stacked; the rest and sold tickers are “Other / sold”, so the top edge is the whole portfolio. Switch to % for shares. Units follow splits from monthly statements.",
       "other": "Other / sold",
       "total": "Total",
       "mode": "Chart unit",
@@ -1097,7 +1097,7 @@
       "done": "fetched",
       "fetching": "Fetching {{symbol}}",
       "hint": "Weekly closes, stored on this device as they arrive",
-      "background": "Feel free to leave this page; fetching carries on in the background",
+      "background": "You can leave this page; fetching continues in the background",
       "source": {
         "NET": "from Twelve Data",
         "STORED": "already on this device",
@@ -1114,20 +1114,20 @@
       "maxDd": "Worst drop",
       "vol": "Volatility/yr",
       "beta": "Beta (vs QQQ)",
-      "note": "Time-weighted return over the whole period, in baht. Per year shown once there is more than a year of data. Volatility is the standard deviation of weekly returns × √52. A beta of 1.3 means a 1% QQQ move tends to come with ~1.3% in the portfolio."
+      "note": "TWR in baht over the whole period. Per year shows after 1+ year of data. Volatility = std. dev. of weekly returns × √52. Beta 1.3 = a 1% QQQ move tends to bring ~1.3% in the portfolio."
     },
     "yearly": {
       "title": "Return by calendar year",
       "year": "Year",
-      "info": "Time-weighted return within each calendar year (the first and current years only cover the weeks there is data for), against QQQ, SPY and gold, all in baht."
+      "info": "TWR per calendar year (first and current years are partial) vs QQQ, SPY and gold, in baht."
     },
     "dd": {
       "title": "Distance from the peak (drawdown)",
-      "info": "How far below its previous peak each line was each week (from the TWR, so money in and out doesn't count). Deep, long dips are the stretches that took patience."
+      "info": "How far each line sat below its previous peak each week (from the TWR, so money in and out doesn't count)."
     },
     "path": {
       "title": "{{symbol}} price and your trades",
-      "info": "Weekly closes (USD) in today's share terms (adjusted for splits). Green dots are buys, red diamonds sales, sized by amount, at the prices you actually got (split-adjusted). Pick a ticker above the chart.",
+      "info": "Weekly closes (USD), split-adjusted. Green dots = buys, red diamonds = sales, sized by amount, at the prices you got. Pick a ticker above.",
       "price": "Weekly close",
       "buy": "Buy",
       "sell": "Sale",
@@ -1137,32 +1137,32 @@
     },
     "contrib": {
       "title": "Who moved the portfolio (market prices)",
-      "info": "Gain per ticker in baht at the latest market price = value held + money from sales − money spent buying, currency included. Unlike the Dashboard chart, which uses statement or own trade prices."
+      "info": "Baht gain per ticker at the latest market price = value held + sale proceeds − money spent, FX included. The Dashboard uses statement or own trade prices instead."
     },
     "hind": {
       "title": "If I hadn't sold",
       "proceeds": "Received when sold",
       "worth": "Worth today if kept",
-      "info": "Tickers you sold: today's worth of the shares sold (split-adjusted) minus what the sales brought in. Amber = sold too early (worth more now), green = a good sale. Ignores what the money did next."
+      "info": "Sold tickers: today's value of the shares sold (split-adjusted) minus what the sales brought in. Amber = sold too early, green = good sale. Ignores what the money did next."
     },
     "timing": {
       "title": "Buy timing: the next quarter vs QQQ",
       "ret": "Ticker",
       "empty": "Needs buys at least 3 months old",
       "badge": "Beat QQQ in {{n}} of buys · {{m}} of the money",
-      "info": "One dot per buy: the ticker's return over the next {{weeks}} weeks minus QQQ's over the same weeks (USD prices, split-adjusted). Above 0 = the buy beat the index. Dot size follows the amount."
+      "info": "One dot per buy: the ticker's return over the next {{weeks}} weeks minus QQQ's (USD, split-adjusted). Above 0 = beat the index. Dot size = amount."
     },
     "beta": {
       "title": "How closely the portfolio follows the Nasdaq",
       "empty": "Needs at least 8 weeks of data",
       "badge": "Beta {{beta}} · R² {{r2}}",
-      "info": "One dot per week: QQQ's return across, the portfolio's up (both in baht). The line's slope is the beta (above 1 = swings harder than the market); an R² near 1 means the portfolio mostly moves with the Nasdaq."
+      "info": "One dot per week: QQQ return across, portfolio up (both in baht). Slope = beta (> 1 = swings harder than the market); R² near 1 = moves mostly with the Nasdaq."
     }
   },
   "pwa": {
     "title": "A new version is ready",
     "body": "Your data stays as it is.",
-    "busy": "Waiting for the import or price fetch.",
+    "busy": "Waiting for the import or price fetch to finish.",
     "apply": "Update",
     "applying": "Updating…",
     "later": "Later"
