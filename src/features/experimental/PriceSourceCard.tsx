@@ -48,12 +48,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   };
 
   const clearButton = (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="text-danger hover:bg-danger/10"
-      onClick={() => void clearPriceCache()}
-    >
+    <Button variant="ghost" size="sm" className="text-danger hover:bg-danger/10" onClick={() => void clearPriceCache()}>
       <Trash2 className="size-4" aria-hidden /> {t('exp.clearCache')}
     </Button>
   );
@@ -176,7 +171,6 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
     </Card>
   );
 }
-
 
 interface KeyFieldProps {
   /** Also the input's test id. */

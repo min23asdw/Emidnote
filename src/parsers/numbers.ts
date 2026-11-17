@@ -28,6 +28,9 @@ export function decStr(s: string): DecStr {
   return d.toFixed(places);
 }
 
+/** Drop thousands separators from an already-matched number: `1,234.56` → `1234.56`. */
+export const stripGrouping = (s: string): string => s.replace(/,/g, '');
+
 export function dec(s: DecStr): Decimal {
   return new Decimal(s);
 }

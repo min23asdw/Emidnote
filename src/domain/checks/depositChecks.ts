@@ -13,9 +13,9 @@ import { nextDay, tradeCash } from './cashCheck';
  */
 
 const DAY = 86_400_000;
-const prevDay = (d: ISODate): ISODate => new Date(Date.parse(`${d}T00:00:00Z`) - DAY).toISOString().slice(0, 10);
 const addDays = (d: ISODate, n: number): ISODate =>
   new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const prevDay = (d: ISODate): ISODate => addDays(d, -1);
 
 // ---- 2. continuity ----
 

@@ -3,7 +3,6 @@ import type { InvoiceCancellation } from '@/domain/types';
 import { sha256Hex } from '@/lib/hash';
 import { htmlToText, parseCancellationText } from './cancellation';
 
-export const SENDER_DOMAIN = 'dime.co.th';
 export const SUBJECT_PREFIX = '[Dime!]';
 /** The address domain must be dime.co.th (or a subdomain), not merely contain it (x@dime.co.th.evil.test). */
 const SENDER_RE = /@([a-z0-9-]+\.)*dime\.co\.th\s*(>|$)/im;

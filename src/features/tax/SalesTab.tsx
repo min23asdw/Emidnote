@@ -12,9 +12,8 @@ import type { SaleRow } from '@/domain/tax/salesReport';
 import type { TaxData } from './useTaxData';
 import { cn } from '@/lib/cn';
 import { SaleLots } from './SaleLots';
-import { Note, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
+import { fxText, Note, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
 
-const fx = (v: string | null) => (v ? formatDec(v, 4) : '–');
 const PAGE = 50;
 
 /**
@@ -192,12 +191,12 @@ function SaleItem({ r, locale }: { r: SaleRow; locale: 'th' | 'en' }) {
             <Amount
               label={t('tax.sales.soldShort')}
               value={thb(r.proceedsTHB)}
-              sub={`${usd(r.proceedsUSD)} × ${fx(r.fxSell)}`}
+              sub={`${usd(r.proceedsUSD)} × ${fxText(r.fxSell)}`}
             />
             <Amount
               label={t('tax.sales.costShort')}
               value={thb(r.costTHB)}
-              sub={`${usd(r.costUSD)} × ${fx(r.fxBuy)}`}
+              sub={`${usd(r.costUSD)} × ${fxText(r.fxBuy)}`}
             />
           </dl>
           <p className="num text-xs text-muted-foreground">

@@ -1,39 +1,22 @@
 import type { RawPage, StatementSummary } from '@/domain/types';
+import { parseLongDate } from '../dates';
 import { pageText } from '../geometry';
 import type { DocParser, ParseResult } from '../types';
 import { MONTHLY_PARSER_VERSION } from '../versions';
+import { stripGrouping as num } from '../numbers';
 import { readCashAndTotal, readHoldings } from './statementHoldings';
 
-export const MONTHLY_PARSER_ID = 'dime.offshore.monthly';
 /**
  * Reads the statement summary — the date, the BOT rate and the cumulative gross dividends — so the Tax page has a
- * dividend source (spec §4.8 "Dividend / WHT"). Holdings for reconcile come later. A statement stored by an older
- * version is re-read when the same file is imported again (see versions.ts).
+ * dividend source (spec §4.8 "Dividend / WHT") — plus cash, total and holdings for reconcile. A statement stored by
+ * an older version is re-read when the same file is imported again (see versions.ts).
  */
-export { MONTHLY_PARSER_VERSION };
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const num = (s: string) => s.replace(/,/g, '');
+export const MONTHLY_PARSER_ID = 'dime.offshore.monthly';
 
 /** "As of 30 September 2025" (the English half of "ข้อมูล ณ 30 กันยายน 2568 / As of …"). */
 function asOfFrom(text: string): string | undefined {
-  const m = /As of\s+(\d{1,2})\s+([A-Z][a-z]+)\s+(\d{4})/.exec(text);
-  const month = m ? MONTHS.indexOf(m[2]!) + 1 : 0;
-  if (!m || month === 0) return undefined;
-  return `${m[3]}-${String(month).padStart(2, '0')}-${m[1]!.padStart(2, '0')}`;
+  const m = /As of\s+(\d{1,2}\s+[A-Z][a-z]+\s+\d{4})/.exec(text);
+  return m ? parseLongDate(m[1]!) : undefined;
 }
 
 /**

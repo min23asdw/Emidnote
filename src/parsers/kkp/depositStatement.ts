@@ -1,6 +1,7 @@
-import Decimal from 'decimal.js';
 import type { DepositRow, DepositRowKind, DepositStatement, RawItem, RawPage, ValidationIssue } from '@/domain/types';
+import { parseDmy as iso } from '../dates';
 import { groupLines, pageText } from '../geometry';
+import { Decimal, stripGrouping as num } from '../numbers';
 import type { DocParser, ParseResult } from '../types';
 import { DEPOSIT_PARSER_VERSION } from '../versions';
 
@@ -20,7 +21,6 @@ import { DEPOSIT_PARSER_VERSION } from '../versions';
 export const DEPOSIT_PARSER_ID = 'kkp.deposit.statement';
 
 const TITLE = /Statement of Deposit Account/;
-const DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const DATE_HEAD = /^(\d{2}\/\d{2}\/\d{4})(?:\s+(.*))?$/;
 const MONEY = /^\d{1,3}(,\d{3})*\.\d{2}$/;
 const CHANNEL = /^[A-Z][A-Z0-9]{2,}$/;
@@ -31,15 +31,6 @@ const CREDIT_MIN_X = 245;
 const DESCRIPTION_MAX_X = 160;
 const FOOTER = /^(หมายเหตุ|Remark:|\*สำหรับ|\*สําหรับ|A cheque|Page \d|P-S\d)/;
 const END = /END OF STATEMENT/;
-
-const num = (s: string) => s.replace(/,/g, '');
-
-function iso(ddmmyyyy: string): string | undefined {
-  const m = DATE.exec(ddmmyyyy);
-  if (!m) return undefined;
-  const year = Number(m[3]) >= 2400 ? Number(m[3]) - 543 : Number(m[3]);
-  return `${year}-${m[2]}-${m[1]}`;
-}
 
 /** SARA AM is printed as NIKHAHIT + SARA AA ("ชําระ"); compare the composed form. */
 const thai = (s: string) => s.replace(/ํา/g, 'ำ');
@@ -77,7 +68,16 @@ function tokens(items: readonly RawItem[]): Token[] {
   });
 }
 
-function header(pages: readonly RawPage[]) {
+interface StatementHeader {
+  from?: string;
+  to?: string;
+  product?: DepositStatement['product'];
+  currency?: DepositStatement['currency'];
+  accountNoMasked: string;
+  closing?: string;
+}
+
+function header(pages: readonly RawPage[]): StatementHeader {
   const text = pageText(pages.slice(0, 1));
   const period = PERIOD.exec(text);
   const product = /Dime!\s*FCD/.test(text) ? 'FCD' : /Dime!\s*Save/.test(text) ? 'SAVE' : undefined;
@@ -94,8 +94,8 @@ function header(pages: readonly RawPage[]) {
   return {
     from: period ? iso(period[1]!) : undefined,
     to: period ? iso(period[2]!) : undefined,
-    product: product as 'SAVE' | 'FCD' | undefined,
-    currency: (product === 'FCD' ? 'USD' : product === 'SAVE' ? 'THB' : undefined) as 'USD' | 'THB' | undefined,
+    product,
+    currency: product === 'FCD' ? 'USD' : product === 'SAVE' ? 'THB' : undefined,
     accountNoMasked: digits ? `${'x'.repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}` : '',
     closing: closing ? num(closing.str.trim()) : undefined,
   };
@@ -171,23 +171,23 @@ export function readDepositStatement(pages: readonly RawPage[]): {
   let opening: Decimal | null = null;
   let prev: Decimal | null = null;
   const rows: DepositRow[] = [];
-  raw.forEach((r, i) => {
+  for (const [i, r] of raw.entries()) {
     const date = iso(r.date);
     const balanceTok = r.numbers[r.numbers.length - 1];
     if (!date || !balanceTok) {
       issues.push({ rule: 'P2', level: 'ERROR', message: 'unreadable statement row', rowIdx: i });
-      return;
+      continue;
     }
     const balance = new Decimal(num(balanceTok.s));
     if (OPENING.test(squash(r.description)) && r.numbers.length === 1) {
       opening ??= balance;
       prev = balance;
-      return;
+      continue;
     }
     const amountTok = r.numbers.length >= 2 ? r.numbers[0] : undefined;
     if (!amountTok) {
       issues.push({ rule: 'P2', level: 'ERROR', message: 'statement row without an amount', rowIdx: i });
-      return;
+      continue;
     }
     const amount = new Decimal(num(amountTok.s));
     let signed: Decimal;
@@ -214,9 +214,9 @@ export function readDepositStatement(pages: readonly RawPage[]): {
       ...(r.channel ? { channel: r.channel } : {}),
       page: r.page,
     });
-  });
+  }
 
-  const last = prev as Decimal | null;
+  const last = prev;
   const closing = h.closing ? new Decimal(h.closing) : last;
   if (h.closing && last && !last.eq(h.closing)) {
     issues.push({
@@ -233,7 +233,7 @@ export function readDepositStatement(pages: readonly RawPage[]): {
       accountNoMasked: h.accountNoMasked,
       from: h.from,
       to: h.to,
-      openingBalance: ((opening as Decimal | null) ?? new Decimal(0)).toFixed(2),
+      openingBalance: (opening ?? new Decimal(0)).toFixed(2),
       closingBalance: (closing ?? new Decimal(0)).toFixed(2),
       rows,
     },

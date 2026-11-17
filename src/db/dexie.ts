@@ -27,7 +27,7 @@ export type EmidDB = Dexie & {
   audit: EntityTable<AuditEntry, 'id'>;
 };
 
-export const DB_NAME = 'emidnote';
+const DB_NAME = 'emidnote';
 /** Latest schema version; backups record it (spec §9.5). */
 export const DB_VERSION = 2;
 
@@ -93,8 +93,6 @@ export function getDemoDb(): EmidDB {
 export function setDemoActive(on: boolean): void {
   demoActive = on;
 }
-
-export const isDemoActive = (): boolean => demoActive;
 
 /** The database the current page works on: the user's own, or the demo one during the tour. */
 export function getDb(): EmidDB {

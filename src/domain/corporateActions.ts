@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type { ISODate, StatementHolding, Transaction } from './types';
-import type { Split } from './lots';
+import { CLOSES, OPENS, type Split } from './lots';
 import { holdingsCheck, type HoldingFinding, type HoldingsCheck, type SplitRatio } from './checks/holdingsCheck';
 
 /**
@@ -42,8 +42,6 @@ export interface LedgerAdjustment {
   splits: Split[];
 }
 
-const OPEN = new Set(['BUY', 'REW', 'EXC']);
-const CLOSE = new Set(['SEL', 'EXP']);
 const TOL = new Decimal('0.000002');
 
 export const actionId = (f: HoldingFinding): string =>
@@ -100,8 +98,8 @@ function unitsAt(
   const events = [
     ...adj.transactions
       .filter((t) => !t.excludedReason && t.market === 'OFFSHORE' && t.symbol === symbol && t.tradeDate <= date)
-      .filter((t) => OPEN.has(t.type) || CLOSE.has(t.type))
-      .map((t) => ({ date: t.tradeDate, rank: 1, units: new Decimal(t.units).mul(CLOSE.has(t.type) ? -1 : 1) })),
+      .filter((t) => OPENS.has(t.type) || CLOSES.has(t.type))
+      .map((t) => ({ date: t.tradeDate, rank: 1, units: new Decimal(t.units).mul(CLOSES.has(t.type) ? -1 : 1) })),
     ...adj.splits
       .filter((s) => s.symbol === symbol && s.date <= date)
       .map((s) => ({ date: s.date, rank: 0, ratio: new Decimal(s.ratio) })),
@@ -142,7 +140,8 @@ export function detectCorporateActions(
       ...(f.split ? { split: f.split } : {}),
       window: { from: f.from, to: f.to },
     };
-    // Candidate days: the day after the earlier statement, each trade day inside the window, the later statement.
+    // Candidate days: each trade day inside the window, then the later statement. A split dated before the first trade
+    // day gives the same counts as one on it, so that day also covers "the day after the earlier statement".
     const tradeDays = relevant
       .filter((t) => (t.symbol === symbol || t.symbol === finalSymbol) && t.tradeDate > f.from && t.tradeDate <= f.to)
       .map((t) => t.tradeDate);

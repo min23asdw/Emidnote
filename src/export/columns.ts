@@ -48,4 +48,3 @@ export const columnByKey = new Map(TX_COLUMNS.map((c) => [c.key, c]));
 
 /** Extra columns only the exports carry, so a CSV/Excel row can be traced back and reconciled. */
 export const EXPORT_EXTRA = ['excludedReason', 'manualOverride', 'documentId', 'dedupeKey'] as const;
-export type ExportExtra = (typeof EXPORT_EXTRA)[number];

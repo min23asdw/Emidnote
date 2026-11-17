@@ -16,11 +16,21 @@ const pending = new Map<number, (m: DashFromWorker) => void>();
 
 function getWorker(): Worker {
   if (!worker) {
-    worker = new Worker(new URL('../../workers/dashboard.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<DashFromWorker>) => {
+    const w = new Worker(new URL('../../workers/dashboard.worker.ts', import.meta.url), { type: 'module' });
+    w.onmessage = (e: MessageEvent<DashFromWorker>) => {
       pending.get(e.data.id)?.(e.data);
       pending.delete(e.data.id);
     };
+    // A worker that crashes or fails to load would leave every request waiting forever: answer them all with an
+    // error and start a fresh worker on the next request (same as the tax worker client).
+    w.onerror = (e) => {
+      e.preventDefault();
+      w.terminate();
+      if (worker === w) worker = null;
+      for (const [id, resolve] of pending) resolve({ id, type: 'error', message: 'worker crashed' });
+      pending.clear();
+    };
+    worker = w;
   }
   return worker;
 }

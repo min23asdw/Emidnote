@@ -271,8 +271,8 @@ export async function reconcileLedger(db: EmidDB): Promise<{ counted: number; ex
     const existing = new Map((await db.transactions.toArray()).map((t) => [t.id, t]));
     const next: Transaction[] = result.transactions;
     const nextIds = new Set(next.map((t) => t.id));
+    // Delete first, so a dedupeKey that moves to another id never collides on the unique index mid-write.
     await db.transactions.bulkDelete([...existing.keys()].filter((id) => !nextIds.has(id)));
-    // Delete rows whose dedupeKey moves to another id first, so the unique index never collides mid-write.
     const changed = next.filter((t) => !existing.has(t.id) || !sameTx(existing.get(t.id)!, t));
     await db.transactions.bulkPut(changed);
     return {

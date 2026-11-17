@@ -77,8 +77,7 @@ function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
  * Everything the Tax page needs. The engine runs in a worker (performance audit): the page reads its small records
  * plus a cheap signature of the ledger tables, and the worker re-reads transactions only when that signature changes.
  * While a new model is on its way the previous one stays on screen, so a save never blanks the page.
- */
-/**
+ *
  * `reuseLast`: show the last model any page received at once, before this page's own reading (~0.4 s at 2,000 rows)
  * says whether anything changed; the fresh one replaces it. For read-only views (Sales and cost, a sale's detail);
  * the Tax page decides which steps start folded from its first model, so it waits for one that is known current.

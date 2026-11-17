@@ -257,6 +257,3 @@ export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly In
   }
   return { docs: out, cancellations: resolvedCancellations, transactions };
 }
-
-/** Rows that count in every calculation (spec §5.1: voided and suspected duplicates do not). */
-export const isCounted = (t: Transaction): boolean => !t.excludedReason;

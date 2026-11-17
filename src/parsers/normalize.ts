@@ -1,4 +1,5 @@
 import type { RawItem, RawPage } from '@/domain/types';
+import { SAME_LINE_DY } from './geometry';
 
 const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g;
 const THAI_DIGITS = /[๐-๙]/g;
@@ -34,7 +35,7 @@ export function mergeSplitNumbers(items: readonly RawItem[]): RawItem[] {
   for (const it of sorted) {
     const prev = out[out.length - 1];
     const gap = prev ? it.x - (prev.x + prev.w) : Infinity;
-    const sameLine = prev !== undefined && Math.abs(prev.y - it.y) < 2;
+    const sameLine = prev !== undefined && Math.abs(prev.y - it.y) < SAME_LINE_DY;
     const fontSize = Math.max(prev?.h ?? 0, it.h, 1);
     if (sameLine && gap >= -0.5 && gap < 0.3 * fontSize && NUMERIC_TAIL.test(prev.str) && NUMERIC_HEAD.test(it.str)) {
       out[out.length - 1] = { ...prev, str: prev.str + it.str, w: it.x + it.w - prev.x };

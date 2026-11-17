@@ -13,8 +13,7 @@ import type { TaxData } from './useTaxData';
 import { cn } from '@/lib/cn';
 import { Note, pct, SimpleTable, Stat, thb, thb0, yearLabel } from './ui';
 
-/** "ภาพรวมปี": the year's facts (days in Thailand, other income, deductions) and the resulting tax. */
-/** Both valuations side by side (details tool). */
+/** The year's tax worked out both ways, main and reference valuation side by side (details tool). */
 export function ResultCard({ result, gainSection }: { result: TaxYearResult; gainSection: string }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();

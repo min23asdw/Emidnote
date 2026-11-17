@@ -24,7 +24,11 @@ export function useReviewData(): ReviewData | undefined {
     ]);
     const items = buildReviewItems({ docs, transactions, cancellations });
     const txByDoc = new Map<string, Transaction[]>();
-    for (const t of transactions) txByDoc.set(t.documentId, [...(txByDoc.get(t.documentId) ?? []), t]);
+    for (const t of transactions) {
+      const rows = txByDoc.get(t.documentId);
+      if (rows) rows.push(t);
+      else txByDoc.set(t.documentId, [t]);
+    }
     return {
       items,
       counts: countBySeverity(items),
@@ -35,5 +39,3 @@ export function useReviewData(): ReviewData | undefined {
     };
   });
 }
-
-export { useDecideCount } from './useDecideCount';

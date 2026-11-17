@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Clock, ExternalLink, FileUp, FlaskConical, Lock } from 'lucide-react';
+import { ArrowLeft, Clock, FlaskConical, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { CopyText, GuidePart, GuideStep, Rich, Warn } from './GuidePieces';
+import { CopyText, ExternalButton, GoImport, GuidePart, GuideStep, Warn } from './GuidePieces';
 import demo from './img/outlook-guide.mp4';
 import poster from './img/outlook-poster.webp';
 
 const DIME_SEARCH = 'from:no-reply@dime.co.th hasattachments:yes';
-const button =
-  'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 interface Step {
   /** The step's strings: guide.outlook.<key>. Display numbers follow the order below. */
@@ -49,30 +47,10 @@ export function OutlookGuidePage() {
     s1: (
       <div className="flex flex-wrap items-center gap-2">
         <CopyText text={DIME_SEARCH} />
-        <a
-          href="https://outlook.live.com/mail/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${button} bg-muted text-foreground hover:bg-border`}
-        >
-          {o('s1.open')} <ExternalLink className="size-3.5" aria-hidden />
-        </a>
+        <ExternalButton href="https://outlook.live.com/mail/">{o('s1.open')}</ExternalButton>
       </div>
     ),
-    s6: (
-      <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">
-          <Rich text={t('guide.gmail.s11.password')} />
-        </p>
-        <Link
-          to="/import"
-          className={`${button} bg-primary text-primary-foreground shadow-sm hover:opacity-90`}
-          data-testid="guide-go-import"
-        >
-          <FileUp className="size-4" aria-hidden /> {t('guide.gmail.s11.go')}
-        </Link>
-      </div>
-    ),
+    s6: <GoImport />,
   };
 
   const part = (n: 1 | 2 | 3) => (
@@ -146,7 +124,7 @@ export function OutlookGuidePage() {
           {part(3)}
 
           <footer className="space-y-2 text-sm text-muted-foreground">
-            <details className="group">
+            <details>
               <summary className="cursor-pointer font-medium text-foreground">{o('help.title')}</summary>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {HELP.map((k) => (

@@ -14,7 +14,7 @@ import type { WeeklyRows } from './twelveData';
  * Nov 2026. First fetches, USD/THB, the split-adjusted benchmarks and anything it lacks stay on Twelve Data.
  */
 
-export const MASSIVE_ORIGIN = 'https://api.massive.com';
+const MASSIVE_ORIGIN = 'https://api.massive.com';
 export const MASSIVE_PER_MINUTE = 5;
 const KEY_PREF = 'emidnote.experimental.massiveKey';
 /** The free plan reaches back two years; a margin keeps the oldest week inside it. */

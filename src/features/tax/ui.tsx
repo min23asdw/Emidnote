@@ -11,13 +11,15 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import Decimal from 'decimal.js';
 import { AlertTriangle, CheckCircle2, FlaskConical, Info, Loader2, ShieldAlert } from 'lucide-react';
 import type { AutoSaveState } from './useAutoSave';
 import { cn } from '@/lib/cn';
 import { ungroupNumber } from '@/lib/numberInput';
 import { NumberInput } from '@/components/ui/number-input';
+import { Button } from '@/components/ui/button';
 
-export { pct, thb, thb0, usd, yearLabel } from './fmt';
+export { DEC, fxText, NUM, otherIncomeTotal, pct, thb, thb0, usd, yearLabel } from './fmt';
 
 const TIP_GAP = 16;
 const TIP_WIDTH = 320;
@@ -134,8 +136,9 @@ export function principalKind(p: {
   totalUSD: string;
   estimatedUSD: string;
 }): 'Estimated' | 'Recorded' | 'Mixed' {
-  if (p.source === 'RECORDED' || Number(p.estimatedUSD) <= 0) return 'Recorded';
-  return Number(p.totalUSD) - Number(p.estimatedUSD) > 0.005 ? 'Mixed' : 'Estimated';
+  const estimated = new Decimal(p.estimatedUSD);
+  if (p.source === 'RECORDED' || estimated.lte(0)) return 'Recorded';
+  return new Decimal(p.totalUSD).minus(estimated).gt('0.005') ? 'Mixed' : 'Estimated';
 }
 
 // mt-1 / hint mt-1.5: Thai marks above and below the line need room between the label, the box and the hint.
@@ -209,6 +212,36 @@ export function Select({
         {children}
       </select>
     </label>
+  );
+}
+
+/** The foot of a form that saves on submit: the "fix the marked fields" alert, then Save and Cancel. */
+export function FormFooter({
+  invalid,
+  saveTestId,
+  onCancel,
+}: {
+  invalid: boolean;
+  saveTestId: string;
+  onCancel(): void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {invalid && (
+        <p role="alert" className="text-sm text-danger">
+          {t('tax.form.invalidMarked')}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button type="submit" data-testid={saveTestId}>
+          {t('tax.form.save')}
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          {t('tax.form.cancel')}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -291,7 +324,7 @@ export function DraftBanner({ onOff }: { onOff(): void }) {
  */
 // svh, not dvh: dvh follows the phone browser's toolbar as it hides and shows while scrolling, so the box kept
 // resizing under the reader's finger (user feedback: "it grows by itself when scrolling, not smooth").
-export const SCROLL_BOX = 'max-h-[min(60svh,34rem)] overflow-auto overscroll-contain';
+const SCROLL_BOX = 'max-h-[min(60svh,34rem)] overflow-auto overscroll-contain';
 
 /** A keyboard-focusable, named scrolling region (WCAG: a scrollable region must be reachable without a mouse). */
 export function ScrollBox({

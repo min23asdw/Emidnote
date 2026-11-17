@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, Download, Info, Table2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -28,31 +28,35 @@ interface ChartCardProps {
 }
 
 /**
- * Spec §10.4 ChartCard: title + info, "view as table" (accessible fallback, spec §10.4), PNG export and an empty
- * state for every widget (spec §13 M5).
- */
-/**
  * Charts mount when their card comes within 400px of the viewport, so opening the Dashboard draws only what is on
  * screen (13 ECharts instances at once was the largest cost of the first paint). Once drawn, a chart stays.
  */
 function useNearViewport(): [observe: (el: HTMLElement | null) => void, seen: boolean] {
   const [seen, setSeen] = useState(() => typeof IntersectionObserver === 'undefined');
+  const io = useRef<IntersectionObserver | null>(null);
   const observe = useCallback((el: HTMLElement | null) => {
+    io.current?.disconnect();
+    io.current = null;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
+    const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
           setSeen(true);
-          io.disconnect();
+          observer.disconnect();
         }
       },
       { rootMargin: '400px 0px' },
     );
-    io.observe(el);
+    observer.observe(el);
+    io.current = observer;
   }, []);
   return [observe, seen];
 }
 
+/**
+ * Spec §10.4 ChartCard: title + info, "view as table" (accessible fallback, spec §10.4), PNG export and an empty
+ * state for every widget (spec §13 M5).
+ */
 export function ChartCard({ id, title, info, empty, table, className, extra, children }: ChartCardProps) {
   const { t } = useTranslation();
   const [asTable, setAsTable] = useState(false);

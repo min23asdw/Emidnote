@@ -2,10 +2,9 @@ import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/lib/formatDate';
 import { formatDec } from '@/lib/format';
 import type { SaleRow } from '@/domain/tax/salesReport';
-import { thb, usd } from './ui';
+import { fxText, thb, usd } from './ui';
 import { InvoiceActions, useInvoiceViewer } from './InvoiceDoc';
 
-const fx = (v: string | null) => (v ? formatDec(v, 4) : '–');
 
 /**
  * The purchases a sale's cost came from, one line each (date and baht cost, then units × USD × rate, then the
@@ -26,7 +25,7 @@ export function SaleLots({ parts, locale }: { parts: SaleRow['parts']; locale: '
               <span className="num">{thb(p.costTHB)}</span>
             </div>
             <div className="num text-xs text-muted-foreground">
-              {t('tx.cost.lot', { units: formatDec(p.units, 7), usd: usd(p.costUSD), fx: fx(p.fxBuy) })}
+              {t('tx.cost.lot', { units: formatDec(p.units, 7), usd: usd(p.costUSD), fx: fxText(p.fxBuy) })}
             </div>
             {p.buyDoc ? (
               <InvoiceActions

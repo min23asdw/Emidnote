@@ -2,7 +2,17 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
-import { axisStyle, chartHeight, compact, money, monthLabel, pct, tooltipStyle } from '../fmt';
+import {
+  axisLabelFmt,
+  axisStyle,
+  chartHeight,
+  compact,
+  money,
+  monthLabel,
+  pct,
+  shadowTooltip,
+  tooltipStyle,
+} from '../fmt';
 import { maskCount } from '@/lib/maskState';
 import { usePrefs } from '@/app/prefs';
 import { colorOf, type WidgetProps } from './types';
@@ -82,7 +92,7 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
       yAxis: {
         type: 'value',
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+        axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
       },
       series: [
         {
@@ -183,10 +193,10 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
 /** #7 DCA consistency per ticker, and the months with no buy at all. */
 export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
-  const scores = m.dca.scores.slice(0, 15);
+  const scores = useMemo(() => m.dca.scores.slice(0, 15), [m.dca.scores]);
   const option = useMemo(
     () => ({
-      tooltip: { ...tooltipStyle(theme), trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: shadowTooltip(theme),
       grid: { left: 8, right: 24, top: 8, bottom: 8, containLabel: true },
       xAxis: { type: 'value', min: 0, max: 100, ...axisStyle(theme) },
       yAxis: { type: 'category', inverse: true, data: scores.map((s) => s.symbol), ...axisStyle(theme) },
@@ -263,7 +273,7 @@ export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
   const bins = m.sizes;
   const option = useMemo(
     () => ({
-      tooltip: { ...tooltipStyle(theme), trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: shadowTooltip(theme),
       grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
       xAxis: {
         type: 'category',
@@ -306,7 +316,7 @@ export function WeekdayWidget({ m, theme, phone }: WidgetProps) {
   const days = useMemo(() => t('dash.weekdays', { returnObjects: true }) as string[], [t]);
   const option = useMemo(
     () => ({
-      tooltip: { ...tooltipStyle(theme), trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: shadowTooltip(theme),
       grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
       xAxis: { type: 'category', data: days, ...axisStyle(theme) },
       yAxis: { type: 'value', minInterval: 1, ...axisStyle(theme) },

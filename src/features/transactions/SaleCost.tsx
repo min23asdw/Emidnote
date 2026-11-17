@@ -21,7 +21,7 @@ export function SaleCost({ txId }: { txId: string }) {
 
 function Cost({ txId }: { txId: string }) {
   const { t } = useTranslation();
-  const { locale } = usePrefs();
+  const locale = usePrefs((s) => s.locale);
   const data = useTaxData({ reuseLast: true });
   if (!data) return <div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy="true" />;
   const r = data.model.sales.rows.find((x) => x.txId === txId);

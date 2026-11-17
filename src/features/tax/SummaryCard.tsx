@@ -13,6 +13,9 @@ import { AbroadSummary } from './AbroadSplit';
 
 const gt0 = (v: string) => new Decimal(v).gt(0);
 
+/** [label, amount, explanation, emphasis] */
+type Line = readonly [string, string, string, ('sub' | 'total' | 'result')?];
+
 /**
  * The page's answer first (user feedback: "ใช้งานยาก", and "where does ฿140,000 come from?"): how much tax is still
  * due, then every step of the calculation as one line with what it is and where the number came from.
@@ -24,7 +27,8 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
   const year = yearLabel(result.year, locale);
   const payable = new Decimal(m.payable);
   const foreign = new Decimal(m.assessable.total).minus(m.assessable.other);
-  const filing = taxTable(result.year).table.filing;
+  const table = taxTable(result.year).table;
+  const { filing } = table;
   // What came home this year and how much of it was your own money (user feedback: principal in plain words).
   const home = result.foreign;
   const homePrincipal = home ? new Decimal(home.principalTHB).plus(home.pre2024THB) : new Decimal(0);
@@ -37,42 +41,36 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
       ? t('tax.sum.refund', { year, v: thb(payable.abs().toFixed()) })
       : t('tax.sum.none', { year });
 
-  // [label, amount, explanation, emphasis]; zero-value income lines are left out to keep it short.
-  const lines: [string, string, string, ('sub' | 'total' | 'result')?][] = [
-    ...(gt0(m.assessable.other)
-      ? [[t('tax.sum.other'), m.assessable.other, t('tax.sum.otherHint')] as [string, string, string]]
-      : []),
+  // Zero-value income lines are left out to keep it short.
+  const lines: Line[] = [
+    ...(gt0(m.assessable.other) ? [[t('tax.sum.other'), m.assessable.other, t('tax.sum.otherHint')] as const] : []),
     ...(gt0(m.assessable.gain)
       ? [
-          [t('tax.sum.gain'), m.assessable.gain, t('tax.sum.gainHint', { section: data.raw.settings.gainSection })] as [
-            string,
-            string,
-            string,
-          ],
+          [
+            t('tax.sum.gain'),
+            m.assessable.gain,
+            t('tax.sum.gainHint', { section: data.raw.settings.gainSection }),
+          ] as const,
         ]
       : []),
     ...(gt0(m.assessable.dividend)
-      ? [[t('tax.sum.dividend'), m.assessable.dividend, t('tax.sum.dividendHint')] as [string, string, string]]
+      ? [[t('tax.sum.dividend'), m.assessable.dividend, t('tax.sum.dividendHint')] as const]
       : []),
     ...(gt0(m.assessable.interest)
-      ? [[t('tax.sum.interest'), m.assessable.interest, t('tax.sum.interestHint')] as [string, string, string]]
+      ? [[t('tax.sum.interest'), m.assessable.interest, t('tax.sum.interestHint')] as const]
       : []),
     [t('tax.sum.assessable'), m.assessable.total, t('tax.sum.assessableHint'), 'total'],
     [t('tax.sum.expenses'), `-${m.expenses}`, t('tax.sum.expensesHint'), 'sub'],
     [
       t('tax.sum.deductions'),
       `-${m.deductions}`,
-      t('tax.sum.deductionsHint', { personal: thb(taxTable(result.year).table.personalAllowance) }),
+      t('tax.sum.deductionsHint', { personal: thb(table.personalAllowance) }),
       'sub',
     ],
     [t('tax.sum.net'), m.netIncome, t('tax.sum.netHint'), 'total'],
     [t('tax.sum.tax'), m.tax, t('tax.sum.taxHint', { rate: pct(m.marginalRate, 0) }), 'total'],
-    ...(gt0(m.ftc.credit)
-      ? [[t('tax.sum.credit'), `-${m.ftc.credit}`, t('tax.sum.creditHint'), 'sub'] as [string, string, string, 'sub']]
-      : []),
-    ...(gt0(m.whtPaid)
-      ? [[t('tax.sum.wht'), `-${m.whtPaid}`, t('tax.sum.whtHint'), 'sub'] as [string, string, string, 'sub']]
-      : []),
+    ...(gt0(m.ftc.credit) ? [[t('tax.sum.credit'), `-${m.ftc.credit}`, t('tax.sum.creditHint'), 'sub'] as const] : []),
+    ...(gt0(m.whtPaid) ? [[t('tax.sum.wht'), `-${m.whtPaid}`, t('tax.sum.whtHint'), 'sub'] as const] : []),
     [payable.lt(0) ? t('tax.sum.refundLine') : t('tax.sum.payLine'), payable.abs().toFixed(), '', 'result'],
   ];
 

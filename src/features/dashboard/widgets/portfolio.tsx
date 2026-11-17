@@ -7,7 +7,7 @@ import { EChart } from '../charts/EChart';
 import { chartHeight, money, pct, tooltipStyle } from '../fmt';
 import { maskCount } from '@/lib/maskState';
 import { SANKEY_HELD, SANKEY_IN, SANKEY_SOLD } from '../model';
-import { colorOf, type WidgetProps } from './types';
+import { colorOf, useSectorName, type WidgetProps } from './types';
 import { sectorColor } from '@/features/colors/tickerColors';
 
 /** #5 Concentration treemap by cost basis (THB), with HHI, Effective N and Top-1/3/5. */
@@ -167,7 +167,7 @@ export function SankeyWidget({ m, theme, locale, phone }: WidgetProps) {
 /** #11 Where the money went: by exchange and by sector (bundled ticker → sector table). */
 export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
-  const sectorName = useCallback((s: string) => t(`dash.sector.${s}`), [t]);
+  const sectorName = useSectorName();
   const option = useMemo(() => {
     // Side by side in a half-width card; one above the other on a phone, where side by side left no room for labels.
     const at = (i: 0 | 1): [string, string] => (phone ? ['50%', i ? '76%' : '28%'] : [i ? '75%' : '25%', '55%']);

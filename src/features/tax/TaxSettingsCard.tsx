@@ -4,7 +4,7 @@ import { getDb } from '@/db/dexie';
 import { Card, CardTitle } from '@/components/ui/card';
 import type { AllocationPolicy, TaxSettings } from '@/domain/tax/types';
 import { saveTaxSettings, TaxInputError } from './taxStore';
-import { AutoSaveStatus, Field, Note, Select } from './ui';
+import { DEC, AutoSaveStatus, Field, Note, Select } from './ui';
 import { useAutoSave } from './useAutoSave';
 
 const POLICIES: AllocationPolicy[] = [
@@ -14,7 +14,6 @@ const POLICIES: AllocationPolicy[] = [
   'GAINS_FIRST',
   'MANUAL',
 ];
-const DEC = /^\d*(\.\d*)?$/;
 
 /** The choices behind every figure: cost method, allocation policy, pre-2024 money, loss netting, income class. */
 export function TaxSettingsCard({ settings }: { settings: TaxSettings }) {

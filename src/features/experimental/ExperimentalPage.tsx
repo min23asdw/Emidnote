@@ -27,6 +27,8 @@ import {
   YearlyChart,
 } from './PerfInsights';
 
+const NO_COLORS: Record<string, string> = {};
+
 /**
  * Experimental network use: the only page that talks to a server, and only after the user enters their own Twelve
  * Data key and presses the button. It sends ticker symbols and a start date (never units, amounts or documents) to
@@ -58,7 +60,7 @@ export function ExperimentalPage() {
     cancelPerfJob();
     if (ledger?.trades.length) void startPerfJob(ledger, '', today, { storedOnly: true });
   };
-  const colors = useLiveQuery(async () => resolveColors(await readColorStore(getRealDb()))) ?? {};
+  const colors = useLiveQuery(async () => resolveColors(await readColorStore(getRealDb()))) ?? NO_COLORS;
   const loading = status.kind === 'loading';
   const chart = status.kind === 'ready' && status.result ? { r: status.result, theme, locale, phone, colors } : null;
 

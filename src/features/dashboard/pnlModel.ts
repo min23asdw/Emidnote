@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import type { ISODate, SourceDocument, Transaction } from '@/domain/types';
 import type { LedgerResult, RealizedMatch } from '@/domain/lots';
 import { unrealized, type PriceSource } from '@/domain/pnl';
@@ -111,11 +112,13 @@ function sellPoints(matches: readonly RealizedMatch[], thb: boolean, from?: ISOD
   const bySale = new Map<string, RealizedMatch[]>();
   for (const m of matches) {
     if (from && m.sellDate < from) continue;
-    bySale.set(m.sellTxId, [...(bySale.get(m.sellTxId) ?? []), m]);
+    const list = bySale.get(m.sellTxId);
+    if (list) list.push(m);
+    else bySale.set(m.sellTxId, [m]);
   }
   return [...bySale].map(([txId, ms]) => {
-    const cost = ms.reduce((s, m) => s + Number(thb ? m.costTHB : m.costCcy), 0);
-    const gain = ms.reduce((s, m) => s + Number(thb ? m.gainTHB : m.gainCcy), 0);
+    const cost = Decimal.sum(...ms.map((m) => (thb ? m.costTHB : m.costCcy))).toNumber();
+    const gain = Decimal.sum(...ms.map((m) => (thb ? m.gainTHB : m.gainCcy))).toNumber();
     const dated = ms.filter((m) => m.openDate);
     const weight = dated.reduce((s, m) => s + Math.abs(Number(m.costCcy)), 0);
     const held = dated.reduce((s, m) => s + Math.abs(Number(m.costCcy)) * days(m.openDate!, m.sellDate), 0);
@@ -136,10 +139,11 @@ export function buildPnl(p: PnlInput): PnlModel {
   const statement = latestStatement(p.docs, p.asOf);
   const statementPrices: Record<string, { price: string; asOf: ISODate }> = {};
   for (const h of statement?.holdings ?? []) {
+    if (!statement) continue;
     const pos = p.ledger.positions.find((x) => x.symbol === h.symbol);
     // An own trade after the statement is newer than its month-end price.
-    if (h.priceUSD && pos && statement!.asOf >= pos.lastTradeDate) {
-      statementPrices[h.symbol] = { price: h.priceUSD, asOf: statement!.asOf };
+    if (h.priceUSD && pos && statement.asOf >= pos.lastTradeDate) {
+      statementPrices[h.symbol] = { price: h.priceUSD, asOf: statement.asOf };
     }
   }
   const lastTrade = p.ledger.positions.reduce((m, x) => (x.lastTradeDate > m ? x.lastTradeDate : m), '');

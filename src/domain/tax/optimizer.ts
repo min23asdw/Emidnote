@@ -1,13 +1,8 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, ZERO, str } from '@/domain/decimal';
 import type { DecStr } from '../types';
 import { deltaTax, marginalRate, roomInBracket, type Bracket } from './brackets';
 
 /** Scenario planner and optimizer (spec §7.5). */
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec): DecStr => d.toFixed();
 
 export interface FillYear {
   year: number;
@@ -50,9 +45,9 @@ export function waterFill(years: readonly FillYear[], total: DecStr): FillResult
   });
   while (rest.gt(0)) {
     let best: { i: number; rate: Dec; step: Dec } | null = null;
-    years.forEach((y, i) => {
+    for (const [i, y] of years.entries()) {
       const c = cap(i);
-      if (c !== null && c.lte(0)) return;
+      if (c !== null && c.lte(0)) continue;
       const at = str(new D(y.base).plus(amounts[i]!));
       const rate = new D(marginalRate(at, y.brackets));
       const room = roomInBracket(at, y.brackets);
@@ -60,9 +55,9 @@ export function waterFill(years: readonly FillYear[], total: DecStr): FillResult
       if (room !== null) step = D.min(step, room);
       if (c !== null) step = D.min(step, c);
       if (!best || rate.lt(best.rate)) best = { i, rate, step };
-    });
+    }
     if (!best) break;
-    const { i, step } = best as { i: number; step: Dec };
+    const { i, step } = best;
     // A zero step can never finish the loop; stop and report the rest as unplaced instead of hanging.
     if (step.lte(0)) break;
     amounts[i] = amounts[i]!.plus(step);

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Check, Copy, X, ZoomIn } from 'lucide-react';
+import { AlertTriangle, Check, Copy, ExternalLink, FileUp, X, ZoomIn } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
 
@@ -219,5 +220,41 @@ export function GuidePart({
       </h2>
       <ol className="divide-y rounded-card border bg-card px-4 py-4 shadow-sm sm:px-5">{children}</ol>
     </section>
+  );
+}
+
+const BUTTON =
+  'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+
+/** A button-styled link that opens another site in a new tab. */
+export function ExternalButton({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${BUTTON} bg-muted text-foreground hover:bg-border`}
+    >
+      {children} <ExternalLink className="size-3.5" aria-hidden />
+    </a>
+  );
+}
+
+/** The last step's closing lines: the password note and the way back to the Import page (shared by both guides). */
+export function GoImport() {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">
+        <Rich text={t('guide.gmail.s11.password')} />
+      </p>
+      <Link
+        to="/import"
+        className={`${BUTTON} bg-primary text-primary-foreground shadow-sm hover:opacity-90`}
+        data-testid="guide-go-import"
+      >
+        <FileUp className="size-4" aria-hidden /> {t('guide.gmail.s11.go')}
+      </Link>
+    </div>
   );
 }

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
-import { axisStyle, chartHeight, compact, money, monthLabel, pct, tooltipStyle } from '../fmt';
+import { axisLabelFmt, axisStyle, chartHeight, compact, money, monthLabel, pct, tooltipStyle } from '../fmt';
 import { OTHER } from '../model';
 import { colorOf, type WidgetProps } from './types';
 
@@ -23,13 +23,13 @@ function MonthlyBarsWidget({ m, theme, locale, phone, sells }: WidgetProps & { s
         {
           type: 'value',
           ...axisStyle(theme),
-          axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+          axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
         },
         {
           type: 'value',
           ...axisStyle(theme),
           splitLine: { show: false },
-          axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+          axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
         },
       ],
       dataZoom: data.months.length > 18 ? [{ type: 'inside', startValue: data.months.length - 18 }] : [],
@@ -104,7 +104,7 @@ export function CapitalWidget({ m, theme, locale, phone }: WidgetProps) {
           type: 'value',
           name: 'THB',
           ...axisStyle(theme),
-          axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+          axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
         },
         ...(offshore
           ? [
@@ -113,7 +113,7 @@ export function CapitalWidget({ m, theme, locale, phone }: WidgetProps) {
                 name: 'USD',
                 ...axisStyle(theme),
                 splitLine: { show: false },
-                axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+                axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
               },
             ]
           : []),
@@ -191,7 +191,7 @@ export function FeesWidget({ m, theme, locale, phone }: WidgetProps) {
         type: 'category',
         data: m.fees.months,
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: string) => monthLabel(v, locale) },
+        axisLabel: axisLabelFmt(theme, (v: string) => monthLabel(v, locale)),
       },
       yAxis: [
         { type: 'value', name: 'THB', ...axisStyle(theme) },
@@ -199,7 +199,7 @@ export function FeesWidget({ m, theme, locale, phone }: WidgetProps) {
           type: 'value',
           ...axisStyle(theme),
           splitLine: { show: false },
-          axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 2) },
+          axisLabel: axisLabelFmt(theme, (v: number) => pct(v, locale, 2)),
         },
       ],
       series: [
@@ -276,7 +276,7 @@ export function FxWidget({ m, theme, phone }: WidgetProps) {
         type: 'value',
         scale: true,
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => v.toFixed(2) },
+        axisLabel: axisLabelFmt(theme, (v: number) => v.toFixed(2)),
       },
       series: [
         {

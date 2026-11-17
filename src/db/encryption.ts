@@ -19,7 +19,7 @@ import { bytesToBase64, base64ToBytes } from '@/lib/base64';
 export const VAULT_KEY = 'vault';
 const CHECK = 'emidnote-vault-ok';
 export const MIN_PASSPHRASE = 8;
-export const VAULT_ITERATIONS = 600_000;
+const VAULT_ITERATIONS = 600_000;
 
 const VAULT_STATES = ['ENCRYPTING', 'READY', 'DECRYPTING'] as const;
 

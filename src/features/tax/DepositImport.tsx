@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, FileUp } from 'lucide-react';
 import { getDb } from '@/db/dexie';
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { runImport } from '@/features/import/importService';
 import { useImportBusy } from '@/features/import/importBusy';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
-import type { PasswordRequest } from '@/import/coordinator';
+import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
 import { Note } from './ui';
 
 type Result = { statements: number; others: number; failed: number; duplicate: number };
@@ -22,9 +22,14 @@ const countStatements = () => getDb().documents.where('docType').equals('DEPOSIT
 export function DepositImport({ hasStatements }: { hasStatements: boolean }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
-  const [request, setRequest] = useState<PasswordRequest | null>(null);
-  const answerRef = useRef<((pw: string | null) => void) | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const {
+    request,
+    answer,
+    ask: askPassword,
+  } = usePasswordPrompt({
+    isStopped: () => controller.current?.signal.aborted ?? false,
+  });
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState(false);
@@ -35,30 +40,8 @@ export function DepositImport({ hasStatements }: { hasStatements: boolean }) {
   const busy = useImportBusy((s) => s.busy);
   const setBusy = useImportBusy((s) => s.setBusy);
 
-  const askPassword = useCallback(
-    (req: PasswordRequest) =>
-      controller.current?.signal.aborted
-        ? Promise.resolve(null)
-        : new Promise<string | null>((resolve) => {
-            answerRef.current = resolve;
-            setRequest(req);
-          }),
-    [],
-  );
-  const answer = (pw: string | null) => {
-    setRequest(null);
-    answerRef.current?.(pw);
-    answerRef.current = null;
-  };
-  // Leaving the page stops the batch and skips any open prompt (as on the Import page).
-  useEffect(
-    () => () => {
-      controller.current?.abort();
-      answerRef.current?.(null);
-      answerRef.current = null;
-    },
-    [],
-  );
+  // Leaving the page stops the batch; the prompt hook skips any open prompt (as on the Import page).
+  useEffect(() => () => controller.current?.abort(), []);
 
   const start = async (files: File[]) => {
     const pdfs = files.filter((f) => /\.pdf$/i.test(f.name));

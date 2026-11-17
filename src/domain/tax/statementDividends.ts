@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { D } from '@/domain/decimal';
 import type { DecStr, ISODate, StatementSummary } from '../types';
 import type { Dividend } from './types';
 
@@ -8,8 +9,6 @@ import type { Dividend } from './types';
  * statements is that period's gross dividend. US withholding is not printed, so the treaty rate is assumed and every
  * entry is marked as an estimate.
  */
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 
 /** Thailand–US treaty rate with a W-8BEN on file (Dime renews it for its customers). */
 export const ASSUMED_WHT_RATE = '0.15';

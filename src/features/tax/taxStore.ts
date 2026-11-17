@@ -3,6 +3,7 @@ import Decimal from 'decimal.js';
 import type { EmidDB } from '@/db/dexie';
 import type { DecStr, ISODate } from '@/domain/types';
 import { whtRateOf } from '@/domain/tax/ftc';
+import { NUM } from './fmt';
 import {
   DEFAULT_TAX_SETTINGS,
   type CashMovement,
@@ -15,10 +16,9 @@ import {
 
 export const TAX_SETTINGS_KEY = 'tax.settings';
 
-const NUMBER = /^\d+(\.\d+)?$/;
 /** Far above any real amount, far below what makes Decimal slow; stops a mistyped 20-digit number (audit). */
 const MAX_AMOUNT = new Decimal('1e12');
-const isNum = (v: string) => NUMBER.test(v) && v.length <= 24;
+const isNum = (v: string) => NUM.test(v) && v.length <= 24;
 
 /** A non-negative decimal string of sane size. */
 export const money = z

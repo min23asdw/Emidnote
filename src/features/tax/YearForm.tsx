@@ -6,10 +6,9 @@ import { Button } from '@/components/ui/button';
 import type { Deduction, IncomeSection, OtherIncome, TaxYear } from '@/domain/tax/types';
 import { newId, saveTaxYear } from './taxStore';
 import { useAutoSave } from './useAutoSave';
-import { AutoSaveStatus, Field, InfoTip, Select } from './ui';
+import { DEC, AutoSaveStatus, Field, InfoTip, Select } from './ui';
 
 const SECTIONS: IncomeSection[] = ['40(1)', '40(2)', '40(4)', '40(5)', '40(6)', '40(7)', '40(8)'];
-const DEC = /^\d*(\.\d*)?$/;
 const WHT_SECTIONS: readonly string[] = ['40(1)', '40(2)', '40(4)'];
 
 type Draft = Omit<TaxYear, 'residentDays'> & { residentDays: string };

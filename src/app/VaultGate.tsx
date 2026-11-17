@@ -35,7 +35,14 @@ function LockScreen({ corrupt }: { corrupt: boolean }) {
     e.preventDefault();
     if (!pass || state === 'busy') return;
     setState('busy');
-    const ok = await unlock(getRealDb(), pass, (done, total) => setProgress(t('vault.resume', { done, total })));
+    let ok: boolean;
+    try {
+      ok = await unlock(getRealDb(), pass, (done, total) => setProgress(t('vault.resume', { done, total })));
+    } catch {
+      // An IndexedDB or WebCrypto failure, not a wrong passphrase: give the form back instead of a stuck button.
+      setProgress(null);
+      return setState('idle');
+    }
     setPass('');
     if (!ok) return setState('wrong');
     // Unlocking may have finished an interrupted switch-off: read the vault again rather than assume it is on.

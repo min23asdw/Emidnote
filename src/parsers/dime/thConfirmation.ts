@@ -5,8 +5,8 @@ import { parseDmy } from '../dates';
 import type { DocParser, ParseResult, ParsedTransaction } from '../types';
 import { extractHeader } from './header';
 import { extractSummary } from './summary';
-import { cellItems, detectTable, rowWindows, type ColumnSpec, type RowWindow, type TableLayout } from './table';
-import { buildTransaction } from './rows';
+import { cellItems, readTableRows, type ColumnSpec, type RowWindow, type TableLayout, type TableRows } from './table';
+import { buildTransaction, presentFields } from './rows';
 
 export const TH_CN_PARSER_ID = 'dime.th.cn';
 const VERSION = 1;
@@ -67,22 +67,20 @@ function parseRow(
     vat: amount('vat'),
     total: amount('total'),
   };
-  const missing = Object.entries(fields)
-    .filter(([, v]) => v === undefined)
-    .map(([k]) => k);
-  if (missing.length > 0) {
+  const cells = presentFields(fields);
+  if (!cells.ok) {
     return {
       issues: [
         {
           rule: 'P4',
           level: 'ERROR',
           rowIdx: ctx.lineIdx,
-          message: `row ${row.anchor.str} missing: ${missing.join(', ')}`,
+          message: `row ${row.anchor.str} missing: ${cells.missing.join(', ')}`,
         },
       ],
     };
   }
-  const f = fields as { [K in keyof typeof fields]: NonNullable<(typeof fields)[K]> };
+  const f = cells.values;
   const feeInclVat = new Decimal(f.fee).plus(f.vat).toFixed(2);
   return buildTransaction({
     taxInvoiceNo: ctx.taxInvoiceNo,
@@ -109,28 +107,16 @@ function parseRow(
 export function parseThai(pages: readonly RawPage[]): ParseResult {
   const { header, issues: headerIssues } = extractHeader(pages);
   const { summary, issues: summaryIssues } = extractSummary(pages, ['totalBuyTHB', 'totalSellTHB', 'totalVatTHB']);
-  const issues: ValidationIssue[] = [...headerIssues, ...summaryIssues];
-  const rows: ParsedTransaction[] = [];
-  const rowsPerPage: Record<number, number> = {};
-
-  if (header.taxInvoiceNo && header.effectiveDate) {
-    for (const page of pages) {
-      const layout = detectTable(page, COLUMNS);
-      if (!layout) continue;
-      for (const row of rowWindows(page, layout, 'orderNo', ORDER_NO_RE)) {
-        const r = parseRow(page, layout, row, {
-          taxInvoiceNo: header.taxInvoiceNo,
-          tradeDate: header.effectiveDate,
-          lineIdx: rows.length,
-        });
-        issues.push(...r.issues);
-        if (r.tx) {
-          rows.push(r.tx);
-          rowsPerPage[page.page] = (rowsPerPage[page.page] ?? 0) + 1;
-        }
-      }
-    }
-  }
+  const { taxInvoiceNo, effectiveDate } = header;
+  const table: TableRows<ParsedTransaction> =
+    taxInvoiceNo && effectiveDate
+      ? readTableRows(
+          pages,
+          { columns: COLUMNS, anchorKey: 'orderNo', anchorRe: ORDER_NO_RE },
+          (page, layout, row, lineIdx) =>
+            parseRow(page, layout, row, { taxInvoiceNo, tradeDate: effectiveDate, lineIdx }),
+        )
+      : { rows: [], issues: [], rowsPerPage: {} };
   return {
     docType: 'TH_CONFIRMATION_NOTE',
     parserId: `${TH_CN_PARSER_ID}@${VERSION}`,
@@ -138,9 +124,9 @@ export function parseThai(pages: readonly RawPage[]): ParseResult {
     pageCount: pages.length,
     header,
     summary,
-    rows,
-    issues,
-    rowsPerPage,
+    rows: table.rows,
+    issues: [...headerIssues, ...summaryIssues, ...table.issues],
+    rowsPerPage: table.rowsPerPage,
   };
 }
 

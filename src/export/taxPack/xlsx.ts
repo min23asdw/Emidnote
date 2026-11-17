@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { TFunction } from 'i18next';
 import { yearLabel } from '@/features/tax/fmt';
-import { excelDate, num, numFmt, styleHeader } from '../xlsxStyle';
+import { excelDate, num, numFmt, styleHeader, workbookBuffer } from '../xlsxStyle';
 import type { TaxPack } from './types';
 
 /**
@@ -298,7 +298,5 @@ export async function buildTaxPackWorkbook(pack: TaxPack, t: TFunction): Promise
   );
   addRaw(wb, pack);
   addReadme(wb, pack, t);
-  const out = (await wb.xlsx.writeBuffer()) as unknown as Uint8Array | ArrayBuffer;
-  if (out instanceof ArrayBuffer) return out;
-  return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+  return workbookBuffer(wb);
 }

@@ -22,10 +22,10 @@ interface ExportMenuProps {
   transactions: readonly Transaction[];
 }
 
-/** Spec §8 export: Excel workbook (§7.7), CSV of the current view (UTF-8 BOM), and a link to backup (§9.5). */
 /** Same faint green as the "local only" badge in the header. */
 const EXPORT_TONE = 'bg-primary/10 text-primary hover:bg-primary/20';
 
+/** Spec §8 export: Excel workbook (§7.7), CSV of the current view (UTF-8 BOM), and a link to backup (§9.5). */
 export function ExportMenu({ all, view, docs, transactions }: ExportMenuProps) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);

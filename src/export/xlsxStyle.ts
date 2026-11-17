@@ -34,3 +34,10 @@ export function styleHeader(ws: ExcelJS.Worksheet, columns: number): void {
   ws.views = [{ state: 'frozen', ySplit: 1, xSplit: 0 }];
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns } };
 }
+
+/** The workbook as a plain ArrayBuffer (Node gives a Buffer, browsers a Uint8Array), so a worker can transfer it. */
+export async function workbookBuffer(wb: ExcelJS.Workbook): Promise<ArrayBuffer> {
+  const out = (await wb.xlsx.writeBuffer()) as unknown as Uint8Array | ArrayBuffer;
+  if (out instanceof ArrayBuffer) return out;
+  return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+}

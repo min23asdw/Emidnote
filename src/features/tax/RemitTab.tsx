@@ -17,13 +17,10 @@ import { MovementForm } from './MovementForm';
 import { listedMovements, type TaxData } from './useTaxData';
 import { DepositStatements } from './DepositStatements';
 import { DepositImport } from './DepositImport';
-import { cn } from '@/lib/cn';
 import { useAutoSave } from './useAutoSave';
-import { AutoSaveStatus, Field, Note, SCROLL_BOX, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
+import { DEC, NUM, AutoSaveStatus, Field, Note, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
 
 const KINDS: PoolKind[] = ['PRE2024', 'PRINCIPAL', 'DIV', 'INTEREST', 'GAIN'];
-const DEC = /^\d*(\.\d*)?$/;
-const NUM = /^\d+(\.\d+)?$/;
 
 /** Lists longer than this start folded: 88 outgoing exchanges hid the step's one question (user feedback). */
 const LIST_OPEN_MAX = 10;
@@ -122,7 +119,7 @@ function NoRemittance({ year, confirmed }: { year: number; confirmed: boolean })
   );
 }
 
-export function MovementTable({
+function MovementTable({
   data,
   byMovement,
   onEdit,
@@ -137,7 +134,9 @@ export function MovementTable({
   const listed = listedMovements(data);
   const fxText = (m: CashMovement, a: Allocation | undefined) =>
     a
-      ? `${new Decimal(a.fx).toFixed(4)} ${a.fxSource === 'MOVEMENT' ? '' : `(${t(`tax.fxSource.${a.fxSource}`)})`}`
+      ? a.fxSource === 'MOVEMENT'
+        ? new Decimal(a.fx).toFixed(4)
+        : `${new Decimal(a.fx).toFixed(4)} (${t(`tax.fxSource.${a.fxSource}`)})`
       : (m.fx ?? '–');
   // M9: rows read from a deposit statement change only with the statement, so they have no edit or delete.
   const actions = (m: CashMovement) =>
@@ -197,16 +196,7 @@ export function MovementTable({
         </ul>
       </ScrollBox>
       {/* The list scrolls in its own box under a header that stays put (user feedback: 88 rows took ~3 screens). */}
-      <div
-        role="region"
-        aria-label={t('tax.move.listLabel')}
-        tabIndex={0}
-        className={cn(
-          'hidden rounded-lg border focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:block',
-          SCROLL_BOX,
-        )}
-        data-testid="move-table"
-      >
+      <ScrollBox label={t('tax.move.listLabel')} className="hidden border sm:block" testId="move-table">
         <table className="w-full text-sm">
           <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
             <tr>
@@ -254,7 +244,7 @@ export function MovementTable({
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </>
   );
 }
@@ -289,9 +279,9 @@ function ManualSplitEditor({ movementId, split }: { movementId: string; split: M
   const [v, setV] = useState<ManualSplit>(split ?? {});
   // Saves by itself as the user types (user feedback: a save button left it unclear whether anything was stored).
   const state = useAutoSave(v, async (x) => {
-    const entries = Object.entries(x).filter(([, n]) => n !== undefined && n !== '');
-    if (entries.some(([, n]) => !NUM.test(n!))) throw new TaxInputError(['manual']);
-    const clean = Object.fromEntries(entries.filter(([, n]) => new Decimal(n!).gt(0)));
+    const entries = Object.entries(x).filter((e): e is [string, string] => e[1] !== undefined && e[1] !== '');
+    if (entries.some(([, n]) => !NUM.test(n))) throw new TaxInputError(['manual']);
+    const clean = Object.fromEntries(entries.filter(([, n]) => new Decimal(n).gt(0)));
     // Only this movement's split, merged inside one transaction (audit: concurrent saves lost updates).
     await updateTaxSettings(getDb(), (s) => ({ manual: { ...s.manual, [movementId]: clean } }));
   });
@@ -320,7 +310,7 @@ const WARN_TONE: Record<AllocWarning['kind'], 'danger' | 'warn'> = {
   MANUAL_INCOMPLETE: 'warn',
 };
 
-export function Warnings({
+function Warnings({
   warnings,
   movements,
 }: {

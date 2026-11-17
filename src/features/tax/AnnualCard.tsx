@@ -17,9 +17,8 @@ import {
 import { deleteAnnualSummary, readAnnualSummaries, saveAnnualSummary } from './annualStore';
 import { useAutoSave } from './useAutoSave';
 import { listedMovements, type TaxData } from './useTaxData';
-import { AutoSaveStatus, Field, Note, SimpleTable, thb, TitleInfo, usd, yearLabel } from './ui';
+import { DEC, AutoSaveStatus, Field, Note, SimpleTable, thb, TitleInfo, usd, yearLabel } from './ui';
 
-const DEC = /^\d*(\.\d*)?$/;
 const TONE: Record<AnnualStatus, BadgeTone> = {
   match: 'positive',
   dimeMore: 'negative',

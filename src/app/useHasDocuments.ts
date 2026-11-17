@@ -19,8 +19,3 @@ export function useImportState(): ImportState | undefined {
     return { documents: documents > 0, notices: notices > 0 };
   });
 }
-
-/** Whether any document has been imported; undefined while loading. */
-export function useHasDocuments(): boolean | undefined {
-  return useImportState()?.documents;
-}

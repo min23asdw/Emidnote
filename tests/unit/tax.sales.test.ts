@@ -143,6 +143,25 @@ describe('sales report (what was bought, what was sold, at what rates)', () => {
     expect(r.rows[0]!.unmatchedUnits).toBe('2');
   });
 
+  it('a partly matched sale shows rates over the whole row, not just the matched part', () => {
+    const part = [
+      tx({ id: 'p1', date: '2025-01-01', type: 'BUY', units: '1', gross: ['10', '350'] }),
+      tx({ id: 'p2', date: '2025-02-01', type: 'SEL', units: '3', gross: ['30', '1020'] }),
+    ];
+    const r = salesReport({
+      ledger: runLedger({ transactions: part, method: 'FIFO' }),
+      transactions: part,
+      newMoney: { byYear: [] },
+      unmatchedCostUSD: { p2: '20' },
+    });
+    const row = r.rows[0]!;
+    // Matched cost 10 USD / 350 THB plus the user's 20 USD valued at the sale rate 34 (680 THB).
+    eq(row.costUSD, '30');
+    eq(row.costTHB, '1030');
+    expect(new Decimal(row.fxBuy ?? 'NaN').toDecimalPlaces(10).toFixed()).toBe('34.3333333333');
+    eq(row.fxSell, '34');
+  });
+
   it('invoice number is the first part of the dedupe key', () => {
     expect(invoiceOf({ ...trades[0]!, dedupeKey: 'DIMEOS20250110000001|123' })).toBe('DIMEOS20250110000001');
     expect(invoiceOf(undefined)).toBeNull();

@@ -63,7 +63,12 @@ function load(version: string): Promise<Snapshot> {
     memos.delete('db');
     snapshot = read(version);
   }
-  return snapshot;
+  // A failed read must not be served again for the same version: let the next request retry.
+  const pending = snapshot;
+  pending.catch(() => {
+    if (snapshot === pending) snapshot = null;
+  });
+  return pending;
 }
 
 async function read(version: string): Promise<Snapshot> {
@@ -168,8 +173,12 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
     let txs = snap.transactions;
     if (msg.sample) {
       if (sample?.today !== msg.today) {
-        const txs = sampleTransactions(msg.today);
-        sample = { today: msg.today, txs, colors: resolveColors(assignColors(EMPTY_STORE, tickersOf(txs))) };
+        const generated = sampleTransactions(msg.today);
+        sample = {
+          today: msg.today,
+          txs: generated,
+          colors: resolveColors(assignColors(EMPTY_STORE, tickersOf(generated))),
+        };
         memos.delete('sample');
       }
       txs = sample.txs;

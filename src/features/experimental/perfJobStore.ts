@@ -44,7 +44,7 @@ export type PerfStatus =
   | { kind: 'error'; error: PerfErrorKind; message: string };
 
 /** Why a fetch failed (mirrors PriceError's kinds, plus anything unexpected). */
-export type PerfErrorKind = 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'UNKNOWN';
+type PerfErrorKind = 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'UNKNOWN';
 
 let status: PerfStatus = { kind: 'idle' };
 let controller: AbortController | null = null;

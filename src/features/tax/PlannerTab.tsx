@@ -10,12 +10,9 @@ import { taxTable } from '@/domain/tax/brackets';
 import { dividendCoveredByCredit, planScenarios, type FillYear, type Scenario } from '@/domain/tax/optimizer';
 import type { TaxYearResult } from '@/domain/tax/model';
 import { listedMovements, type TaxData } from './useTaxData';
-import { Field, InfoTip, Note, pct, Select, thb, yearLabel } from './ui';
-import { abroadUSD, defaultFx, Legend, SplitBar } from './AbroadSplit';
+import { DEC, NUM, Field, InfoTip, Note, otherIncomeTotal, pct, Select, thb, yearLabel } from './ui';
+import { abroadUSD, defaultFx, SplitBar } from './AbroadSplit';
 
-const DEC = /^\d*(\.\d*)?$/;
-/** A complete number: what DEC lets through while typing ("", ".", "5.") is not. */
-const NUM = /^\d+(\.\d+)?$/;
 
 /**
  * "Planner" (spec §7.5), written to be read top to bottom: what is still abroad, one question (how much do you want
@@ -94,27 +91,8 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
           <CardTitle>{t('tax.plan.abroadTitle')}</CardTitle>
           {totalTHB === null ? (
             <Note tone="warn">{t('tax.plan.fxMissing')}</Note>
-          ) : totalTHB.isZero() ? (
-            <Note>{t(listedMovements(data).length > 0 ? 'tax.plan.abroadSpent' : 'tax.plan.abroadEmpty')}</Note>
           ) : (
-            <>
-              <SplitBar exempt={exemptTHB!} taxable={incomeTHB!} />
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Legend
-                  tone="exempt"
-                  label={t('tax.plan.abroadExempt')}
-                  sub={t('tax.plan.abroadExemptSub')}
-                  value={exemptTHB!}
-                />
-                <Legend
-                  tone="taxable"
-                  label={t('tax.plan.abroadIncome')}
-                  sub={t('tax.plan.abroadIncomeSub')}
-                  value={incomeTHB!}
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">{t('tax.plan.abroadNote', { fx })}</p>
-            </>
+            <Note>{t(listedMovements(data).length > 0 ? 'tax.plan.abroadSpent' : 'tax.plan.abroadEmpty')}</Note>
           )}
         </Card>
       )}
@@ -292,7 +270,7 @@ function PlanBase({ result }: { result: TaxYearResult }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
   const year = yearLabel(result.year, locale);
-  const other = result.record.otherIncome.reduce((s, o) => s.plus(o.amount || 0), new Decimal(0));
+  const other = otherIncomeTotal(result.record);
   if (other.isZero())
     return (
       <Note tone="warn" testId="plan-no-other">

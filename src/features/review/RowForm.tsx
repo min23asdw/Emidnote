@@ -91,12 +91,12 @@ export function RowForm({ doc, row, onSave, onCancel }: RowFormProps) {
       type: v.type as Transaction['type'],
       symbol: v.symbol,
       settlementDate: v.settlementDate,
-      units: v.units.replace(/,/g, ''),
-      unitPrice: v.unitPrice.replace(/,/g, ''),
-      gross: money(v.grossC.replace(/,/g, ''), v.grossT.replace(/,/g, '')),
-      feeInclVat: money(v.feeC.replace(/,/g, ''), v.feeT.replace(/,/g, '')),
-      withholdingTax: money(v.whtC.replace(/,/g, ''), v.whtT.replace(/,/g, '')),
-      total: money(v.totalC.replace(/,/g, ''), v.totalT.replace(/,/g, '')),
+      units: v.units,
+      unitPrice: v.unitPrice,
+      gross: money(v.grossC, v.grossT),
+      feeInclVat: money(v.feeC, v.feeT),
+      withholdingTax: money(v.whtC, v.whtT),
+      total: money(v.totalC, v.totalT),
     });
     return validateParse({
       docType: doc.docType,

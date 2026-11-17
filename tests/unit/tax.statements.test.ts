@@ -35,6 +35,11 @@ describe('monthly statement summary (M6)', () => {
     expect(readStatementSummary('( ไม่รวมเงินปันผลตั้งแต่ลงทุน 1.00 USD ≈ 32.00 THB )')).toBeUndefined();
   });
 
+  it('rejects an "As of" date that does not exist (misread 31 June)', () => {
+    expect(readStatementSummary(summary('31 June 2025', '1.00', '32.00').join(' '))).toBeUndefined();
+    expect(readStatementSummary(summary('1 June 2025', '1.00', '32.00').join(' '))?.asOf).toBe('2025-06-01');
+  });
+
   it('finds the offshore statement on a later page (December files open with a mutual-fund statement)', () => {
     const pages = [
       page(1, 'Mutual Fund Account Monthly Statement', 'As of 30 December 2024'),

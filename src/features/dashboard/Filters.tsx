@@ -8,7 +8,7 @@ import type { DashFilters } from './model';
 export type Preset = 'all' | 'ytd' | '12m' | 'lastYear' | 'custom';
 
 /** Date range for a preset, relative to today (local date). */
-export function presetRange(p: Preset, today: ISODate): { from?: ISODate; to?: ISODate } {
+function presetRange(p: Preset, today: ISODate): { from?: ISODate; to?: ISODate } {
   const y = Number(today.slice(0, 4));
   if (p === 'ytd') return { from: `${y}-01-01` };
   if (p === 'lastYear') return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };

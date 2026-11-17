@@ -56,7 +56,7 @@ export const useTablePrefs = create<TablePrefsStore>((set, get) => ({
   ...load(),
   set: (patch) => {
     set(patch);
-    const { set: _s, reset: _r, ...prefs } = { ...get() };
+    const { set: _s, reset: _r, ...prefs } = get();
     writePref(KEY, prefs);
   },
   reset: () => {

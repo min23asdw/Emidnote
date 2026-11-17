@@ -7,7 +7,7 @@ import type { ISODate } from '@/domain/types';
  * Wipe all deletes this database too.
  */
 
-export const PRICE_DB_NAME = 'emidnote-prices';
+const PRICE_DB_NAME = 'emidnote-prices';
 
 export interface PriceSeriesRow {
   /** `<symbol>|<adjust>` */

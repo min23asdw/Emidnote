@@ -12,7 +12,7 @@ import { isSealing, LockedError, openJson, sealJson, vaultKeys } from './vault';
 
 export const SEALED = '__sealed';
 /** kv rows that must stay readable before unlocking. */
-export const PLAIN_KV = new Set(['vault']);
+const PLAIN_KV = new Set(['vault']);
 
 type Row = Record<string, unknown>;
 
@@ -45,7 +45,7 @@ export interface Codec {
 const keyOf = (row: Row, keyPath: string | string[] | null): unknown =>
   keyPath === null ? null : Array.isArray(keyPath) ? keyPath.map((k) => row[k]) : row[keyPath];
 
-export function codecOf(schema: DBCoreTableSchema): Codec {
+function codecOf(schema: DBCoreTableSchema): Codec {
   const clear = new Set<string>();
   const sealed = new Set(SEALED_INDEXES[schema.name] ?? []);
   for (const idx of [schema.primaryKey, ...schema.indexes]) {
@@ -62,7 +62,7 @@ export function codecOf(schema: DBCoreTableSchema): Codec {
   };
 }
 
-export function sealRow(row: Row, codec: Codec, key: Uint8Array): Row {
+function sealRow(row: Row, codec: Codec, key: Uint8Array): Row {
   const kept: Row = {};
   const secret: Row = {};
   for (const [k, v] of Object.entries(row)) {
@@ -76,7 +76,7 @@ export function sealRow(row: Row, codec: Codec, key: Uint8Array): Row {
   return { ...kept, [SEALED]: sealJson(secret, key, codec.aad(row)) };
 }
 
-export function openRow(row: unknown, codec: Codec): unknown {
+function openRow(row: unknown, codec: Codec): unknown {
   if (!row || typeof row !== 'object' || !(SEALED in row)) return row;
   const keys = vaultKeys();
   if (!keys) throw new LockedError();

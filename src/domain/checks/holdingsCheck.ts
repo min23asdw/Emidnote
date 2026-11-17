@@ -1,5 +1,6 @@
 import Decimal from 'decimal.js';
 import type { DecStr, ISODate, StatementHolding, Transaction } from '../types';
+import { CLOSES, OPENS } from '../lots';
 
 /**
  * M9 cross-check 5 (spec task 12b): shares held at each month end, the monthly statement against the confirmation
@@ -45,9 +46,6 @@ export interface HoldingsCheck {
 /** Notes print 7 decimals; differences up to this are rounding (DECISIONS M4 "rounding dust"). */
 export const SHARES_TOLERANCE = new Decimal('0.000002');
 
-const OPEN = new Set(['BUY', 'REW', 'EXC']);
-const CLOSE = new Set(['SEL', 'EXP']);
-
 const same = (a: Decimal, b: Decimal) => a.minus(b).abs().lte(SHARES_TOLERANCE);
 
 /** n : 1 or 1 : n for a whole n ≥ 2, within the 7-decimal rounding of the printed shares. */
@@ -72,7 +70,7 @@ export function holdingsCheck(
   transactions: readonly Transaction[],
 ): HoldingsCheck {
   const trades = transactions
-    .filter((t) => !t.excludedReason && t.market === 'OFFSHORE' && (OPEN.has(t.type) || CLOSE.has(t.type)))
+    .filter((t) => !t.excludedReason && t.market === 'OFFSHORE' && (OPENS.has(t.type) || CLOSES.has(t.type)))
     .sort((a, b) => a.tradeDate.localeCompare(b.tradeDate));
   const held = new Map<string, Decimal>();
   let next = 0;
@@ -89,7 +87,7 @@ export function holdingsCheck(
   for (const s of [...statements].filter((x) => x.holdings?.length).sort((a, b) => a.asOf.localeCompare(b.asOf))) {
     for (; next < trades.length && trades[next]!.tradeDate <= s.asOf; next++) {
       const t = trades[next]!;
-      const units = new Decimal(t.units).mul(CLOSE.has(t.type) ? -1 : 1);
+      const units = new Decimal(t.units).mul(CLOSES.has(t.type) ? -1 : 1);
       held.set(t.symbol, (held.get(t.symbol) ?? new Decimal(0)).plus(units));
     }
     const printed = new Map(s.holdings!.map((h) => [h.symbol, new Decimal(h.shares)]));

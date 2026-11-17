@@ -1,6 +1,6 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, ZERO, str } from '@/domain/decimal';
 import type { DecStr, ISODate, Transaction } from '../types';
-import type { LedgerResult } from '../lots';
+import { OPENS, type LedgerResult } from '../lots';
 import type { PrincipalEstimate } from './principalEstimate';
 
 /**
@@ -10,10 +10,6 @@ import type { PrincipalEstimate } from './principalEstimate';
  * proceeds at the sale rate — the THB reference valuation; tax itself uses the rate of the day money comes home.
  */
 
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec) => d.toFixed();
 const rate = (thb: Dec, usd: Dec): DecStr | null => (usd.gt(0) && thb.gt(0) ? thb.div(usd).toFixed() : null);
 
 /** Dime's tax invoice number, the first part of `dedupeKey` (`taxInvoiceNo|orderId`). */
@@ -79,6 +75,22 @@ export interface YearSales {
   sales: number;
 }
 
+/** The summed fields of a year's summary, in output order. */
+const YEAR_SUMS = [
+  'newMoneyUSD',
+  'newMoneyTHB',
+  'boughtUSD',
+  'boughtTHB',
+  'soldCostUSD',
+  'soldCostTHB',
+  'proceedsUSD',
+  'proceedsTHB',
+  'gainUSD',
+  'gainTHB',
+] as const satisfies readonly (keyof YearSales)[];
+type YearSum = (typeof YEAR_SUMS)[number];
+type YearBucket = Record<YearSum, Dec> & { sales: number };
+
 export interface SalesReport {
   rows: SaleRow[];
   years: YearSales[];
@@ -142,23 +154,20 @@ export function salesReport(input: {
     const costUSD = new D(input.unmatchedCostUSD?.[u.txId] ?? 0);
     const costTHB = costUSD.mul(fx);
     const existing = rows.find((r) => r.txId === u.txId);
-    const extra = {
-      proceedsUSD: proceedsUSD,
-      proceedsTHB: proceedsTHB,
-      costUSD,
-      costTHB,
-    };
     if (existing) {
       // Part of a sale matched and part did not: add the remainder to the same row.
       const add = (a: DecStr, b: Dec) => str(new D(a).plus(b));
-      existing.proceedsUSD = add(existing.proceedsUSD, extra.proceedsUSD);
-      existing.proceedsTHB = add(existing.proceedsTHB, extra.proceedsTHB);
+      existing.proceedsUSD = add(existing.proceedsUSD, proceedsUSD);
+      existing.proceedsTHB = add(existing.proceedsTHB, proceedsTHB);
       existing.costUSD = add(existing.costUSD, costUSD);
       existing.costTHB = add(existing.costTHB, costTHB);
       existing.gainUSD = add(existing.gainUSD, proceedsUSD.minus(costUSD));
       existing.gainTHB = add(existing.gainTHB, proceedsTHB.minus(costTHB));
       existing.units = add(existing.units, new D(u.units));
       existing.unmatchedUnits = u.units;
+      // Rates over the whole row, as for a fully matched sale: the matched part's rate alone would not fit the totals.
+      existing.fxSell = rate(new D(existing.proceedsTHB), new D(existing.proceedsUSD));
+      existing.fxBuy = rate(new D(existing.costTHB), new D(existing.costUSD));
       continue;
     }
     rows.push({
@@ -183,49 +192,35 @@ export function salesReport(input: {
   rows.sort((a, b) => a.sellDate.localeCompare(b.sellDate) || a.symbol.localeCompare(b.symbol));
 
   // Yearly summary.
-  const years = new Map<number, Record<string, Dec>>();
-  const bucket = (y: number) => {
+  const years = new Map<number, YearBucket>();
+  const bucket = (y: number): YearBucket => {
     let b = years.get(y);
     if (!b) {
-      b = Object.fromEntries(
-        [
-          'newMoneyUSD',
-          'newMoneyTHB',
-          'boughtUSD',
-          'boughtTHB',
-          'soldCostUSD',
-          'soldCostTHB',
-          'proceedsUSD',
-          'proceedsTHB',
-          'gainUSD',
-          'gainTHB',
-          'sales',
-        ].map((k) => [k, ZERO]),
-      );
+      b = { ...(Object.fromEntries(YEAR_SUMS.map((k) => [k, ZERO])) as Record<YearSum, Dec>), sales: 0 };
       years.set(y, b);
     }
     return b;
   };
   for (const n of input.newMoney.byYear) {
     const b = bucket(n.year);
-    b.newMoneyUSD = b.newMoneyUSD!.plus(n.usd);
-    b.newMoneyTHB = b.newMoneyTHB!.plus(n.thb);
+    b.newMoneyUSD = b.newMoneyUSD.plus(n.usd);
+    b.newMoneyTHB = b.newMoneyTHB.plus(n.thb);
   }
   for (const t of input.transactions) {
-    if (t.excludedReason || t.market !== 'OFFSHORE' || !['BUY', 'REW', 'EXC'].includes(t.type)) continue;
+    if (t.excludedReason || t.market !== 'OFFSHORE' || !OPENS.has(t.type)) continue;
     const b = bucket(Number(t.tradeDate.slice(0, 4)));
-    b.boughtUSD = b.boughtUSD!.plus(t.gross.ccy).plus(t.feeInclVat.ccy);
-    b.boughtTHB = b.boughtTHB!.plus(t.gross.thb ?? 0).plus(t.feeInclVat.thb ?? 0);
+    b.boughtUSD = b.boughtUSD.plus(t.gross.ccy).plus(t.feeInclVat.ccy);
+    b.boughtTHB = b.boughtTHB.plus(t.gross.thb ?? 0).plus(t.feeInclVat.thb ?? 0);
   }
   for (const r of rows) {
     const b = bucket(Number(r.sellDate.slice(0, 4)));
-    b.soldCostUSD = b.soldCostUSD!.plus(r.costUSD);
-    b.soldCostTHB = b.soldCostTHB!.plus(r.costTHB);
-    b.proceedsUSD = b.proceedsUSD!.plus(r.proceedsUSD);
-    b.proceedsTHB = b.proceedsTHB!.plus(r.proceedsTHB);
-    b.gainUSD = b.gainUSD!.plus(r.gainUSD);
-    b.gainTHB = b.gainTHB!.plus(r.gainTHB);
-    b.sales = b.sales!.plus(1);
+    b.soldCostUSD = b.soldCostUSD.plus(r.costUSD);
+    b.soldCostTHB = b.soldCostTHB.plus(r.costTHB);
+    b.proceedsUSD = b.proceedsUSD.plus(r.proceedsUSD);
+    b.proceedsTHB = b.proceedsTHB.plus(r.proceedsTHB);
+    b.gainUSD = b.gainUSD.plus(r.gainUSD);
+    b.gainTHB = b.gainTHB.plus(r.gainTHB);
+    b.sales++;
   }
   return {
     rows,
@@ -233,17 +228,8 @@ export function salesReport(input: {
       .sort(([a], [b]) => a - b)
       .map(([year, b]) => ({
         year,
-        newMoneyUSD: str(b.newMoneyUSD!),
-        newMoneyTHB: str(b.newMoneyTHB!),
-        boughtUSD: str(b.boughtUSD!),
-        boughtTHB: str(b.boughtTHB!),
-        soldCostUSD: str(b.soldCostUSD!),
-        soldCostTHB: str(b.soldCostTHB!),
-        proceedsUSD: str(b.proceedsUSD!),
-        proceedsTHB: str(b.proceedsTHB!),
-        gainUSD: str(b.gainUSD!),
-        gainTHB: str(b.gainTHB!),
-        sales: b.sales!.toNumber(),
+        ...(Object.fromEntries(YEAR_SUMS.map((k) => [k, str(b[k])])) as Record<YearSum, DecStr>),
+        sales: b.sales,
       })),
   };
 }

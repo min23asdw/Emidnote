@@ -12,9 +12,8 @@ import type { Dividend } from '@/domain/tax/types';
 import { dividendsWithoutTreaty } from '@/domain/tax/w8ben';
 import { deleteDividend, newId, saveDividend, TaxInputError } from './taxStore';
 import type { TaxData } from './useTaxData';
-import { Field, InfoTip, Note, pct, ScrollBox, SimpleTable, Stat, thb, TitleInfo, usd, yearLabel } from './ui';
+import { DEC, Field, FormFooter, InfoTip, Note, pct, ScrollBox, SimpleTable, Stat, thb, TitleInfo, usd, yearLabel } from './ui';
 
-const DEC = /^\d*(\.\d*)?$/;
 
 export function CreditCard({ result }: { result: TaxYearResult }) {
   const { t } = useTranslation();
@@ -238,19 +237,7 @@ function DividendForm({ onDone }: { onDone(): void }) {
           data-testid="div-wht"
         />
       </div>
-      {errors && (
-        <p role="alert" className="text-sm text-danger">
-          {t('tax.form.invalidMarked')}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" data-testid="div-save">
-          {t('tax.form.save')}
-        </Button>
-        <Button variant="ghost" onClick={onDone}>
-          {t('tax.form.cancel')}
-        </Button>
-      </div>
+      <FormFooter invalid={errors !== null} saveTestId="div-save" onCancel={onDone} />
     </form>
   );
 }

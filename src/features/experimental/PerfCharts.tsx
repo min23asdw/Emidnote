@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '@/features/dashboard/ChartCard';
 import { EChart } from '@/features/dashboard/charts/EChart';
 import type { ChartTheme } from '@/features/dashboard/charts/theme';
-import { axisStyle, chartHeight, compact, money, pct, tooltipStyle } from '@/features/dashboard/fmt';
+import { axisLabelFmt, axisStyle, chartHeight, compact, money, pct, tooltipStyle } from '@/features/dashboard/fmt';
 import { colorOf } from '@/features/dashboard/widgets/types';
 import { PERF_OTHER, type PerfResult } from '@/domain/performance';
 
@@ -51,7 +51,7 @@ export function TwrChart({ r, theme, locale, phone }: ChartProps) {
       yAxis: {
         type: 'value',
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
+        axisLabel: axisLabelFmt(theme, (v: number) => pct(v, locale, 0)),
       },
       series: [
         lineSeries(t('exp.portfolio'), r.twr, r.weeks, theme.primary, {
@@ -109,7 +109,7 @@ export function EquityChart({ r, theme, locale, phone }: ChartProps) {
       yAxis: {
         type: 'value',
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+        axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
       },
       series: [
         lineSeries(t('exp.portfolio'), r.value, r.weeks, theme.primary, {
@@ -164,7 +164,7 @@ export function EquityChart({ r, theme, locale, phone }: ChartProps) {
 export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
   const { t } = useTranslation();
   const [share, setShare] = useState(false);
-  const name = (s: string) => (s === PERF_OTHER ? t('exp.stack.other') : s);
+  const name = useCallback((s: string) => (s === PERF_OTHER ? t('exp.stack.other') : s), [t]);
   const option = useMemo(() => {
     const data = (values: number[]) =>
       r.weeks.map((w, i) => [w, share ? (r.value[i]! > 0 ? values[i]! / r.value[i]! : 0) : values[i]!]);
@@ -213,8 +213,7 @@ export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
         };
       }),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- name() only reads t
-  }, [r, theme, locale, share, colors, t]);
+  }, [r, theme, locale, share, colors, name, t]);
   return (
     <ChartCard
       id="exp-stack"

@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, ZERO, str } from '@/domain/decimal';
 import type { TaxModel, TaxYearResult } from '@/domain/tax/model';
 import { pnd90Lines } from '@/domain/tax/pnd90';
 import { invoiceOf } from '@/domain/tax/salesReport';
@@ -19,10 +19,6 @@ import type {
 
 /** Builds the tax pack of one year from the Tax page's own model (spec §7.6). Pure, so it is tested in Node. */
 
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec): DecStr => d.toFixed();
 const sum = <T>(rows: readonly T[], f: (r: T) => DecStr | null | undefined): Dec =>
   rows.reduce((s, r) => s.plus(f(r) || 0), ZERO);
 const inYear = (date: string, year: number): boolean => date.startsWith(`${year}-`);

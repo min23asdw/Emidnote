@@ -1,6 +1,7 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, str } from '@/domain/decimal';
 import type { DecStr, ISODate, Transaction } from './types';
 import type { Position } from './lots';
+import { mondayOf } from './performance';
 
 /**
  * Dashboard metrics (spec §5.4). Money sums use Decimal; ratios, scores and statistics (HHI, CV, DBI,
@@ -8,9 +9,6 @@ import type { Position } from './lots';
  * Every function ignores rows that don't count (excludedReason) and works on whatever market the caller passes.
  */
 
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const str = (d: Dec): DecStr => d.toFixed();
 const thb = (v: DecStr | null): Dec => new D(v ?? 0);
 
 const counted = (txs: readonly Transaction[]) => txs.filter((t) => !t.excludedReason);
@@ -181,13 +179,6 @@ export function dcaConsistency(txs: readonly Transaction[]): DcaScore[] {
   return out.sort((a, b) => b.score - a.score || a.symbol.localeCompare(b.symbol));
 }
 
-/** Monday of the ISO week, as YYYY-MM-DD. */
-function weekOf(d: ISODate): string {
-  const t = new Date(`${d}T00:00:00Z`);
-  const dow = (t.getUTCDay() + 6) % 7;
-  t.setUTCDate(t.getUTCDate() - dow);
-  return t.toISOString().slice(0, 10);
-}
 function shiftMonth(m: string, by: 1 | -1): string {
   const [y, mm] = m.split('-').map(Number) as [number, number];
   const n = y * 12 + (mm - 1) + by;
@@ -227,7 +218,7 @@ export function streaks(
   const dates = buys(txs).map((x) => x.tradeDate);
   return {
     monthly: runs(dates.map(month), shiftMonth, month(today)),
-    weekly: runs(dates.map(weekOf), shiftWeek, weekOf(today)),
+    weekly: runs(dates.map(mondayOf), shiftWeek, mondayOf(today)),
   };
 }
 

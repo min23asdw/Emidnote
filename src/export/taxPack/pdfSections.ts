@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js';
 import type { TFunction } from 'i18next';
 import type { Content, TableCell } from 'pdfmake/interfaces';
 import { thb, usd, yearLabel } from '@/features/tax/fmt';
@@ -247,7 +248,7 @@ export function dividendSection(pack: TaxPack, t: TFunction): Content[] {
         cell(num(r.grossUSD), 'right'),
         cell(num(r.whtUSD), 'right'),
         cell(num(r.netUSD), 'right'),
-        cell(`${num(String(Number(r.whtRate) * 100), 1)}%`, 'right'),
+        cell(`${num(new Decimal(r.whtRate).mul(100).toString(), 1)}%`, 'right'),
         cell(r.estimated ? c('estimated') : c('entered')),
       ]),
       t(EMPTY),

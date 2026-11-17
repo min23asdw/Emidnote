@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Clock, ExternalLink, FileUp, Lock } from 'lucide-react';
-import { CopyText, GuidePart, GuideStep, Rich, SubStep, Warn } from './GuidePieces';
+import { ArrowLeft, Clock, Lock } from 'lucide-react';
+import { CopyText, ExternalButton, GoImport, GuidePart, GuideStep, SubStep, Warn } from './GuidePieces';
 import s1 from './img/step_1.webp';
 import s2 from './img/step_2.webp';
 import s3 from './img/step_3.webp';
@@ -16,8 +16,6 @@ import s10 from './img/step_10.webp';
 import s11 from './img/step_11.webp';
 
 const DIME_SENDER = 'no-reply@dime.co.th';
-const button =
-  'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
 interface Step {
   /** The step's strings: guide.gmail.<key>. Display numbers follow the order below. */
@@ -63,39 +61,14 @@ export function GmailGuidePage() {
     s1: (
       <div className="flex flex-wrap items-center gap-2">
         <CopyText text={DIME_SENDER} />
-        <a
-          href="https://mail.google.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${button} bg-muted text-foreground hover:bg-border`}
-        >
-          {g('s1.open')} <ExternalLink className="size-3.5" aria-hidden />
-        </a>
+        <ExternalButton href="https://mail.google.com">{g('s1.open')}</ExternalButton>
       </div>
     ),
-    s5: (
-      <a
-        href="https://takeout.google.com"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${button} bg-muted text-foreground hover:bg-border`}
-      >
-        {g('s5.open')} <ExternalLink className="size-3.5" aria-hidden />
-      </a>
-    ),
+    s5: <ExternalButton href="https://takeout.google.com">{g('s5.open')}</ExternalButton>,
     s11: (
       <div className="space-y-2">
         <p className="text-sm text-muted-foreground">{g('s11.done')}</p>
-        <p className="text-sm text-muted-foreground">
-          <Rich text={g('s11.password')} />
-        </p>
-        <Link
-          to="/import"
-          className={`${button} bg-primary text-primary-foreground shadow-sm hover:opacity-90`}
-          data-testid="guide-go-import"
-        >
-          <FileUp className="size-4" aria-hidden /> {g('s11.go')}
-        </Link>
+        <GoImport />
       </div>
     ),
   };
@@ -157,7 +130,7 @@ export function GmailGuidePage() {
 
       <footer className="space-y-2 text-sm text-muted-foreground">
         <p>{g('next')}</p>
-        <details className="group">
+        <details>
           <summary className="cursor-pointer font-medium text-foreground">{g('help.title')}</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             {HELP.map((k) => (

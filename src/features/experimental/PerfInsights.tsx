@@ -1,11 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/cn';
 import { ChartCard } from '@/features/dashboard/ChartCard';
 import { EChart } from '@/features/dashboard/charts/EChart';
-import { axisStyle, chartHeight, compact, money, pct, tooltipStyle } from '@/features/dashboard/fmt';
-import { colorOf } from '@/features/dashboard/widgets/types';
+import {
+  axisLabelFmt,
+  axisStyle,
+  chartHeight,
+  compact,
+  money,
+  pct,
+  shadowTooltip,
+  tooltipStyle,
+} from '@/features/dashboard/fmt';
+import { colorOf, topAndBottom } from '@/features/dashboard/widgets/types';
 import { TIMING_WEEKS, type PerfAnalytics } from '@/domain/perfAnalytics';
 import { BENCH_COLOR, lineSeries, timeAxis, type ChartProps } from './PerfCharts';
 
@@ -22,17 +31,17 @@ const TOP = 12;
 const pctAxis = (theme: ChartProps['theme'], locale: ChartProps['locale']) => ({
   type: 'value',
   ...axisStyle(theme),
-  axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
+  axisLabel: axisLabelFmt(theme, (v: number) => pct(v, locale, 0)),
 });
 const bahtAxis = (theme: ChartProps['theme'], locale: ChartProps['locale']) => ({
   type: 'value',
   ...axisStyle(theme),
-  axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+  axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
 });
 
 function useSeriesName() {
   const { t } = useTranslation();
-  return (s: string) => (s === 'PORTFOLIO' ? t('exp.portfolio') : t(`exp.bench.${s}`));
+  return useCallback((s: string) => (s === 'PORTFOLIO' ? t('exp.portfolio') : t(`exp.bench.${s}`)), [t]);
 }
 
 function seriesColor(theme: ChartProps['theme'], s: string): string {
@@ -81,9 +90,7 @@ export function YearlyChart({ a, theme, locale, phone }: InsightProps) {
   const option = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle(theme),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        ...shadowTooltip(theme),
         valueFormatter: (v: number | null) => pct(v, locale),
       },
       legend: { top: 0, textStyle: { color: theme.fg } },
@@ -98,8 +105,7 @@ export function YearlyChart({ a, theme, locale, phone }: InsightProps) {
         barMaxWidth: 28,
       })),
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- name() only reads t
-    [a.yearly, theme, locale, t],
+    [a.yearly, theme, locale, name],
   );
   return (
     <ChartCard
@@ -153,8 +159,7 @@ export function DrawdownChart({ a, r, theme, locale, phone }: InsightProps) {
         ),
       ),
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- name() only reads t
-    [a.drawdown, r.weeks, theme, locale, t],
+    [a.drawdown, r.weeks, theme, locale, name],
   );
   return (
     <ChartCard
@@ -281,7 +286,7 @@ export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightP
 }
 
 function barRows<T>(all: T[]): T[] {
-  return (all.length <= TOP * 2 ? all : [...all.slice(0, TOP), ...all.slice(-TOP)]).slice().reverse();
+  return topAndBottom(all, TOP);
 }
 
 /** Gain per ticker at market prices (value now + money out − money in). */
@@ -291,9 +296,7 @@ export function ContributionChart({ a, theme, locale, phone }: InsightProps) {
   const option = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle(theme),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        ...shadowTooltip(theme),
         valueFormatter: (v: number) => `฿${money(v, locale, 0)}`,
       },
       grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
@@ -344,9 +347,7 @@ export function HindsightChart({ a, theme, locale, phone }: InsightProps) {
   const option = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle(theme),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        ...shadowTooltip(theme),
         formatter: (ps: { dataIndex: number }[]) => {
           const x = rows[ps[0]!.dataIndex]!;
           return `${x.symbol}<br/>${t('exp.hind.proceeds')} ฿${money(x.proceeds, locale, 0)}<br/>${t('exp.hind.worth')} ฿${money(x.worthNow, locale, 0)}`;

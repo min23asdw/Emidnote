@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { EXPORT_COLUMNS, EXPORT_EXTRA, type TxColumn } from './columns';
 import { DOC_COLUMNS, type DocRow } from './docRows';
 import type { TxRow } from './txRows';
-import { excelDate, HEADER_FILL, HEADER_FONT, MUTED_FONT, num, numFmt, styleHeader } from './xlsxStyle';
+import { excelDate, HEADER_FILL, HEADER_FONT, MUTED_FONT, num, numFmt, styleHeader, workbookBuffer } from './xlsxStyle';
 import { addLedgerSheets } from './ledgerSheets';
 import { runLedger } from '@/domain/lots';
 import type { StatementSummary, Transaction } from '@/domain/types';
@@ -147,8 +147,5 @@ export async function buildWorkbook(input: WorkbookInput): Promise<ArrayBuffer> 
     );
   addRaw(wb, input);
   addReadme(wb, input);
-  // Node gives a Buffer, browsers a Uint8Array: return a plain ArrayBuffer so the worker can transfer it.
-  const out = (await wb.xlsx.writeBuffer()) as unknown as Uint8Array | ArrayBuffer;
-  if (out instanceof ArrayBuffer) return out;
-  return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
+  return workbookBuffer(wb);
 }

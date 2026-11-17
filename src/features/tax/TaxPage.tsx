@@ -38,7 +38,7 @@ const CrossChecksTab = lazy(() => import('./CrossChecksTab').then((m) => ({ defa
 export const TOOLS = ['planner', 'report', 'checks', 'details', 'settings'] as const;
 /** M9: the annual-summary tool became part of the cross-checks (user feedback: seven tabs overflowed). */
 const MOVED: Record<string, TaxTool> = { annual: 'checks' };
-export type TaxTool = (typeof TOOLS)[number];
+type TaxTool = (typeof TOOLS)[number];
 
 const isTool = (v: string | null): v is TaxTool => (TOOLS as readonly string[]).includes(v ?? '');
 

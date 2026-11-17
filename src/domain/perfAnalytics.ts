@@ -1,5 +1,5 @@
 import type { ISODate } from './types';
-import type { PerfResult, PerfSplit, PerfTrade } from './performance';
+import { mondayOf, type PerfResult, type PerfSplit, type PerfTrade } from './performance';
 
 /**
  * What the weekly series say beyond the three main charts (Experimental network page): risk and return figures,
@@ -178,11 +178,7 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
   const risk = all.map((s) => riskOf(s.symbol, r.weeks, s.cumulative, s.symbol === 'QQQ' ? null : qqqReturns));
 
   const index = new Map(r.weeks.map((w, i) => [w, i]));
-  const weekOf = (date: ISODate) => {
-    const d = new Date(`${date}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-    return index.get(d.toISOString().slice(0, 10));
-  };
+  const weekOf = (date: ISODate) => index.get(mondayOf(date));
 
   const fxAt = (i: number) => r.fx[i] ?? 0;
   const last = r.weeks.length - 1;

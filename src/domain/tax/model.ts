@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, ZERO, str } from '@/domain/decimal';
 import type { DecStr, ISODate, Transaction } from '../types';
 import { runLedger, type LedgerResult } from '../lots';
 import { estimatePrincipal, type PrincipalEstimate } from './principalEstimate';
@@ -14,11 +14,6 @@ import { baseNetUnfloored, computeTax, NO_FOREIGN, type TaxComputation } from '.
 import type { CashMovement, Dividend, PoolKind, TaxSettings, TaxYear } from './types';
 
 /** Everything the Tax page shows, from stored records, in one pure call (spec §7). */
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec): DecStr => d.toFixed();
 
 export interface TaxModelInput {
   transactions: readonly Transaction[];

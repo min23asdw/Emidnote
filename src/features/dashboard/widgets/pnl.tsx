@@ -1,11 +1,22 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
-import { axisStyle, chartHeight, compact, currencySymbol, money, monthLabel, pct, tooltipStyle } from '../fmt';
+import {
+  axisLabelFmt,
+  axisStyle,
+  chartHeight,
+  compact,
+  currencySymbol,
+  money,
+  monthLabel,
+  pct,
+  shadowTooltip,
+  tooltipStyle,
+} from '../fmt';
 import { sectorColor } from '@/features/colors/tickerColors';
-import { colorOf, type WidgetProps } from './types';
+import { colorOf, topAndBottom, useSectorName, type WidgetProps } from './types';
 
 /**
  * Profit and trading-behaviour charts computed offline from the cost lots (model `pnl`). Unrealized figures are
@@ -37,16 +48,11 @@ export function TickerPnlWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
   const sym = currencySymbol(m.currency);
   const all = m.pnl.tickers;
-  const rows = useMemo(
-    () => (all.length <= TOP * 2 ? all : [...all.slice(0, TOP), ...all.slice(-TOP)]).slice().reverse(),
-    [all],
-  );
+  const rows = useMemo(() => topAndBottom(all, TOP), [all]);
   const option = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle(theme),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        ...shadowTooltip(theme),
         valueFormatter: (v: number) => `${sym}${money(v, locale)}`,
       },
       legend: { top: 0, textStyle: { color: theme.fg } },
@@ -54,7 +60,7 @@ export function TickerPnlWidget({ m, theme, locale, phone }: WidgetProps) {
       xAxis: {
         type: 'value',
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+        axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
       },
       yAxis: { type: 'category', data: rows.map((r) => r.symbol), ...axisStyle(theme) },
       series: [
@@ -108,10 +114,24 @@ export function TickerPnlWidget({ m, theme, locale, phone }: WidgetProps) {
   );
 }
 
+/** Horizontal bars of a return per label, coloured by sign (the chart body shared by the theme and held returns). */
+function returnBars(theme: WidgetProps['theme'], locale: WidgetProps['locale'], labels: string[], returns: number[]) {
+  return {
+    grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
+    xAxis: {
+      type: 'value',
+      ...axisStyle(theme),
+      axisLabel: axisLabelFmt(theme, (v: number) => pct(v, locale, 0)),
+    },
+    yAxis: { type: 'category', data: labels, ...axisStyle(theme) },
+    series: [{ type: 'bar', data: returns.map((value) => ({ value, itemStyle: { color: signColor(theme, value) } })) }],
+  };
+}
+
 /** Return per theme (sector): total P&L ÷ money bought in it. */
 export function ThemeReturnWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
-  const name = useCallback((s: string) => t(`dash.sector.${s}`), [t]);
+  const name = useSectorName();
   const rows = useMemo(
     () => m.pnl.themes.filter((x) => x.returnPct !== null).sort((a, b) => a.returnPct! - b.returnPct!),
     [m.pnl.themes],
@@ -125,19 +145,12 @@ export function ThemeReturnWidget({ m, theme, locale, phone }: WidgetProps) {
           return `${name(r.name)}<br/>${pct(r.returnPct, locale)} · ${currencySymbol(m.currency)}${money(r.total, locale)}`;
         },
       },
-      grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
-      xAxis: {
-        type: 'value',
-        ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
-      },
-      yAxis: { type: 'category', data: rows.map((r) => name(r.name)), ...axisStyle(theme) },
-      series: [
-        {
-          type: 'bar',
-          data: rows.map((r) => ({ value: r.returnPct, itemStyle: { color: signColor(theme, r.returnPct!) } })),
-        },
-      ],
+      ...returnBars(
+        theme,
+        locale,
+        rows.map((r) => name(r.name)),
+        rows.map((r) => r.returnPct!),
+      ),
     }),
     [rows, theme, locale, name, m.currency],
   );
@@ -175,7 +188,7 @@ export function ThemeReturnWidget({ m, theme, locale, phone }: WidgetProps) {
 /** Weight of each theme (sector) in what is held now, by value. */
 export function ThemeWeightWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
-  const name = useCallback((s: string) => t(`dash.sector.${s}`), [t]);
+  const name = useSectorName();
   const rows = useMemo(() => m.pnl.themes.filter((x) => x.value > 0), [m.pnl.themes]);
   const total = rows.reduce((s, r) => s + r.value, 0);
   const option = useMemo(
@@ -250,19 +263,12 @@ export function HeldReturnWidget({ m, theme, locale, phone }: WidgetProps) {
           return `${r.symbol}<br/>${pct(r.returnPct, locale)} · ${currencySymbol(m.currency)}${money(r.value, locale)}`;
         },
       },
-      grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
-      xAxis: {
-        type: 'value',
-        ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
-      },
-      yAxis: { type: 'category', data: rows.map((r) => r.symbol), ...axisStyle(theme) },
-      series: [
-        {
-          type: 'bar',
-          data: rows.map((r) => ({ value: r.returnPct, itemStyle: { color: signColor(theme, r.returnPct!) } })),
-        },
-      ],
+      ...returnBars(
+        theme,
+        locale,
+        rows.map((r) => r.symbol),
+        rows.map((r) => r.returnPct!),
+      ),
     }),
     [rows, theme, locale, m.currency],
   );
@@ -313,9 +319,7 @@ export function MonthlyRealizedWidget({ m, theme, locale, phone }: WidgetProps) 
   const option = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle(theme),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        ...shadowTooltip(theme),
         formatter: (ps: { dataIndex: number }[]) => {
           const i = ps[0]!.dataIndex;
           return `${monthLabel(r.months[i]!, locale)}<br/>${sym}${money(r.gain[i]!, locale)} · ${t('dash.pnl.sellCount', { n: r.count[i] })}`;
@@ -326,7 +330,7 @@ export function MonthlyRealizedWidget({ m, theme, locale, phone }: WidgetProps) 
       yAxis: {
         type: 'value',
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+        axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
       },
       series: [{ type: 'bar', data: r.gain.map((v) => ({ value: v, itemStyle: { color: signColor(theme, v) } })) }],
     }),
@@ -388,7 +392,7 @@ export function SellScatterWidget({ m, theme, locale, phone }: WidgetProps) {
         min: Y_MIN,
         max: Y_MAX,
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => pct(v, locale, 0) },
+        axisLabel: axisLabelFmt(theme, (v: number) => pct(v, locale, 0)),
       },
       series: [
         {
@@ -460,9 +464,7 @@ export function HoldPeriodWidget({ m, theme, locale, phone }: WidgetProps) {
   const option = useMemo(
     () => ({
       tooltip: {
-        ...tooltipStyle(theme),
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
+        ...shadowTooltip(theme),
         formatter: (ps: { dataIndex: number }[]) => {
           const x = b[ps[0]!.dataIndex]!;
           return `${t(`dash.pnl.buckets.${x.key}`)}<br/>${sym}${money(x.gain, locale)}<br/>${t('dash.pnl.winRate', { n: x.count, rate: pct(x.count ? x.wins / x.count : null, locale, 0) })}`;
@@ -473,7 +475,7 @@ export function HoldPeriodWidget({ m, theme, locale, phone }: WidgetProps) {
       yAxis: {
         type: 'value',
         ...axisStyle(theme),
-        axisLabel: { ...axisStyle(theme).axisLabel, formatter: (v: number) => compact(v, locale) },
+        axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
       },
       series: [
         {
@@ -526,7 +528,7 @@ export function ActivityWidget({ m, theme, locale, phone }: WidgetProps) {
   const a = m.pnl.activity;
   const option = useMemo(
     () => ({
-      tooltip: { ...tooltipStyle(theme), trigger: 'axis', axisPointer: { type: 'shadow' } },
+      tooltip: shadowTooltip(theme),
       legend: { top: 0, textStyle: { color: theme.fg } },
       grid: { left: 8, right: 8, top: 28, bottom: 8, containLabel: true },
       xAxis: { type: 'category', data: a.months.map((x) => monthLabel(x, locale)), ...axisStyle(theme) },

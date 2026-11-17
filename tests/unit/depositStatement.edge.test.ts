@@ -64,9 +64,9 @@ describe('deposit statement header', () => {
     expect(one([], { product: 'Dime!FCD' }).deposit).toMatchObject({ product: 'FCD', currency: 'USD' });
   });
 
-  it('converts Buddhist-era years (>= 2400) to Gregorian and leaves Gregorian ones alone', () => {
+  it('converts Buddhist-era years (> 2400, same rule as dates.ts) to Gregorian and leaves Gregorian ones alone', () => {
     expect(one([], { period: '01/01/2568 - 31/03/2568' }).deposit).toMatchObject({ from: '2025-01-01', to: '2025-03-31' });
-    expect(one([], { period: '05/02/2399 - 06/02/2400' }).deposit).toMatchObject({ from: '2399-02-05', to: '1857-02-06' });
+    expect(one([], { period: '05/02/2400 - 06/02/2401' }).deposit).toMatchObject({ from: '2400-02-05', to: '1858-02-06' });
   });
 
   it('accepts the period with or without spaces around the dash', () => {
@@ -205,6 +205,29 @@ describe('deposit statement rows', () => {
     expect(deposit!.rows).toHaveLength(1);
   });
 
+  it('a row dated on a day that does not exist (misread 31/02) is an unreadable P2 error, not 2025-02-31', () => {
+    const { deposit, issues } = one([
+      FWD(110, '10.00'),
+      CREDIT(120, '31/02/2025', 'Interest', '1.00', '11.00'),
+      CREDIT(130, '07/03/2025', 'Interest', '1.00', '11.00'),
+    ]);
+    expect(issues).toEqual([{ rule: 'P2', level: 'ERROR', message: 'unreadable statement row', rowIdx: 1 }]);
+    expect(deposit!.rows.map((r) => r.date)).toEqual(['2025-03-07']);
+  });
+
+  it('reads Buddhist Era dates in the period and rows', () => {
+    const rows = [FWD(110, '10.00', '01/01/2568'), CREDIT(120, '29/02/2567', 'Interest', '1.00', '11.00')];
+    const { deposit } = one(rows, { period: '01/01/2568 - 31/03/2568' });
+    expect(deposit).toMatchObject({ from: '2025-01-01', to: '2025-03-31' });
+    expect(deposit!.rows.map((r) => r.date)).toEqual(['2024-02-29']);
+  });
+
+  it('rejects the statement (P1) when a period bound is not a real date', () => {
+    const r = one([FWD(110, '10.00')], { period: '01/01/2025 - 31/04/2025' });
+    expect(r.deposit).toBeUndefined();
+    expect(r.issues.map((x) => x.rule)).toEqual(['P1']);
+  });
+
   it('a row with one number that is not an opening row has no amount (P2)', () => {
     const { deposit, issues } = one([line(110, [['06/01/2025', 20], ['Transfer-in', 60], ['5.00', 300]])]);
     expect(issues).toEqual([{ rule: 'P2', level: 'ERROR', message: 'statement row without an amount', rowIdx: 0 }]);
@@ -229,8 +252,7 @@ describe('deposit statement rows', () => {
     expect(issues.map((i) => [i.rule, i.message])).toEqual([['P2', 'statement row without an amount']]);
   });
 
-  it.fails('a date with day/month out of range is not a real date and the row should be reported', () => {
-    // BUG: iso() accepts any dd/mm/yyyy digits, so 99/99/2025 becomes the date "2025-99-99" (src/parsers/kkp/depositStatement.ts:37).
+  it('a date with day/month out of range is not a real date and the row is reported', () => {
     const { issues } = one([FWD(110, '10.00'), CREDIT(120, '99/99/2025', 'Interest', '1.00', '11.00')]);
     expect(issues.map((i) => i.rule)).toContain('P2');
   });

@@ -12,7 +12,7 @@ import { YearForm } from './YearForm';
 import { MovementSection } from './RemitTab';
 import { CreditCard, DividendList } from './DividendsTab';
 import { listedMovements, type TaxData } from './useTaxData';
-import { InfoTip, Note, principalKind, thb, usd, yearLabel } from './ui';
+import { InfoTip, Note, otherIncomeTotal, principalKind, thb, usd, yearLabel } from './ui';
 
 type StepId = 'step-year' | 'step-money' | 'step-dividends';
 const ORDER: StepId[] = ['step-year', 'step-money', 'step-dividends'];
@@ -126,7 +126,7 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
   const record = result.record;
 
   // ① the year's own facts
-  const otherIncome = record.otherIncome.reduce((s, o) => s.plus(o.amount || 0), new Decimal(0));
+  const otherIncome = otherIncomeTotal(record);
   const yearDone = record.residentDays !== undefined;
   const yearSummary = yearDone
     ? t('tax.step.yearSummary', {

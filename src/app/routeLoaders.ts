@@ -23,7 +23,7 @@ const BY_PATH: Readonly<Record<string, () => Promise<unknown>>> = {
 };
 
 /** The pages most visits go to next, fetched in this order once the first page has settled. */
-export const IDLE_PREFETCH = ['/transactions', '/import', '/review', '/tax', '/settings'] as const;
+const IDLE_PREFETCH = ['/transactions', '/import', '/review', '/tax', '/settings'] as const;
 
 const started = new Set<string>();
 

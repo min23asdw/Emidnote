@@ -166,11 +166,11 @@ export function Layout() {
                 key={to}
                 role="link"
                 aria-disabled="true"
-                aria-current={importing && key === 'import' ? 'page' : undefined}
+                aria-current={key === 'import' ? 'page' : undefined}
                 title={t('nav.importing')}
                 className={cn(
                   'relative flex min-h-11 cursor-not-allowed items-center gap-2 rounded-xl px-3 text-sm whitespace-nowrap',
-                  importing && key === 'import' ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground/60',
+                  key === 'import' ? 'bg-primary/12 font-medium text-primary' : 'text-muted-foreground/60',
                 )}
                 data-testid={`nav-${key}-disabled`}
               >

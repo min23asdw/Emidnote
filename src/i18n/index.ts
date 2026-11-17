@@ -32,6 +32,10 @@ export function ensureLocale(locale: Locale): Promise<void> {
   english ??= loadEnglish().then((bundle) => {
     i18n.addResourceBundle('en', 'translation', bundle, true, true);
   });
+  // A failed fetch (offline) must not be remembered: the next switch to English retries.
+  english.catch(() => {
+    english = null;
+  });
   return english;
 }
 

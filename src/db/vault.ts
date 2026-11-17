@@ -20,7 +20,7 @@ export class LockedError extends Error {
 }
 
 export interface VaultKeys {
-  /** AES-256 key for records (raw bytes, for the synchronous cipher). */
+  /** 256-bit key for records (raw bytes, for the synchronous XChaCha20-Poly1305 cipher). */
   record: Uint8Array;
   /** AES-256 key for stored PDFs (WebCrypto, non-extractable). Workers that never open PDFs get none. */
   blob?: CryptoKey;
@@ -54,7 +54,7 @@ export function sealBytes(plain: Uint8Array, key: Uint8Array, aad?: string): Uin
   return out;
 }
 
-/** Throws when the key is wrong or the data was changed (GCM authentication). */
+/** Throws when the key is wrong or the data was changed (Poly1305 authentication). */
 export function openBytes(sealed: Uint8Array, key: Uint8Array, aad?: string): Uint8Array {
   if (sealed[0] !== VERSION || sealed.length < 1 + NONCE + TAG) throw new Error('unknown sealed format');
   return xchacha20poly1305(key, sealed.subarray(1, 1 + NONCE), aadBytes(aad)).decrypt(sealed.subarray(1 + NONCE));

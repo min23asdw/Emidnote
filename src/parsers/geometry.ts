@@ -53,13 +53,6 @@ export function valueForLabel(
     .sort((a, b) => b.y - a.y)[0];
 }
 
-/** Items on the same baseline as `anchor`, to its right, nearest first. */
-export function rightOf(page: RawPage, anchor: RawItem): RawItem[] {
-  return page.items
-    .filter((i) => i !== anchor && Math.abs(i.y - anchor.y) < SAME_LINE_DY && i.x >= rightX(anchor) - 1)
-    .sort((a, b) => a.x - b.x);
-}
-
 export function pageText(pages: readonly RawPage[]): string {
   return pages.map((p) => p.items.map((i) => i.str).join(' ')).join('\n');
 }

@@ -33,7 +33,7 @@ export function shortDate(iso: ISODate | null | undefined): string {
   return `${d}/${m}/${Number(y) + 543}`;
 }
 
-export const TABLE_LAYOUT: CustomTableLayout = {
+const TABLE_LAYOUT: CustomTableLayout = {
   hLineWidth: (i, node) => (i === 0 || i === 1 || i === node.table.body.length ? 0.8 : 0.4),
   vLineWidth: () => 0,
   hLineColor: (i) => (i <= 1 ? COLORS.primary : COLORS.rule),

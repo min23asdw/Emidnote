@@ -20,7 +20,7 @@ export function SalesView() {
 
 function Sales() {
   const { t } = useTranslation();
-  const { locale } = usePrefs();
+  const locale = usePrefs((s) => s.locale);
   const data = useTaxData({ reuseLast: true });
   const [picked, setPicked] = useState<number | null>(null);
   if (!data) return <div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />;

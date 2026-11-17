@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { Lightbulb } from 'lucide-react';
-import { money, monthLabel, pct } from './fmt';
+import { currencySymbol, money, monthLabel, pct } from './fmt';
 import { maskCount } from '@/lib/maskState';
 import type { DashboardModel } from './model';
 import type { Insight } from './insights';
@@ -21,8 +21,8 @@ function Kpi({ label, value, sub, testId }: { label: string; value: string; sub?
 export function KpiStrip({ m, locale }: { m: DashboardModel; locale: 'th' | 'en' }) {
   const { t } = useTranslation();
   const k = m.kpis;
-  const sym = m.currency === 'THB' ? '฿' : '$';
-  const other = m.currency === 'THB' ? '$' : '฿';
+  const sym = currencySymbol(m.currency);
+  const other = currencySymbol(m.currency === 'THB' ? 'USD' : 'THB');
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6" data-testid="kpi-strip">
       <Kpi

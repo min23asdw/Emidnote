@@ -1,12 +1,11 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDb } from '@/db/dexie';
-import { Button } from '@/components/ui/button';
 import type { CashMoveKind, CashMovement } from '@/domain/tax/types';
 import { newId, saveMovement, TaxInputError } from './taxStore';
-import { Field, Select } from './ui';
+import { DEC, Field, FormFooter, Select } from './ui';
 
-export const KINDS: CashMoveKind[] = [
+const KINDS: CashMoveKind[] = [
   'THB_TO_USD',
   'USD_TO_THB',
   'DEPOSIT_USD',
@@ -15,7 +14,6 @@ export const KINDS: CashMoveKind[] = [
   'DEPOSIT_THB',
   'WITHDRAW_THB',
 ];
-const DEC = /^\d*(\.\d*)?$/;
 
 type Values = {
   date: string;
@@ -149,19 +147,7 @@ export function MovementForm({ movement, onDone }: { movement?: CashMovement; on
         maxLength={500}
         onChange={(e) => set({ note: e.target.value })}
       />
-      {errors && (
-        <p role="alert" className="text-sm text-danger">
-          {t('tax.form.invalidMarked')}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button type="submit" data-testid="move-save">
-          {t('tax.form.save')}
-        </Button>
-        <Button variant="ghost" onClick={onDone}>
-          {t('tax.form.cancel')}
-        </Button>
-      </div>
+      <FormFooter invalid={errors !== null} saveTestId="move-save" onCancel={onDone} />
     </form>
   );
 }

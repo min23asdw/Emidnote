@@ -16,8 +16,10 @@ export function usePerfLedger(): { ledger: PerfLedger | null; failed: boolean } 
     let current = true;
     void ask({ type: 'perf', version }).then((r) => {
       if (!current) return;
-      if (r.type === 'perf') setLedger({ trades: r.trades, splits: r.splits });
-      else setFailed(true);
+      if (r.type === 'perf') {
+        setLedger({ trades: r.trades, splits: r.splits });
+        setFailed(false);
+      } else setFailed(true);
     });
     return () => {
       current = false;

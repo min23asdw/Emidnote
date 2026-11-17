@@ -59,7 +59,12 @@ function load(dbName: string, signature: string): Promise<Loaded> {
       .map((d): DepositInput => ({ documentId: d.id, fileName: d.fileName, deposit: d.deposit! }));
     return { transactions, statements, deposits, memo: new Map<string, unknown>() };
   })();
-  cache = { version, data };
+  const entry = { version, data };
+  cache = entry;
+  // A failed read must not be served again for the same version: let the next request retry.
+  data.catch(() => {
+    if (cache === entry) cache = null;
+  });
   return data;
 }
 

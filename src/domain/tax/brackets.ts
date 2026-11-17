@@ -1,14 +1,10 @@
-import Decimal from 'decimal.js';
+import { D, str } from '@/domain/decimal';
 import type { DecStr, ISODate } from '../types';
 import t2024 from '@/config/taxTables/2024.json';
 import t2025 from '@/config/taxTables/2025.json';
 import t2026 from '@/config/taxTables/2026.json';
 
 /** Thai personal income tax tables and progressive tax (spec §7.2). */
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const str = (d: Dec): DecStr => d.toFixed();
 
 export interface Bracket {
   /** Upper bound of net income for this rate; null = no limit. */

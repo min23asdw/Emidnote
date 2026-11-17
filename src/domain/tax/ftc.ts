@@ -1,9 +1,7 @@
-import Decimal from 'decimal.js';
+import { D } from '@/domain/decimal';
 import type { DecStr } from '../types';
 
 /** Foreign tax credit for US dividend withholding (spec §7.4). */
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
 
 export interface ForeignTaxCredit {
   /** (foreign income ÷ all assessable income) × Thai tax — the ceiling from the RD's DTA guide. */

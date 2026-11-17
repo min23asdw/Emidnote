@@ -5,8 +5,8 @@ import { parseDmy } from '../dates';
 import type { DocParser, ParseResult, ParsedTransaction } from '../types';
 import { extractHeader } from './header';
 import { extractFxNote, extractSummary } from './summary';
-import { cellItems, detectTable, rowWindows, type ColumnSpec, type TableLayout, type RowWindow } from './table';
-import { buildTransaction, parseOccSymbol } from './rows';
+import { cellItems, readTableRows, type ColumnSpec, type TableLayout, type RowWindow, type TableRows } from './table';
+import { buildTransaction, parseOccSymbol, presentFields } from './rows';
 
 export const OFFSHORE_CN_PARSER_ID = 'dime.offshore.cn';
 const VERSION = 1;
@@ -79,17 +79,15 @@ function parseRow(
   const total = twoLine(page, layout, row, 'total', warnings);
   const settlementDate = settleRaw ? parseDmy(settleRaw) : undefined;
 
-  const missing = Object.entries({ ticker, settlementDate, typeRaw, units, price, currency, gross, fee, wht, total })
-    .filter(([, v]) => v === undefined || v === null)
-    .map(([k]) => k);
-  if (missing.length > 0) {
+  const cells = presentFields({ ticker, settlementDate, typeRaw, units, price, currency, gross, fee, wht, total });
+  if (!cells.ok) {
     return {
       issues: [
         {
           rule: 'P4',
           level: 'ERROR',
           rowIdx: ctx.lineIdx,
-          message: `row ${row.anchor.str} (page ${page.page}) missing: ${missing.join(', ')}`,
+          message: `row ${row.anchor.str} (page ${page.page}) missing: ${cells.missing.join(', ')}`,
         },
       ],
     };
@@ -101,24 +99,25 @@ function parseRow(
     rowIdx: ctx.lineIdx,
     message: w,
   }));
+  const f = cells.values;
   const built = buildTransaction({
     taxInvoiceNo: ctx.taxInvoiceNo,
     lineIdx: ctx.lineIdx,
     orderId: row.anchor.str,
     market: 'OFFSHORE',
     tradeDate: ctx.tradeDate,
-    settlementDate: settlementDate!,
-    typeRaw: typeRaw!,
-    symbol: ticker!,
+    settlementDate: f.settlementDate,
+    typeRaw: f.typeRaw,
+    symbol: f.ticker,
     exchangeMic: mic,
     option,
-    units: units!,
-    unitPrice: price!,
-    currency: currency!,
-    gross: gross!,
-    feeInclVat: fee!,
-    withholdingTax: wht!,
-    total: total!,
+    units: f.units,
+    unitPrice: f.price,
+    currency: f.currency,
+    gross: f.gross,
+    feeInclVat: f.fee,
+    withholdingTax: f.wht,
+    total: f.total,
     rowWarnings: warnings,
     source: { page: page.page, y: row.anchor.y },
   });
@@ -129,28 +128,16 @@ export function parseOffshore(pages: readonly RawPage[]): ParseResult {
   const { header, issues: headerIssues } = extractHeader(pages);
   const { summary, issues: summaryIssues } = extractSummary(pages, ['totalBuyTHB', 'totalSellTHB', 'totalVatTHB']);
   const fx = extractFxNote(pages);
-  const issues: ValidationIssue[] = [...headerIssues, ...summaryIssues];
-  const rows: ParsedTransaction[] = [];
-  const rowsPerPage: Record<number, number> = {};
-
-  if (header.taxInvoiceNo && header.effectiveDate) {
-    for (const page of pages) {
-      const layout = detectTable(page, COLUMNS, ['CCY', 'THB']);
-      if (!layout) continue;
-      for (const row of rowWindows(page, layout, 'orderId', ORDER_ID_RE)) {
-        const r = parseRow(page, layout, row, {
-          taxInvoiceNo: header.taxInvoiceNo,
-          tradeDate: header.effectiveDate,
-          lineIdx: rows.length,
-        });
-        issues.push(...r.issues);
-        if (r.tx) {
-          rows.push(r.tx);
-          rowsPerPage[page.page] = (rowsPerPage[page.page] ?? 0) + 1;
-        }
-      }
-    }
-  }
+  const { taxInvoiceNo, effectiveDate } = header;
+  const table: TableRows<ParsedTransaction> =
+    taxInvoiceNo && effectiveDate
+      ? readTableRows(
+          pages,
+          { columns: COLUMNS, extraHeaderLines: ['CCY', 'THB'], anchorKey: 'orderId', anchorRe: ORDER_ID_RE },
+          (page, layout, row, lineIdx) =>
+            parseRow(page, layout, row, { taxInvoiceNo, tradeDate: effectiveDate, lineIdx }),
+        )
+      : { rows: [], issues: [], rowsPerPage: {} };
 
   return {
     docType: 'OFFSHORE_CONFIRMATION_NOTE',
@@ -160,9 +147,9 @@ export function parseOffshore(pages: readonly RawPage[]): ParseResult {
     header,
     summary,
     ...(fx ? { fxNote: { ...fx, source: 'BOT_AVG_BUY_TT' as const } } : {}),
-    rows,
-    issues,
-    rowsPerPage,
+    rows: table.rows,
+    issues: [...headerIssues, ...summaryIssues, ...table.issues],
+    rowsPerPage: table.rowsPerPage,
   };
 }
 

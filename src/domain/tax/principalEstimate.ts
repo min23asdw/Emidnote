@@ -1,6 +1,7 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, ZERO } from '@/domain/decimal';
 import type { DecStr, ISODate, Transaction } from '../types';
 import type { CashMovement, Dividend } from './types';
+import { CLOSES, OPENS } from '../lots';
 
 /**
  * Principal estimated from the user's own trades, for when no THB→USD transfers are recorded (user feedback: most
@@ -9,10 +10,6 @@ import type { CashMovement, Dividend } from './types';
  * purchase the balance can't cover must have been paid with new money from Thailand — that part is principal.
  * Reinvested proceeds are therefore never counted as principal twice.
  */
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
 
 export interface PrincipalEstimate {
   /** One DEPOSIT_USD per day new money was needed, marked `source: 'ESTIMATE'`. */
@@ -28,9 +25,6 @@ type Event =
   | { date: ISODate; rank: 1; usd: Dec; thbPerUsd: Dec | null; id: string } // a purchase
   | { date: ISODate; rank: 2; usd: Dec }; // money out of the USD account
 
-const OPEN = new Set(['BUY', 'REW', 'EXC']);
-const CLOSE = new Set(['SEL', 'EXP']);
-
 function eventsOf(
   txs: readonly Transaction[],
   dividends: readonly Dividend[],
@@ -39,11 +33,11 @@ function eventsOf(
   const ev: Event[] = [];
   for (const t of txs) {
     if (t.excludedReason || t.market !== 'OFFSHORE') continue;
-    if (OPEN.has(t.type)) {
+    if (OPENS.has(t.type)) {
       const usd = new D(t.gross.ccy).plus(t.feeInclVat.ccy);
       const thb = t.gross.thb !== null && t.feeInclVat.thb !== null ? new D(t.gross.thb).plus(t.feeInclVat.thb) : null;
       if (usd.gt(0)) ev.push({ date: t.tradeDate, rank: 1, usd, thbPerUsd: thb ? thb.div(usd) : null, id: t.id });
-    } else if (CLOSE.has(t.type)) {
+    } else if (CLOSES.has(t.type)) {
       const net = new D(t.gross.ccy).minus(t.feeInclVat.ccy).minus(t.withholdingTax.ccy);
       if (net.gt(0)) ev.push({ date: t.tradeDate, rank: 0, usd: net });
     }

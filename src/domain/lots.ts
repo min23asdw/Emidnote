@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import { DEven as D, type Dec, ZERO_EVEN as ZERO, str } from '@/domain/decimal';
 import type { CostMethod, DecStr, ISODate, Money2, Transaction, TxType } from './types';
 
 /**
@@ -6,11 +6,6 @@ import type { CostMethod, DecStr, ISODate, Money2, Transaction, TxType } from '.
  * Dashboard, the Tax page, the Excel export and the real-file harness all share one result.
  */
 
-/** Wide precision for intermediate maths; results are written as plain decimal strings (never exponent form). */
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_EVEN });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec): DecStr => d.toFixed();
 /**
  * Proportional shares (cost of part of a lot, proceeds of part of a sale) are cut to 20 decimal places, so the
  * remainder that the last part takes is an exact subtraction and the parts always add up to the whole.
@@ -147,8 +142,9 @@ export interface LedgerResult {
   dust: { txId: string; market: Market; symbol: string; kind: 'SHORT' | 'SWEPT'; units: DecStr }[];
 }
 
-const OPENS = new Set<TxType>(['BUY', 'REW', 'EXC']);
-const CLOSES = new Set<TxType>(['SEL', 'EXP']);
+/** Row types that open a position (add units) and that close one; every units walk in the app uses these. */
+export const OPENS: ReadonlySet<TxType> = new Set<TxType>(['BUY', 'REW', 'EXC']);
+export const CLOSES: ReadonlySet<TxType> = new Set<TxType>(['SEL', 'EXP']);
 
 export const positionKey = (market: Market, symbol: string): string => `${market}|${symbol}`;
 
@@ -240,6 +236,25 @@ function thbOf(m: Money2, onMissing: () => void): Dec {
   }
   return new D(m.thb);
 }
+
+interface SalePart {
+  lotId: string;
+  openDate: ISODate | null;
+  units: Dec;
+  costCcy: Dec;
+  costTHB: Dec;
+  fxBuy: Dec | null;
+}
+
+const lotPart = (m: MutableLot, got: { units: Dec; costCcy: Dec; costTHB: Dec }): SalePart => ({
+  lotId: m.lot.id,
+  openDate: m.lot.openDate,
+  ...got,
+  fxBuy: m.lot.fxAtOpen ? new D(m.lot.fxAtOpen) : null,
+});
+
+const poolFx = (p: Book['pool']): Dec | null => (p.costCcy.isZero() ? null : p.costTHB.div(p.costCcy));
+const unitsInLots = (b: Book): Dec => b.lots.reduce((s, l) => s.plus(l.units), ZERO);
 
 const fxOf = (t: Transaction): Dec | null => {
   const ccy = new D(t.gross.ccy);
@@ -349,14 +364,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
     const netCcy = new D(t.gross.ccy).minus(t.feeInclVat.ccy).minus(t.withholdingTax.ccy);
     const netTHB = thbOf(t.gross, missing).minus(thbOf(t.feeInclVat, missing)).minus(thbOf(t.withholdingTax, missing));
     const fxSell = fxOf(t);
-    const parts: {
-      lotId: string;
-      openDate: ISODate | null;
-      units: Dec;
-      costCcy: Dec;
-      costTHB: Dec;
-      fxBuy: Dec | null;
-    }[] = [];
+    const parts: SalePart[] = [];
     let left = sellUnits;
 
     if (method === 'AVERAGE') {
@@ -366,7 +374,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
         const all = units.gte(p.units);
         const costCcy = all ? p.costCcy : share(p.costCcy, units, p.units);
         const costTHB = all ? p.costTHB : share(p.costTHB, units, p.units);
-        const fxBuy = p.costCcy.isZero() ? null : p.costTHB.div(p.costCcy);
+        const fxBuy = poolFx(p);
         b.pool = {
           units: all ? ZERO : p.units.minus(units),
           costCcy: p.costCcy.minus(costCcy),
@@ -391,12 +399,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
           for (const c of chosen) {
             const m = lotsById.get(c.lotId)!;
             const got = take(m, new D(c.units));
-            parts.push({
-              lotId: m.lot.id,
-              openDate: m.lot.openDate,
-              ...got,
-              fxBuy: m.lot.fxAtOpen ? new D(m.lot.fxAtOpen) : null,
-            });
+            parts.push(lotPart(m, got));
             left = left.minus(c.units);
           }
         }
@@ -406,12 +409,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
         if (left.lte(0)) break;
         if (m.units.lte(0)) continue;
         const got = take(m, D.min(left, m.units));
-        parts.push({
-          lotId: m.lot.id,
-          openDate: m.lot.openDate,
-          ...got,
-          fxBuy: m.lot.fxAtOpen ? new D(m.lot.fxAtOpen) : null,
-        });
+        parts.push(lotPart(m, got));
         left = left.minus(got.units);
       }
     }
@@ -432,7 +430,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
         crumb('SHORT', left);
         left = ZERO;
       }
-      const rest = method === 'AVERAGE' ? b.pool.units : b.lots.reduce((s, l) => s.plus(l.units), ZERO);
+      const rest = method === 'AVERAGE' ? b.pool.units : unitsInLots(b);
       if (left.lte(0) && isCrumb(rest, sellUnits)) {
         crumb('SWEPT', rest);
         if (method === 'AVERAGE') {
@@ -443,17 +441,12 @@ export function runLedger(input: LedgerInput): LedgerResult {
             units: p.units,
             costCcy: p.costCcy,
             costTHB: p.costTHB,
-            fxBuy: p.costCcy.isZero() ? null : p.costTHB.div(p.costCcy),
+            fxBuy: poolFx(p),
           });
           b.pool = { units: ZERO, costCcy: ZERO, costTHB: ZERO };
         } else {
           for (const m of b.lots.filter((l) => l.units.gt(0))) {
-            parts.push({
-              lotId: m.lot.id,
-              openDate: m.lot.openDate,
-              ...take(m, m.units),
-              fxBuy: m.lot.fxAtOpen ? new D(m.lot.fxAtOpen) : null,
-            });
+            parts.push(lotPart(m, take(m, m.units)));
           }
         }
       }
@@ -554,7 +547,7 @@ function validateChoice(
 function positionsOf(books: Map<string, Book>, method: CostMethod): Position[] {
   const out: Position[] = [];
   for (const b of books.values()) {
-    const units = method === 'AVERAGE' ? b.pool.units : b.lots.reduce((s, l) => s.plus(l.units), ZERO);
+    const units = method === 'AVERAGE' ? b.pool.units : unitsInLots(b);
     if (units.lte(0)) continue;
     const costCcy = method === 'AVERAGE' ? b.pool.costCcy : b.lots.reduce((s, l) => s.plus(l.costCcy), ZERO);
     const costTHB = method === 'AVERAGE' ? b.pool.costTHB : b.lots.reduce((s, l) => s.plus(l.costTHB), ZERO);

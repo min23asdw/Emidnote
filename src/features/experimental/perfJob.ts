@@ -32,7 +32,7 @@ export { cancelPerfJob, markPerfSeen, onPerfStatus, perfJobStatus, usePerfJob, t
  */
 
 /** Benchmarks: Nasdaq-100, S&P 500 and gold (GLD tracks the gold price in USD). */
-export const BENCHMARKS = ['QQQ', 'SPY', 'GLD'] as const;
+const BENCHMARKS = ['QQQ', 'SPY', 'GLD'] as const;
 const FX_SYMBOL = 'USD/THB';
 /** How many finished symbols the progress view keeps for its chip trail. */
 const TRAIL = 14;

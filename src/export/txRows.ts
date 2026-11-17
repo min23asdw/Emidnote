@@ -1,4 +1,4 @@
-import type { Ccy, DecStr, DocStatus, ISODate, SourceDocument, Transaction, TxType } from '@/domain/types';
+import type { Ccy, DecStr, ISODate, SourceDocument, Transaction, TxType } from '@/domain/types';
 
 /** How a row stands against validation (spec §8 "สถานะ validation"): its own open issues, else its document's. */
 export type RowCheck = 'OK' | 'WARN' | 'ERROR';
@@ -37,12 +37,10 @@ export interface TxRow {
   totalThb: DecStr | null;
   impliedFx: DecStr | null;
   check: RowCheck;
-  docStatus: DocStatus | 'UNKNOWN';
   /** Absent = counted. Excluded rows are struck through and left out of every aggregate (spec §8). */
   excludedReason?: 'VOIDED' | 'SUSPECTED_DUPLICATE';
   manualOverride: boolean;
   rowWarnings: string[];
-  userNote: string;
   source?: { page: number; y: number };
 }
 
@@ -61,7 +59,7 @@ function rowCheck(doc: SourceDocument | undefined, tx: Transaction): RowCheck {
   return worst;
 }
 
-export function toTxRow(tx: Transaction, doc: SourceDocument | undefined): TxRow {
+function toTxRow(tx: Transaction, doc: SourceDocument | undefined): TxRow {
   return {
     id: tx.id,
     dedupeKey: tx.dedupeKey,
@@ -91,11 +89,9 @@ export function toTxRow(tx: Transaction, doc: SourceDocument | undefined): TxRow
     totalThb: tx.total.thb,
     impliedFx: tx.impliedFx ?? null,
     check: rowCheck(doc, tx),
-    docStatus: doc?.status ?? 'UNKNOWN',
     ...(tx.excludedReason ? { excludedReason: tx.excludedReason } : {}),
     manualOverride: !!tx.manualOverride,
     rowWarnings: tx.rowWarnings,
-    userNote: tx.userNote ?? '',
     ...(tx.source ? { source: tx.source } : {}),
   };
 }

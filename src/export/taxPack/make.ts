@@ -39,7 +39,7 @@ async function xlsxFile(pack: TaxPack): Promise<ArrayBuffer> {
 }
 
 /** `EmidNote_TaxPack_{พ.ศ.}.pdf/.xlsx` (spec §7.6). */
-export const packFileName = (year: number, format: PackFormat): string => `EmidNote_TaxPack_${year + 543}.${format}`;
+const packFileName = (year: number, format: PackFormat): string => `EmidNote_TaxPack_${year + 543}.${format}`;
 
 export async function makePackFile(pack: TaxPack, format: PackFormat): Promise<PackFile> {
   const data = format === 'pdf' ? await pdfFile(pack) : await xlsxFile(pack);

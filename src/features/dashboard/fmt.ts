@@ -77,5 +77,18 @@ export function tooltipStyle(theme: ChartTheme) {
   };
 }
 
+/** Axis-label styling with a formatter. */
+export const axisLabelFmt = <T>(theme: ChartTheme, formatter: (v: T) => string) => ({
+  ...axisStyle(theme).axisLabel,
+  formatter,
+});
+
+/** Tooltip for bar charts: one box per category, with the shadow pointer. */
+export const shadowTooltip = (theme: ChartTheme) => ({
+  ...tooltipStyle(theme),
+  trigger: 'axis' as const,
+  axisPointer: { type: 'shadow' as const },
+});
+
 /** Chart heights: shorter on phones (spec §6.1: 220–280px on mobile). */
 export const chartHeight = (phone: boolean, desktop = 320) => (phone ? 240 : desktop);

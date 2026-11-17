@@ -1,10 +1,6 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, str } from '@/domain/decimal';
 import type { DecStr, ISODate } from './types';
 import type { Market, Position, RealizedMatch } from './lots';
-
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const str = (d: Dec): DecStr => d.toFixed();
 
 export interface RealizedTotals {
   proceedsCcy: DecStr;

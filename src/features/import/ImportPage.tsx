@@ -8,13 +8,14 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import type { FileState, PasswordRequest } from '@/import/coordinator';
+import type { FileState } from '@/import/coordinator';
 import type { EmailStats } from '@/workers/emailProtocol';
 import { runImport, type ImportReport, type QueueEntry } from './importService';
 import { useImportBusy } from './importBusy';
 import { takePendingFiles } from './pendingFiles';
 import { ImportDone } from './ImportDone';
 import { PasswordDialog } from './PasswordDialog';
+import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
 import { FileQueue } from './FileQueue';
 import { FromMail } from './guide/FromMail';
 
@@ -56,31 +57,20 @@ export function ImportPage() {
   const [states, setFileState, resetStates, flushStates] = useThrottledStates();
   const [mail, setMail] = useState<MailProgress | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
-  const [request, setRequest] = useState<PasswordRequest | null>(null);
   const [dragging, setDragging] = useState(false);
-  const answerRef = useRef<((pw: string | null) => void) | null>(null);
   const controller = useRef<AbortController | null>(null);
+  // After the user left (import stopped) there is no dialog to answer: skip at once, or the batch would wait
+  // forever for a second file's prompt (found by the import-lock e2e test).
+  const {
+    request,
+    answer,
+    ask: askPassword,
+  } = usePasswordPrompt({
+    isStopped: () => controller.current?.signal.aborted ?? false,
+  });
   const fileInput = useRef<HTMLInputElement>(null);
   const touch = useMediaQuery('(pointer: coarse)');
   const folderInput = useRef<HTMLInputElement>(null);
-
-  const askPassword = useCallback(
-    (req: PasswordRequest) =>
-      // After the user left (import stopped) there is no dialog to answer: skip at once, or the batch would wait
-      // forever for a second file's prompt (found by the import-lock e2e test).
-      controller.current?.signal.aborted
-        ? Promise.resolve(null)
-        : new Promise<string | null>((resolve) => {
-            answerRef.current = resolve;
-            setRequest(req);
-          }),
-    [],
-  );
-  const answer = (pw: string | null) => {
-    setRequest(null);
-    answerRef.current?.(pw);
-    answerRef.current = null;
-  };
 
   const running = useRef(false); // state is stale between two quick drops; a ref is not
   const busy = useImportBusy((s) => s.busy);
@@ -108,9 +98,8 @@ export function ImportPage() {
       setReport(r);
       if (r.mail) setMail({ ...r.mail, bytesRead: 1, totalBytes: 1 });
       setPhase('done');
-    } catch (e) {
+    } catch {
       flushStates();
-      console.error('import failed', e instanceof Error ? e.name : 'unknown');
       setPhase('error');
     } finally {
       running.current = false;
@@ -118,16 +107,9 @@ export function ImportPage() {
     }
   };
 
-  // Leaving while importing (after confirming): stop the batch and skip any open password prompt, so nothing waits
-  // for a dialog that is gone. Files already saved stay; importing again later skips them.
-  useEffect(
-    () => () => {
-      controller.current?.abort();
-      answerRef.current?.(null);
-      answerRef.current = null;
-    },
-    [],
-  );
+  // Leaving while importing (after confirming): stop the batch; the prompt hook skips any open password prompt, so
+  // nothing waits for a dialog that is gone. Files already saved stay; importing again later skips them.
+  useEffect(() => () => controller.current?.abort(), []);
 
   // Browser Back / any in-app navigation while importing asks first; closing or reloading the tab gets the browser's
   // own confirmation.

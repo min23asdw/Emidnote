@@ -1,4 +1,4 @@
-import type { RawItem, RawPage } from '@/domain/types';
+import type { RawItem, RawPage, ValidationIssue } from '@/domain/types';
 import { centerX } from '../geometry';
 
 export interface ColumnSpec<K extends string> {
@@ -37,9 +37,12 @@ export function detectTable<K extends string>(
   columns: readonly ColumnSpec<K>[],
   extraHeaderLines: readonly string[] = [],
 ): TableLayout<K> | undefined {
-  const anchors = columns.map((c) => ({ key: c.key, item: page.items.find((i) => i.str === c.header) }));
-  if (anchors.some((a) => !a.item)) return undefined;
-  const found = anchors as { key: K; item: RawItem }[];
+  const found: { key: K; item: RawItem }[] = [];
+  for (const c of columns) {
+    const item = page.items.find((i) => i.str === c.header);
+    if (!item) return undefined;
+    found.push({ key: c.key, item });
+  }
   const sorted = [...found].sort((a, b) => centerX(a.item) - centerX(b.item));
   const bands = sorted.map((a, idx) => {
     const prev = sorted[idx - 1];
@@ -101,4 +104,38 @@ export function cellItems<K extends string>(page: RawPage, layout: TableLayout<K
   return page.items
     .filter((i) => i !== row.anchor && i.y >= row.yMin && i.y <= row.yMax && bandOf(layout, i) === key)
     .sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+export interface TableRows<T> {
+  rows: T[];
+  issues: ValidationIssue[];
+  /** Data-row count per page, so multi-page tables can be checked. */
+  rowsPerPage: Record<number, number>;
+}
+
+/** Every row of the table on every page that carries its header; `lineIdx` counts the rows read so far. */
+export function readTableRows<K extends string, T>(
+  pages: readonly RawPage[],
+  table: { columns: readonly ColumnSpec<K>[]; extraHeaderLines?: readonly string[]; anchorKey: K; anchorRe: RegExp },
+  parseRow: (
+    page: RawPage,
+    layout: TableLayout<K>,
+    row: RowWindow,
+    lineIdx: number,
+  ) => { tx?: T; issues: ValidationIssue[] },
+): TableRows<T> {
+  const out: TableRows<T> = { rows: [], issues: [], rowsPerPage: {} };
+  for (const page of pages) {
+    const layout = detectTable(page, table.columns, table.extraHeaderLines);
+    if (!layout) continue;
+    for (const row of rowWindows(page, layout, table.anchorKey, table.anchorRe)) {
+      const r = parseRow(page, layout, row, out.rows.length);
+      out.issues.push(...r.issues);
+      if (r.tx) {
+        out.rows.push(r.tx);
+        out.rowsPerPage[page.page] = (out.rowsPerPage[page.page] ?? 0) + 1;
+      }
+    }
+  }
+  return out;
 }

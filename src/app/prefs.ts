@@ -18,7 +18,7 @@ interface PrefsState {
   setMask(mask: boolean): void;
 }
 
-export function applyMask(mask: boolean): void {
+function applyMask(mask: boolean): void {
   setNumbersMasked(mask);
   if (typeof document === 'undefined') return;
   if (mask) document.documentElement.dataset.mask = 'on';
@@ -29,7 +29,7 @@ function systemDark(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-export function applyTheme(theme: Theme): void {
+function applyTheme(theme: Theme): void {
   if (typeof document === 'undefined') return;
   const dark = theme === 'dark' || (theme === 'system' && systemDark());
   document.documentElement.classList.toggle('dark', dark);

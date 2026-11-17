@@ -14,7 +14,7 @@ import { sha256Hex } from '@/lib/hash';
 import { bumpDataRev } from '@/db/dataRev';
 import { yieldToUi } from '@/lib/yieldToUi';
 import { buildReviewItems, countBySeverity } from '@/review/items';
-import type { SourceDocument } from '@/domain/types';
+import type { InvoiceCancellation, SourceDocument } from '@/domain/types';
 import {
   ImportCoordinator,
   type BatchSummary,
@@ -23,11 +23,10 @@ import {
   type PasswordRequest,
   type WorkerLike,
 } from '@/import/coordinator';
-import type { InvoiceCancellation } from '@/domain/types';
 import type { EmailFromWorker, EmailStats, WorkerPdf } from '@/workers/emailProtocol';
 
-export const PDF_RE = /\.pdf$/i;
-export const MAIL_RE = /\.(mbox|eml)$/i;
+const PDF_RE = /\.pdf$/i;
+const MAIL_RE = /\.(mbox|eml)$/i;
 /** Files listed per slice of main-thread work when a batch starts. */
 const FILE_CHUNK = 100;
 
@@ -60,7 +59,7 @@ export interface ImportReport {
 const createParseWorker = (): WorkerLike =>
   new Worker(new URL('../../workers/parse.worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike;
 
-export function poolSize(): number {
+function poolSize(): number {
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;
   return Math.max(1, Math.min(4, cores - 1)); // spec §4.1
 }

@@ -5,7 +5,7 @@ import type { EmidDB } from './dexie';
  * changing any row count, so the pages' cheap signatures (row counts) include this too. Kept apart from
  * repository.ts so the Dashboard's first paint doesn't load the parsers.
  */
-export const DATA_REV_KEY = 'data.rev';
+const DATA_REV_KEY = 'data.rev';
 
 export async function readDataRev(db: EmidDB): Promise<number> {
   const v = Number((await db.kv.get(DATA_REV_KEY))?.value ?? 0);

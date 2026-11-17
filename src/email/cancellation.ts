@@ -1,8 +1,6 @@
 import type { InvoiceCancellation } from '@/domain/types';
 import { parseLongDate } from '@/parsers/dates';
 
-export const CANCELLATION_PARSER_ID = 'dime.email.cancellation@1';
-
 const INV = '(DIME(?:OS|TH)\\d{14,})';
 const DATE_EN = '(\\d{1,2}\\s+[A-Za-z]+\\s+\\d{4})';
 const DATE_TH = '(\\d{1,2}\\s+\\S+\\s+\\d{4})';

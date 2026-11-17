@@ -80,6 +80,8 @@ export class ImportCoordinator {
   private readonly active = new Map<number, string | null>();
   /** Jobs parked on INCORRECT while peers with the same password finish. */
   private readonly parked = new Set<number>();
+  /** Workers that fired `onerror`: they may be dead, so they are replaced before the next file. */
+  private readonly broken = new WeakSet<WorkerLike>();
   private wakers: (() => void)[] = [];
   /** Set by stop(): no new file is started, and files not started yet end as 'skipped'. */
   private stopped = false;
@@ -128,19 +130,20 @@ export class ImportCoordinator {
     try {
       const queue = [...items];
       await Promise.all(
-        workers.map(async (w) => {
+        workers.map(async (_, slot) => {
           // Check for stop() before taking a file, so a stopped batch never drops one unmarked.
           while (!this.stopped) {
             const item = queue.shift();
             if (!item) break;
-            await this.process(w, item, 'batch');
+            await this.process(workers[slot]!, item, 'batch');
+            workers[slot] = this.healthy(workers[slot]!);
           }
         }),
       );
       if (this.stopped) {
         for (const item of [...queue, ...this.deferred.splice(0)]) this.setState(item.key, 'skipped');
       } else {
-        await this.retryDeferred(workers[0]!);
+        await this.retryDeferred(workers);
       }
       await this.persistChain;
     } finally {
@@ -194,8 +197,6 @@ export class ImportCoordinator {
       this.setState(item.key, 'duplicate');
       return false;
     }
-    // Only a file that actually needed our password proves it right (owner-only encryption opens without one).
-    if (result.encrypted && result.usedPassword) this.confirmed = true;
     const parsed: ParsedFile = { item, sha256: result.sha256, encrypted: result.encrypted, outcome: result.outcome };
     const persisted = this.persistChain.then(() => this.opts.onParsed(parsed));
     this.persistChain = persisted.catch(() => undefined);
@@ -214,11 +215,15 @@ export class ImportCoordinator {
     return new Promise<JobResult>((done) => {
       const resolve = (r: JobResult) => {
         this.active.delete(jobId);
+        // Only a file that actually needed our password proves it right (owner-only encryption opens without one).
         if (r.kind === 'done' && r.encrypted && r.usedPassword) this.confirmed = true;
         this.wake();
         done(r);
       };
-      worker.onerror = () => resolve({ kind: 'fail', code: 'CORRUPT' });
+      worker.onerror = () => {
+        this.broken.add(worker);
+        resolve({ kind: 'fail', code: 'CORRUPT' });
+      };
       worker.onmessage = (e: MessageEvent<FromWorker>) => {
         const msg = e.data;
         if (msg.jobId !== jobId) return;
@@ -228,11 +233,17 @@ export class ImportCoordinator {
           if (owner === undefined) this.seen.set(msg.sha256, item.key);
           worker.postMessage({ type: 'PROCEED', jobId, proceed: !duplicate });
         } else if (msg.type === 'NEED_PASSWORD') {
-          void this.passwordFor(item, msg.reason, mode, tried, jobId).then((password) => {
-            tried = password;
-            this.active.set(jobId, password);
-            worker.postMessage({ type: 'PASSWORD_RESULT', jobId, password });
-          });
+          // A rejected prompt counts as "skip", so the worker is always answered and the batch cannot hang.
+          void this.passwordFor(item, msg.reason, mode, tried, jobId)
+            .catch(() => null)
+            .then((password) => {
+              // The job already ended (its worker crashed while the prompt was open): re-adding it to `active` would
+              // leave an entry no worker ever confirms, and peers waiting on it would hang.
+              if (!this.active.has(jobId)) return;
+              tried = password;
+              this.active.set(jobId, password);
+              worker.postMessage({ type: 'PASSWORD_RESULT', jobId, password });
+            });
         } else if (msg.type === 'DONE') {
           resolve({
             kind: 'done',
@@ -291,17 +302,30 @@ export class ImportCoordinator {
     return password;
   }
 
-  private async retryDeferred(worker: WorkerLike): Promise<void> {
+  /** A worker that fired `onerror` never answers again (e.g. its script failed to load), so swap in a fresh one. */
+  private healthy(worker: WorkerLike): WorkerLike {
+    if (!this.broken.has(worker)) return worker;
+    worker.terminate();
+    return this.opts.createWorker();
+  }
+
+  /** Uses slot 0 of `workers` and replaces it in place, so `run()`'s cleanup terminates the live worker. */
+  private async retryDeferred(workers: WorkerLike[]): Promise<void> {
     let pending = [...this.deferred];
     while (pending.length > 0) {
-      const password = await this.opts.askPassword({ reason: 'OTHER', fileNames: pending.map((i) => i.fileName) });
+      const password = await this.opts
+        .askPassword({ reason: 'OTHER', fileNames: pending.map((i) => i.fileName) })
+        .catch(() => null); // a rejected prompt is a skip, as for NEED_PASSWORD
       if (password === null) {
         pending.forEach((i) => this.fail(i, 'PASSWORD'));
         return;
       }
       this.retryPassword = password;
       const still: ImportItem[] = [];
-      for (const item of pending) if (await this.process(worker, item, 'retry')) still.push(item);
+      for (const item of pending) {
+        if (await this.process(workers[0]!, item, 'retry')) still.push(item);
+        workers[0] = this.healthy(workers[0]!);
+      }
       pending = still;
     }
   }

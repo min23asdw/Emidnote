@@ -32,13 +32,12 @@ export interface Decision {
   note?: string;
 }
 
-export const newId = (): string => crypto.randomUUID();
+const newId = (): string => crypto.randomUUID();
 const now = (): string => new Date().toISOString();
-const clone = <T>(v: T): T => (v === undefined ? v : structuredClone(v));
 
 function pick(record: object, keys: readonly string[]): Record<string, unknown> {
   const r = record as Record<string, unknown>;
-  return Object.fromEntries(keys.map((k) => [k, k in r && r[k] !== undefined ? clone(r[k]) : null]));
+  return Object.fromEntries(keys.map((k) => [k, k in r && r[k] !== undefined ? structuredClone(r[k]) : null]));
 }
 
 function applyPatch<T extends object>(record: T, patch: Record<string, unknown>): T {
@@ -203,8 +202,10 @@ export interface RowEdit {
   total?: Money2;
 }
 
-const normMoney = (m: Money2 | undefined): Money2 | undefined =>
-  m && { ccy: decStr(m.ccy), thb: m.thb === null || m.thb === '' ? null : decStr(m.thb) };
+const normMoney = (m: Money2): Money2 => ({
+  ccy: decStr(m.ccy),
+  thb: m.thb === null || m.thb === '' ? null : decStr(m.thb),
+});
 
 function normalizeEdit(e: RowEdit): RowEdit {
   return {
@@ -256,10 +257,10 @@ export function addRow(db: EmidDB, doc: SourceDocument, row: NewRow): Promise<Au
     units: row.units,
     unitPrice: row.unitPrice,
     currency: market === 'TH' ? 'THB' : 'USD',
-    gross: normMoney(row.gross)!,
-    feeInclVat: normMoney(row.feeInclVat)!,
-    withholdingTax: normMoney(row.withholdingTax) ?? zero,
-    total: normMoney(row.total)!,
+    gross: normMoney(row.gross),
+    feeInclVat: normMoney(row.feeInclVat),
+    withholdingTax: row.withholdingTax ? normMoney(row.withholdingTax) : zero,
+    total: normMoney(row.total),
     rowWarnings: ['added by hand in Review'],
     source: { page: 1, y: 0 },
   });

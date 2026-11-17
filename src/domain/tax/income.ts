@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import { D, type Dec, ZERO, str } from '@/domain/decimal';
 import type { DecStr } from '../types';
 import { bracketBreakdown, marginalRate, progressiveTax, type BracketSlice, type TaxTable } from './brackets';
 import { foreignTaxCredit, type ForeignTaxCredit } from './ftc';
@@ -6,14 +6,12 @@ import type { Deduction, OtherIncome, TaxSettings } from './types';
 
 /** One year's personal income tax with foreign income brought in (spec §7.2, §7.4). */
 
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec): DecStr => d.toFixed();
 const pos = (v: DecStr | undefined): Dec => D.max(new D(v || 0), 0);
 
 /** Sections where the year form records Thai tax withheld (salary, fees, interest/dividends in Thailand). */
 export const WITHHELD: readonly OtherIncome['section'][] = ['40(1)', '40(2)', '40(4)'];
+/** Sections whose expenses the user claims; their income also feeds the section 48(2) check. */
+const CLAIMED_EXPENSE_SECTIONS: readonly OtherIncome['section'][] = ['40(5)', '40(6)', '40(7)', '40(8)'];
 
 export interface ForeignIncome {
   gainTHB: DecStr;
@@ -63,7 +61,7 @@ function expensesOf(table: TaxTable, other: readonly OtherIncome[]): Dec {
     .reduce((s, o) => s.plus(pos(o.amount)), ZERO);
   const standard = D.min(employment.mul(table.employmentExpense.rate), table.employmentExpense.cap);
   const claimed = other
-    .filter((o) => ['40(5)', '40(6)', '40(7)', '40(8)'].includes(o.section))
+    .filter((o) => CLAIMED_EXPENSE_SECTIONS.includes(o.section))
     .reduce((s, o) => s.plus(D.min(pos(o.expense), pos(o.amount))), ZERO);
   return standard.plus(claimed);
 }
@@ -97,7 +95,7 @@ export function computeTax(input: TaxInput): TaxComputation {
     .filter((o) => WITHHELD.includes(o.section))
     .reduce((s, o) => s.plus(pos(o.whtPaid)), ZERO);
   const section5to8 = input.otherIncome
-    .filter((o) => ['40(5)', '40(6)', '40(7)', '40(8)'].includes(o.section))
+    .filter((o) => CLAIMED_EXPENSE_SECTIONS.includes(o.section))
     .reduce((s, o) => s.plus(pos(o.amount)), ZERO)
     .plus(input.gainSection === '40(8)' ? gain : ZERO);
 

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import Decimal from 'decimal.js';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
@@ -439,7 +440,7 @@ function RatesSection({ c }: { c: CrossChecks }) {
   const { locale } = usePrefs();
   const rows = c.rates.filter((r) => r.diffPct !== undefined);
   const flagged = c.rates.filter((r) => r.flagged);
-  const pcts = rows.map((r) => Number(r.diffPct));
+  const pcts = rows.flatMap((r) => (r.diffPct === undefined ? [] : [new Decimal(r.diffPct)]));
   return (
     <Section n={4} title={t('tax.checks.rates.title')} info={t('tax.checks.rates.intro')} testId="checks-rates">
       {rows.length === 0 ? (
@@ -448,8 +449,8 @@ function RatesSection({ c }: { c: CrossChecks }) {
         <p className="text-sm" data-testid="checks-rates-summary">
           {t('tax.checks.rates.summary', {
             count: rows.length,
-            min: Math.min(...pcts).toFixed(2),
-            max: Math.max(...pcts).toFixed(2),
+            min: Decimal.min(...pcts).toFixed(2),
+            max: Decimal.max(...pcts).toFixed(2),
             flagged: flagged.length,
           })}
         </p>

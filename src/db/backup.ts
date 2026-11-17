@@ -14,7 +14,7 @@ import { reconcileLedger } from './repository';
  * output, so a merge re-runs the ledger instead of copying them (rows are matched by dedupeKey for the diff).
  */
 
-export const BACKUP_FORMAT = 'emidnote-backup';
+const BACKUP_FORMAT = 'emidnote-backup';
 export const TABLES = Object.keys(SCHEMA_V2) as (keyof typeof SCHEMA_V2)[];
 export type TableName = (typeof TABLES)[number];
 type Row = Record<string, unknown>;
@@ -64,7 +64,7 @@ function reviveBlobs(value: unknown): unknown {
 }
 
 /** JSON with object keys sorted, so equal data always gives equal text. */
-export function canonicalJson(value: unknown): string {
+function canonicalJson(value: unknown): string {
   return JSON.stringify(value, (_k, v: unknown) =>
     v && typeof v === 'object' && !Array.isArray(v)
       ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
@@ -248,7 +248,12 @@ export async function readBackupFile(data: Uint8Array, passphrase?: string): Pro
     TABLES.map((t) => {
       const rows = (tables[t] ?? []).filter((r) => hasKey(t, r));
       if (KEYS[t]) skipped += (Array.isArray(raw[t]) ? raw[t].length : 0) - rows.length;
-      return [t, rows.map((r) => reviveBlobs(r) as Row)];
+      try {
+        return [t, rows.map((r) => reviveBlobs(r) as Row)];
+      } catch {
+        // A `$blob` marker holding non-base64 text passes the schema; report a bad file instead of a raw atob error.
+        throw new BackupFormatError([`${t}: a stored PDF is not valid base64`]);
+      }
     }),
   );
   return {

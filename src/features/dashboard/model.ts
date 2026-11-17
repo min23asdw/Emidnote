@@ -131,7 +131,6 @@ function monthlyByTicker(buys: Transaction[], amount: (t: Transaction) => number
   };
 }
 
-/** Effective FX per trade day: Σ gross.thb / Σ gross.ccy of that day's offshore buys (≤ one point per day). */
 /** Money per trade date, oldest first (the calendar heatmap's cells). */
 function perDay(trades: Transaction[], amount: (t: Transaction) => number): [ISODate, number][] {
   const days = new Map<ISODate, number>();
@@ -139,6 +138,7 @@ function perDay(trades: Transaction[], amount: (t: Transaction) => number): [ISO
   return [...days].sort((a, b) => a[0].localeCompare(b[0]));
 }
 
+/** Effective FX per trade day: Σ gross.thb / Σ gross.ccy of that day's offshore buys (≤ one point per day). */
 function fxPerDay(buys: Transaction[]): [ISODate, number, number][] {
   const days = new Map<ISODate, { thb: number; ccy: number; n: number }>();
   for (const t of buys) {
@@ -154,7 +154,11 @@ function fxPerDay(buys: Transaction[]): [ISODate, number, number][] {
 /** Each ticker's buys (date, own price, amount) and its moving average cost (spec §6.2 #4). */
 function timelines(trades: Transaction[], amount: (t: Transaction) => number) {
   const bySymbol = new Map<string, Transaction[]>();
-  for (const t of trades) bySymbol.set(t.symbol, [...(bySymbol.get(t.symbol) ?? []), t]);
+  for (const t of trades) {
+    const list = bySymbol.get(t.symbol);
+    if (list) list.push(t);
+    else bySymbol.set(t.symbol, [t]);
+  }
   return [...bySymbol]
     .map(([symbol, xs]) => {
       let units = new Decimal(0);

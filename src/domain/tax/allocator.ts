@@ -1,4 +1,5 @@
 import Decimal from 'decimal.js';
+import { DEven as D, type Dec, ZERO_EVEN as ZERO, str } from '@/domain/decimal';
 import type { DecStr, ISODate } from '../types';
 import type { LedgerResult, RealizedMatch } from '../lots';
 import type { AllocationPolicy, CashMovement, Dividend, ManualSplit, PoolKind } from './types';
@@ -9,10 +10,6 @@ import type { AllocationPolicy, CashMovement, Dividend, ManualSplit, PoolKind } 
  * allocation policy. Pure and chronological: an outflow can only draw on what existed by its date.
  */
 
-const D = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_EVEN });
-type Dec = InstanceType<typeof D>;
-const ZERO = new D(0);
-const str = (d: Dec): DecStr => d.toFixed();
 /** Proportional shares are cut to 20 places so the parts add up exactly (as in lots.ts). */
 const SHARE_DP = 20;
 
@@ -452,24 +449,15 @@ export function summariseByYear(allocations: readonly Allocation[]): YearForeign
   return years.map((year) => {
     const as = allocations.filter((a) => a.remittance && a.year === year);
     const parts = as.flatMap((a) => a.parts);
-    const taxable = (kind: PoolKind) => parts.filter((p) => p.kind === kind && p.taxable);
+    const ofKind = (kind: PoolKind) => parts.filter((p) => p.kind === kind);
+    const taxable = (kind: PoolKind) => ofKind(kind).filter((p) => p.taxable);
     const exempt = parts.filter((p) => !p.taxable && (p.kind === 'GAIN' || p.kind === 'DIV' || p.kind === 'INTEREST'));
     return {
       year,
       remittedUSD: str(as.reduce((s, a) => s.plus(a.amountUSD), ZERO)),
       remittedTHB: str(as.reduce((s, a) => s.plus(new D(a.amountUSD).mul(a.fx)), ZERO)),
-      pre2024THB: str(
-        sumOf(
-          parts.filter((p) => p.kind === 'PRE2024'),
-          (p) => p.thb,
-        ),
-      ),
-      principalTHB: str(
-        sumOf(
-          parts.filter((p) => p.kind === 'PRINCIPAL'),
-          (p) => p.thb,
-        ),
-      ),
+      pre2024THB: str(sumOf(ofKind('PRE2024'), (p) => p.thb)),
+      principalTHB: str(sumOf(ofKind('PRINCIPAL'), (p) => p.thb)),
       gainTHB: str(sumOf(taxable('GAIN'), (p) => p.thb)),
       refGainTHB: str(sumOf(taxable('GAIN'), (p) => p.refGainTHB)),
       dividendNetTHB: str(sumOf(taxable('DIV'), (p) => p.thb)),

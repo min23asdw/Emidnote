@@ -122,8 +122,16 @@ describe('ImportCoordinator state transitions and summary', () => {
       ['b', 'queued'],
     ]);
     expect(s).toEqual({
-      queued: 0, reading: 0, parsing: 0, ok: 2, warn: 0, error: 0,
-      duplicate: 0, unsupported: 0, skipped: 0, failed: 0,
+      queued: 0,
+      reading: 0,
+      parsing: 0,
+      ok: 2,
+      warn: 0,
+      error: 0,
+      duplicate: 0,
+      unsupported: 0,
+      skipped: 0,
+      failed: 0,
     });
   });
 
@@ -152,6 +160,84 @@ describe('ImportCoordinator state transitions and summary', () => {
 });
 
 describe('ImportCoordinator failure handling', () => {
+  it('a worker that fires onerror is replaced, so the next file is not sent to a dead worker', async () => {
+    /** Fires onerror on its first job and never answers again, like a worker whose script failed to load. */
+    class Dead implements WorkerLike {
+      onmessage: ((e: MessageEvent<FromWorker>) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      terminated = false;
+      postMessage(): void {
+        // Only the first job ever hears back; later ones would hang forever.
+        const fire = this.onerror;
+        this.onerror = null;
+        queueMicrotask(() => fire?.(new Event('error')));
+      }
+      terminate(): void {
+        this.terminated = true;
+      }
+    }
+    const created: WorkerLike[] = [];
+    const coordinator = new ImportCoordinator({
+      createWorker: () => {
+        const w = created.length === 0 ? new Dead() : new W();
+        created.push(w);
+        return w;
+      },
+      poolSize: 1,
+      isKnownId: () => false,
+      askPassword: async () => null,
+      onParsed: async () => 'ok',
+    });
+    const s = await coordinator.run([item('a'), item('b')]);
+    expect(s).toMatchObject({ failed: 1, ok: 1 });
+    expect(created).toHaveLength(2);
+    expect((created[0] as Dead).terminated).toBe(true);
+    expect((created[1] as W).terminated).toBe(true);
+  });
+
+  it('a password typed after its worker crashed does not leave a peer waiting forever', async () => {
+    /** Asks for a password, then crashes while the prompt is still open. */
+    class Crashing implements WorkerLike {
+      onmessage: ((e: MessageEvent<FromWorker>) => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      postMessage(msg: { type: string; jobId: number }): void {
+        const reply: FromWorker | null =
+          msg.type === 'PARSE'
+            ? { type: 'HASHED', jobId: msg.jobId, sha256: 'a' }
+            : msg.type === 'PROCEED'
+              ? { type: 'NEED_PASSWORD', jobId: msg.jobId, reason: 'NEED' }
+              : null;
+        if (reply) queueMicrotask(() => this.onmessage?.({ data: reply } as MessageEvent<FromWorker>));
+      }
+      crash(): void {
+        this.onerror?.(new Event('error'));
+      }
+      terminate(): void {}
+    }
+    const crashing = new Crashing();
+    let made = 0;
+    const coordinator = new ImportCoordinator({
+      createWorker: () => (made++ === 0 ? crashing : new W()),
+      poolSize: 2,
+      isKnownId: () => false,
+      askPassword: async (r) => {
+        if (r.fileNames.includes('a.pdf')) {
+          crashing.crash(); // a ends CORRUPT while its prompt is open
+          await new Promise((done) => setTimeout(done, 0));
+          return 'pw'; // answered late: must not put a back into the active set
+        }
+        return r.reason === 'NEED' ? 'pw' : null; // b: 'pw' is wrong for it, so it waits on peers trying 'pw'
+      },
+      onParsed: async () => 'ok',
+    });
+    const outcome = await Promise.race([
+      coordinator.run([item('a'), item('b', 'right')]),
+      new Promise<'hung'>((done) => setTimeout(() => done('hung'), 1000)),
+    ]);
+    expect(outcome).not.toBe('hung');
+    expect(outcome).toMatchObject({ failed: 1 });
+  });
+
   it('a file whose read() rejects ends failed and reported CORRUPT; the rest of the batch continues', async () => {
     const failed: [string, string][] = [];
     const { coordinator, parsed } = make({

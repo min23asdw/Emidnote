@@ -1,6 +1,7 @@
 import type { RawItem, RawPage, StatementHolding } from '@/domain/types';
 import { groupLines } from '../geometry';
 import { mergeSplitNumbers } from '../normalize';
+import { stripGrouping as num } from '../numbers';
 
 /**
  * M9 (spec §4.8, task 12b): the parts of the offshore monthly statement used to cross-check the ledger.
@@ -16,7 +17,6 @@ import { mergeSplitNumbers } from '../normalize';
 const MONEY_USD = /^([\d,]+\.\d+)\s*USD$/;
 const NUMBER = /^[\d,]+(\.\d+)?$/;
 const TICKER = /^[A-Z][A-Z0-9.]{0,9}$/;
-const num = (s: string) => s.replace(/,/g, '');
 
 const COLS = {
   shares: [165, 245],
