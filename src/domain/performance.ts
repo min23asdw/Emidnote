@@ -68,6 +68,45 @@ export interface PerfResult {
   market: Record<string, (number | null)[]>;
   /** Net THB put into each symbol over the whole period (buys − sale proceeds). */
   netFlow: Record<string, number>;
+  /** Weekly concentration over every held ticker (not the folded stack); null weights in weeks with nothing held. */
+  concentration: WeeklyConcentration;
+}
+
+export interface WeeklyConcentration {
+  /** Largest holding ÷ portfolio value. */
+  top1: (number | null)[];
+  /** The five largest ÷ portfolio value. */
+  top5: (number | null)[];
+  /** The largest holding's symbol. */
+  leader: (string | null)[];
+  /** Tickers held that week. */
+  count: number[];
+}
+
+/** Weight of the largest one and five holdings each week, from the value of every ticker held. */
+export function weeklyConcentration(
+  perSymbol: ReadonlyMap<string, readonly number[]>,
+  weeks: number,
+): WeeklyConcentration {
+  const out: WeeklyConcentration = { top1: [], top5: [], leader: [], count: [] };
+  for (let i = 0; i < weeks; i++) {
+    const held = [...perSymbol]
+      .map(([symbol, v]) => [symbol, v[i] ?? 0] as const)
+      .filter(([, v]) => v > 0)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    const total = held.reduce((s, [, v]) => s + v, 0);
+    out.count.push(held.length);
+    if (total <= 0) {
+      out.top1.push(null);
+      out.top5.push(null);
+      out.leader.push(null);
+      continue;
+    }
+    out.top1.push(held[0]![1] / total);
+    out.top5.push(held.slice(0, 5).reduce((s, [, v]) => s + v, 0) / total);
+    out.leader.push(held[0]![0]);
+  }
+  return out;
 }
 
 export const PERF_OTHER = '__other__';
@@ -229,5 +268,6 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
     fx: fxs,
     market: Object.fromEntries(market),
     netFlow,
+    concentration: weeklyConcentration(perSymbol, weeks.length),
   };
 }

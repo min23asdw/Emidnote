@@ -16,6 +16,8 @@ import { cancelPerfJob, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } 
 import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
 import { EquityChart, StackChart, TwrChart } from './PerfCharts';
+import { ChaseChart, CorrelationChart, RiskReturnChart } from './PerfRisk';
+import { ConcentrationChart, FxSplitChart, MonthlyGridChart } from './PerfMore';
 import {
   BetaChart,
   ContributionChart,
@@ -107,13 +109,19 @@ export function ExperimentalPage() {
             <StackChart {...chart} />
             {status.analytics && (
               <>
+                <MonthlyGridChart a={status.analytics} {...chart} />
                 <YearlyChart a={status.analytics} {...chart} />
+                <FxSplitChart a={status.analytics} {...chart} />
                 <BetaChart a={status.analytics} {...chart} />
+                <ConcentrationChart a={status.analytics} {...chart} />
                 <DrawdownChart a={status.analytics} {...chart} />
                 <TickerPathChart a={status.analytics} {...chart} />
                 <ContributionChart a={status.analytics} {...chart} />
                 <HindsightChart a={status.analytics} {...chart} />
                 <TimingChart a={status.analytics} {...chart} />
+                <CorrelationChart a={status.analytics} {...chart} />
+                <ChaseChart a={status.analytics} {...chart} />
+                <RiskReturnChart a={status.analytics} {...chart} />
               </>
             )}
           </div>

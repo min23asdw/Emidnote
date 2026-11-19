@@ -3,7 +3,9 @@ import { openDb } from '@/db/dexie';
 import { setVaultKeys } from '@/db/vault';
 import type { InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
 import { applyCorporateActions, detectCorporateActions, type CorporateAction } from '@/domain/corporateActions';
-import { readTaxSettings } from '@/features/tax/taxStore';
+import { readFxByDate, readTaxRecords, readTaxSettings } from '@/features/tax/taxStore';
+import type { Dividend } from '@/domain/tax/types';
+import { cachedTaxDigest, dashboardTaxDigest, type TaxRecordsInput } from './dashboardTax';
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
 import { sampleTransactions } from '@/features/dashboard/sample';
 import { buildReviewItems, countBySeverity } from '@/review/items';
@@ -12,6 +14,7 @@ import { ensureColors, readColorStore, sectorOverrides, tickersOf } from '@/feat
 import { assignColors, EMPTY_STORE, resolveColors, type SectorKey } from '@/features/colors/tickerColors';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from './dashboardProtocol';
 import type { PerfTrade } from '@/domain/performance';
+import { reloadKind, sameData } from './dashVersion';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -38,6 +41,10 @@ interface Snapshot {
    * at 20,000 rows).
    */
   actions: CorporateAction[];
+  /** The Tax page's dividend records, for the Dashboard's dividend charts. */
+  dividends: Dividend[];
+  /** The Tax page's records and settings, for the yearly, cash-flow and remittance charts. */
+  tax: TaxRecordsInput;
 }
 let snapshot: Promise<Snapshot> | null = null;
 let snapshotVersion = '';
@@ -45,23 +52,37 @@ let sample: { today: string; txs: Transaction[]; colors: Record<string, string> 
 /** Currency-independent results per data set (see buildDashboard's memo); dropped when the data changes. */
 const memos = new Map<string, Map<string, unknown>>();
 
+/** The Tax page's records and settings (small tables), as the yearly, cash-flow and remittance charts read them. */
+async function readTax(): Promise<TaxRecordsInput> {
+  const [settings, records, fxByDate] = await Promise.all([readTaxSettings(db), readTaxRecords(db), readFxByDate(db)]);
+  return {
+    movements: records.movements,
+    dividends: records.dividends,
+    taxYears: records.taxYears,
+    settings,
+    fxByDate,
+  };
+}
+
 /**
- * The database as of `version` ("<data>|<colour revision>"); read once per version, shared by concurrent requests.
- * When only the colours changed (a Settings edit) the ledger is reused and only the colour store is re-read.
+ * The database as of `version` ("<data>|<tax>|<colours>", see dashVersion.ts); read once per version, shared by
+ * concurrent requests. Only the changed part is re-read: a colour edit re-reads the colour store, a Tax page edit
+ * (tax year, settings) the tax tables; the ledger and the memos built from it are kept. `dataOnly` requests (nav
+ * badge, Experimental ledger) are served from any snapshot with the same data part.
  */
-function load(version: string): Promise<Snapshot> {
-  if (snapshot && snapshotVersion === version) return snapshot;
-  const sameData = snapshot && snapshotVersion.split('|')[0] === version.split('|')[0];
+function load(version: string, dataOnly = false): Promise<Snapshot> {
+  if (snapshot && (snapshotVersion === version || (dataOnly && sameData(snapshotVersion, version)))) return snapshot;
+  const kind = snapshot ? reloadKind(snapshotVersion, version) : 'all';
   snapshotVersion = version;
-  if (sameData) {
-    const previous = snapshot!;
-    snapshot = previous.then(async (s) => {
-      const store = await readColorStore(db);
-      return { ...s, version, colors: resolveColors(store), sectors: sectorOverrides(store) };
-    });
-  } else {
+  if (kind === 'all') {
     memos.delete('db');
     snapshot = read(version);
+  } else {
+    const previous = snapshot!;
+    snapshot = previous.then(async (s) => {
+      const [store, tax] = await Promise.all([readColorStore(db), kind === 'tax' ? readTax() : s.tax]);
+      return { ...s, version, colors: resolveColors(store), sectors: sectorOverrides(store), tax };
+    });
   }
   // A failed read must not be served again for the same version: let the next request retry.
   const pending = snapshot;
@@ -72,11 +93,11 @@ function load(version: string): Promise<Snapshot> {
 }
 
 async function read(version: string): Promise<Snapshot> {
-  const [transactions, docs, cancellations, settings] = await Promise.all([
+  const [transactions, docs, cancellations, tax] = await Promise.all([
     db.transactions.toArray(),
     db.documents.toArray(),
     db.cancellations.toArray(),
-    readTaxSettings(db),
+    readTax(),
   ]);
   const counted = transactions.filter((t) => !t.excludedReason);
   const store = await ensureColors(db, transactions);
@@ -87,12 +108,14 @@ async function read(version: string): Promise<Snapshot> {
     transactions,
     docs,
     cancellations,
+    dividends: tax.dividends,
+    tax,
     actions: detectCorporateActions(
       docs
         .filter((d) => d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.statement?.holdings && !d.ignoredAt)
         .map((d) => d.statement!),
       counted.filter((t) => t.market === 'OFFSHORE'),
-      new Set(settings.ignoredCorporateActions),
+      new Set(tax.settings.ignoredCorporateActions),
     ),
     stats: {
       documents: docs.length,
@@ -116,12 +139,21 @@ function hashes(model: DashboardModel): Partial<Record<ModelSection, string>> {
 
 const post = (msg: DashFromWorker) => self.postMessage(msg);
 
+/** Cash movements and the tax digest; the tax engine runs only for the offshore market, once per data and day. */
+function extraOf(snap: Snapshot, market: Transaction['market'], today: string) {
+  if (market !== 'OFFSHORE') return {};
+  // Data and tax parts (not the colours): the digest follows both.
+  const key = `${snap.version.split('|').slice(0, 2).join('|')}|${today}`;
+  const tax = cachedTaxDigest(key, () => dashboardTaxDigest(snap.transactions, snap.docs, snap.tax, today));
+  return { movements: snap.tax.movements, tax };
+}
+
 self.onmessage = async (e: MessageEvent<DashToWorker>) => {
   const msg = e.data;
   setVaultKeys(msg.vault ? { record: msg.vault } : null);
   try {
     const t0 = performance.now();
-    const snap = await load(msg.version);
+    const snap = await load(msg.version, msg.type === 'decide' || msg.type === 'perf');
     const t1 = performance.now();
     if (msg.type === 'decide') {
       // The nav badge can wait: let a Dashboard request waiting on the same read go first.
@@ -193,6 +225,8 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
       memos.get(memoKey),
       msg.sample ? {} : snap.sectors,
       msg.sample ? undefined : (upTo) => applyCorporateActions(upTo, snap.actions),
+      msg.sample ? [] : snap.dividends,
+      msg.sample ? {} : extraOf(snap, msg.filters.market, msg.today),
     );
     const model = { ...built, colors: msg.sample ? sample!.colors : snap.colors };
     post({

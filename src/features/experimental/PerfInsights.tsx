@@ -75,10 +75,19 @@ export function RiskStrip({ a, locale }: InsightProps) {
             <dd className="num text-right">{pct(x.volatility, locale)}</dd>
             <dt className="text-muted-foreground">{t('exp.risk.beta')}</dt>
             <dd className="num text-right">{x.beta === null ? '–' : x.beta.toFixed(2)}</dd>
+            {x.symbol === 'PORTFOLIO' && (
+              <>
+                <dt className="text-muted-foreground">{t('exp.risk.xirr')}</dt>
+                <dd className="num text-right" data-testid="exp-xirr">
+                  {pct(a.xirr, locale)}
+                </dd>
+              </>
+            )}
           </dl>
         </div>
       ))}
       <p className="col-span-full text-xs text-muted-foreground">{t('exp.risk.note')}</p>
+      <p className="col-span-full text-xs text-muted-foreground">{t('exp.risk.xirrNote')}</p>
     </div>
   );
 }

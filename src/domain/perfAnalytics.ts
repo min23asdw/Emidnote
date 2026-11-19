@@ -1,5 +1,6 @@
 import type { ISODate } from './types';
-import { mondayOf, type PerfResult, type PerfSplit, type PerfTrade } from './performance';
+import { mondayOf, type PerfResult, type PerfSplit, type PerfTrade, type WeeklyConcentration } from './performance';
+import { fxSplit, monthlyGrid, portfolioXirr, type FxSplit, type MonthlyGrid } from './perfExtras';
 
 /**
  * What the weekly series say beyond the three main charts (Experimental network page): risk and return figures,
@@ -30,6 +31,8 @@ export interface TickerPath {
   /** Weekly close in today's share terms (divided by later splits), USD; null before the series starts. */
   close: (number | null)[];
   trades: { date: ISODate; type: 'BUY' | 'SEL'; price: number; amountTHB: number }[];
+  /** Units still held after every trade (IN / OUT included), in today's share terms. */
+  heldNow: boolean;
 }
 
 export interface TimingPoint {
@@ -54,6 +57,14 @@ export interface PerfAnalytics {
   timing: TimingPoint[];
   /** Weekly returns: [QQQ, portfolio] pairs, and the fitted line. */
   beta: { points: [number, number][]; beta: number | null; alpha: number | null; r2: number | null };
+  /** Month × year grid of the portfolio's return. */
+  monthly: MonthlyGrid;
+  /** Yearly THB return split into USD price move and FX move. */
+  fxSplit: FxSplit;
+  /** Money-weighted annual return (THB); null under a year of history. */
+  xirr: number | null;
+  /** Weekly weight of the largest holding and the top five. */
+  concentration: WeeklyConcentration;
 }
 
 export interface AnalyticsInput {
@@ -165,6 +176,19 @@ function laterSplits(splits: readonly PerfSplit[], symbol: string, date: ISODate
   return splits.filter((s) => s.symbol === symbol && s.date > date).reduce((f, s) => f * s.ratio, 1);
 }
 
+/** Below this many units (today's terms) a position counts as closed: rounding dust from splits and fractions. */
+const UNIT_DUST = 1e-6;
+
+function heldNowOf(trades: readonly PerfTrade[], splits: readonly PerfSplit[], symbol: string): boolean {
+  const units = trades
+    .filter((t) => t.symbol === symbol)
+    .reduce(
+      (u, t) => u + (t.type === 'BUY' || t.type === 'IN' ? 1 : -1) * t.units * laterSplits(splits, symbol, t.date),
+      0,
+    );
+  return units > UNIT_DUST;
+}
+
 const fridayOf = (monday: ISODate) => new Date(Date.parse(`${monday}T00:00:00Z`) + 4 * DAY).toISOString().slice(0, 10);
 
 export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): PerfAnalytics {
@@ -199,6 +223,7 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
           price: t.price / laterSplits(splits, symbol, t.date),
           amountTHB: Math.abs(t.flowTHB ?? t.flowUSD * fxAt(weekOf(t.date) ?? last)),
         })),
+      heldNow: heldNowOf(trades, splits, symbol),
     }))
     .sort((a, b) => b.trades.length - a.trades.length || a.symbol.localeCompare(b.symbol));
 
@@ -275,5 +300,9 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
     hindsight,
     timing,
     beta: { points, beta: fit?.beta ?? null, alpha: fit?.alpha ?? null, r2: fit?.r2 ?? null },
+    monthly: monthlyGrid(r),
+    fxSplit: fxSplit(r),
+    xirr: portfolioXirr(trades, r),
+    concentration: r.concentration,
   };
 }

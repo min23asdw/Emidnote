@@ -1,0 +1,386 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ChartCard } from '../ChartCard';
+import { EChart } from '../charts/EChart';
+import {
+  axisLabelFmt,
+  axisStyle,
+  chartHeight,
+  compact,
+  currencySymbol,
+  money,
+  monthLabel,
+  pct,
+  shadowTooltip,
+  tooltipStyle,
+} from '../fmt';
+import type { WidgetProps } from './types';
+
+/**
+ * The portfolio read as personal financial statements (model `bridge`, `dividends`, `balance`, `identity`,
+ * `turnover`; see wealthModel.ts).
+ */
+
+const ratio = (v: number | null, locale: WidgetProps['locale']) =>
+  v === null ? '–' : v.toLocaleString(locale, { maximumFractionDigits: 2 });
+
+/** #2 Dividends per month: net and withholding stacked, the cumulative net as a line. */
+export function DividendWidget({ m, theme, locale, phone }: WidgetProps) {
+  const { t } = useTranslation();
+  const sym = currencySymbol(m.currency);
+  const d = m.dividends;
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        ...shadowTooltip(theme),
+        formatter: (ps: { dataIndex: number; axisValueLabel: string }[]) => {
+          const i = ps[0]?.dataIndex ?? 0;
+          const row = (k: string, v: number) => `${t(k)}: ${sym}${money(v, locale)}`;
+          return [
+            ps[0]?.axisValueLabel ?? '',
+            row('dash.div.gross', d.gross[i] ?? 0),
+            row('dash.div.wht', d.wht[i] ?? 0),
+            row('dash.div.net', d.net[i] ?? 0),
+            row('dash.div.cumulative', d.cumulative[i] ?? 0),
+          ].join('<br/>');
+        },
+      },
+      legend: { top: 0, textStyle: { color: theme.fg } },
+      grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
+      xAxis: { type: 'category', data: d.months.map((x) => monthLabel(x, locale)), ...axisStyle(theme) },
+      yAxis: [
+        { type: 'value', ...axisStyle(theme), axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)) },
+        {
+          type: 'value',
+          ...axisStyle(theme),
+          splitLine: { show: false },
+          axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
+        },
+      ],
+      series: [
+        // Gross is drawn as an outlined frame; net fills it from the bottom, so the faint hatched gap left at the top
+        // is the tax withheld: "got this much, out of this much".
+        {
+          name: t('dash.div.gross'),
+          type: 'bar',
+          data: d.gross,
+          barMaxWidth: 28,
+          itemStyle: {
+            color: theme.card,
+            borderColor: theme.negative,
+            borderWidth: 1,
+            decal: { symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [1, 5], color: theme.negative },
+          },
+          z: 1,
+        },
+        {
+          name: t('dash.div.net'),
+          type: 'bar',
+          data: d.net,
+          barGap: '-100%',
+          barMaxWidth: 28,
+          itemStyle: { color: theme.positive },
+          z: 2,
+        },
+        {
+          name: t('dash.div.cumulative'),
+          type: 'line',
+          yAxisIndex: 1,
+          data: d.cumulative,
+          showSymbol: false,
+          lineStyle: { width: 2, color: theme.primary },
+          itemStyle: { color: theme.primary },
+        },
+      ],
+    }),
+    [d, theme, locale, sym, t],
+  );
+  const summary = t('dash.div.summary', {
+    gross: `${sym}${money(d.total.gross, locale)}`,
+    net: `${sym}${money(d.total.net, locale)}`,
+    ttm: pct(d.ttmYield, locale, 2),
+  });
+  return (
+    <ChartCard
+      id="dividends"
+      title={t('dash.div.title')}
+      info={`${t('dash.div.info')}${d.estimated ? ` ${t('dash.div.estimated')}` : ''}`}
+      empty={d.months.length === 0 ? t('dash.empty.noDividends') : null}
+      className="col-span-full"
+      extra={
+        d.months.length ? (
+          <span className="text-xs text-muted-foreground" data-testid="div-summary">
+            {summary}
+          </span>
+        ) : null
+      }
+      table={() => ({
+        columns: [t('dash.col.month'), t('dash.div.gross'), t('dash.div.wht'), t('dash.div.net')],
+        rows: [
+          ...d.months.map((x, i) => [
+            monthLabel(x, locale),
+            money(d.gross[i]!, locale),
+            money(d.wht[i]!, locale),
+            money(d.net[i]!, locale),
+          ]),
+          ...d.bySymbol.map((s) => [
+            `${s.symbol} (${t('dash.div.yoc')} ${pct(s.yieldOnCost, locale, 2)})`,
+            money(s.gross, locale),
+            '',
+            '',
+          ]),
+        ],
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 300)}
+          label={t('dash.div.title')}
+          theme={theme}
+          testId="chart-dividends"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** #3 Month-end balance sheet from the statements: holdings and cash stacked, net capital put in as a line. */
+export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
+  const { t } = useTranslation();
+  const sym = currencySymbol(m.currency);
+  const b = m.balance;
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        ...tooltipStyle(theme),
+        trigger: 'axis',
+        valueFormatter: (v: number | null) => (v === null ? '–' : `${sym}${money(v, locale)}`),
+      },
+      legend: { top: 0, textStyle: { color: theme.fg } },
+      grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: b.dates.map((x) => monthLabel(x.slice(0, 7), locale)),
+        boundaryGap: false,
+        ...axisStyle(theme),
+      },
+      yAxis: { type: 'value', ...axisStyle(theme), axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)) },
+      series: [
+        {
+          name: t('dash.balance.holdings'),
+          type: 'line',
+          stack: 'bs',
+          areaStyle: { opacity: 0.5 },
+          data: b.holdings,
+          showSymbol: false,
+          itemStyle: { color: theme.primary },
+          lineStyle: { color: theme.primary },
+        },
+        {
+          name: t('dash.balance.cash'),
+          type: 'line',
+          stack: 'bs',
+          areaStyle: { opacity: 0.5 },
+          data: b.cash,
+          showSymbol: false,
+          itemStyle: { color: theme.accent },
+          lineStyle: { color: theme.accent },
+        },
+        {
+          name: t('dash.balance.capital'),
+          type: 'line',
+          data: b.capital,
+          showSymbol: false,
+          itemStyle: { color: theme.fg },
+          lineStyle: { color: theme.fg, type: 'dashed', width: 2 },
+        },
+      ],
+    }),
+    [b, theme, locale, sym, t],
+  );
+  return (
+    <ChartCard
+      id="balance"
+      title={t('dash.balance.title')}
+      info={t('dash.balance.info')}
+      empty={b.dates.length === 0 ? t('dash.empty.noStatements') : null}
+      className="col-span-full lg:col-span-6"
+      table={() => ({
+        columns: [t('dash.col.date'), t('dash.balance.holdings'), t('dash.balance.cash'), t('dash.balance.capital')],
+        rows: b.dates.map((x, i) => [
+          x,
+          money(b.holdings[i]!, locale),
+          money(b.cash[i]!, locale),
+          b.capital[i] === null ? '–' : money(b.capital[i]!, locale),
+        ]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 300)}
+          label={t('dash.balance.title')}
+          theme={theme}
+          testId="chart-balance"
+        />
+      )}
+    </ChartCard>
+  );
+}
+
+/** #8 The trader: win rate and payoff, and how long winners vs losers were held (box plot). */
+export function IdentityWidget({ m, theme, locale, phone }: WidgetProps) {
+  const { t } = useTranslation();
+  const sym = currencySymbol(m.currency);
+  const id = m.identity;
+  const option = useMemo(() => {
+    const labels = [
+      t('dash.identity.winners', { n: id.hold.winnerCount }),
+      t('dash.identity.losers', { n: id.hold.loserCount }),
+    ];
+    return {
+      tooltip: {
+        ...tooltipStyle(theme),
+        formatter: (p: { name: string; value: number[] }) => {
+          const v = p.value.slice(-5);
+          return `${p.name}<br/>${t('dash.identity.box', { min: v[0], q1: v[1], med: v[2], q3: v[3], max: v[4] })}`;
+        },
+      },
+      grid: { left: 8, right: 16, top: 8, bottom: 28, containLabel: true },
+      yAxis: { type: 'category', data: labels, ...axisStyle(theme) },
+      xAxis: {
+        type: 'value',
+        name: t('dash.identity.days'),
+        nameLocation: 'middle',
+        nameGap: 24,
+        ...axisStyle(theme),
+      },
+      series: [
+        {
+          type: 'boxplot',
+          data: [
+            { value: id.hold.winners ?? [], itemStyle: { color: theme.card, borderColor: theme.positive } },
+            { value: id.hold.losers ?? [], itemStyle: { color: theme.card, borderColor: theme.negative } },
+          ],
+        },
+      ],
+    };
+  }, [id, theme, t]);
+  const stats: [string, string][] = [
+    [t('dash.identity.winRate'), pct(id.winRate, locale)],
+    [t('dash.identity.avgWin'), id.avgWin === null ? '–' : `${sym}${money(id.avgWin, locale)}`],
+    [t('dash.identity.avgLoss'), id.avgLoss === null ? '–' : `${sym}${money(id.avgLoss, locale)}`],
+    [t('dash.identity.payoff'), ratio(id.payoff, locale)],
+    [t('dash.identity.profitFactor'), ratio(id.profitFactor, locale)],
+  ];
+  return (
+    <ChartCard
+      id="identity"
+      title={t('dash.identity.title')}
+      info={t('dash.identity.info')}
+      empty={id.sells === 0 ? t('dash.empty.noSells') : null}
+      className="col-span-full lg:col-span-6"
+      table={() => ({ columns: [t('dash.col.name'), ''], rows: stats })}
+    >
+      {(ref) => (
+        <div className="flex flex-col gap-3">
+          <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5" data-testid="identity-stats">
+            {stats.map(([k, v]) => (
+              <div key={k} className="rounded-md border p-2">
+                <dt className="text-xs text-muted-foreground">{k}</dt>
+                <dd className="font-medium tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <EChart
+            ref={ref}
+            option={option}
+            height={chartHeight(phone, 200)}
+            label={t('dash.identity.title')}
+            theme={theme}
+            testId="chart-identity"
+          />
+        </div>
+      )}
+    </ChartCard>
+  );
+}
+
+/** #8 Turnover per year: sales ÷ average capital in stocks (1× = the whole portfolio sold once). */
+export function TurnoverWidget({ m, theme, locale, phone }: WidgetProps) {
+  const { t } = useTranslation();
+  const sym = currencySymbol(m.currency);
+  const tv = m.turnover;
+  const option = useMemo(
+    () => ({
+      tooltip: {
+        ...shadowTooltip(theme),
+        formatter: (ps: { dataIndex: number }[]) => {
+          const i = ps[0]?.dataIndex ?? 0;
+          return [
+            tv.years[i],
+            `${t('dash.turnover.ratio')}: ${tv.ratio[i] === null ? '–' : `${ratio(tv.ratio[i]!, locale)}×`}`,
+            `${t('dash.turnover.sold')}: ${sym}${money(tv.sold[i]!, locale)}`,
+            `${t('dash.turnover.capital')}: ${sym}${money(tv.capital[i]!, locale)}`,
+          ].join('<br/>');
+        },
+      },
+      grid: { left: 8, right: 8, top: 16, bottom: 8, containLabel: true },
+      xAxis: { type: 'category', data: tv.years.map(String), ...axisStyle(theme) },
+      yAxis: { type: 'value', ...axisStyle(theme), axisLabel: axisLabelFmt(theme, (v: number) => `${v}×`) },
+      series: [
+        {
+          type: 'bar',
+          data: tv.ratio,
+          barMaxWidth: 40,
+          itemStyle: { color: theme.primary },
+          label: {
+            show: true,
+            position: 'top',
+            color: theme.fg,
+            fontSize: 10,
+            formatter: (p: { value: number | null }) => (p.value === null ? '' : `${ratio(p.value, locale)}×`),
+          },
+        },
+      ],
+    }),
+    [tv, theme, locale, sym, t],
+  );
+  return (
+    <ChartCard
+      id="turnover"
+      title={t('dash.turnover.title')}
+      info={t('dash.turnover.info')}
+      empty={tv.years.length === 0 ? t('dash.empty.noTrades') : null}
+      className="col-span-full lg:col-span-6"
+      table={() => ({
+        columns: [
+          t('dash.turnover.year'),
+          t('dash.turnover.sold'),
+          t('dash.turnover.capital'),
+          t('dash.turnover.ratio'),
+        ],
+        rows: tv.years.map((y, i) => [
+          y,
+          money(tv.sold[i]!, locale),
+          money(tv.capital[i]!, locale),
+          tv.ratio[i] === null ? '–' : ratio(tv.ratio[i]!, locale),
+        ]),
+      })}
+    >
+      {(ref) => (
+        <EChart
+          ref={ref}
+          option={option}
+          height={chartHeight(phone, 240)}
+          label={t('dash.turnover.title')}
+          theme={theme}
+          testId="chart-turnover"
+        />
+      )}
+    </ChartCard>
+  );
+}

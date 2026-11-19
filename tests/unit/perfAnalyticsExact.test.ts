@@ -8,7 +8,9 @@ import type { PerfResult, PerfTrade } from '@/domain/performance';
  */
 
 const mondays = (n: number, from = '2025-01-06') =>
-  Array.from({ length: n }, (_, i) => new Date(Date.parse(`${from}T00:00:00Z`) + i * 7 * 86_400_000).toISOString().slice(0, 10));
+  Array.from({ length: n }, (_, i) =>
+    new Date(Date.parse(`${from}T00:00:00Z`) + i * 7 * 86_400_000).toISOString().slice(0, 10),
+  );
 
 /** Cumulative returns (1 + c = Π(1 + r)) from weekly returns, first week 0. */
 const cumulative = (returns: readonly number[]) => {
@@ -27,6 +29,7 @@ const result = (over: Partial<PerfResult> & Pick<PerfResult, 'weeks' | 'twr'>): 
   fx: over.weeks.map(() => 1),
   market: {},
   netFlow: {},
+  concentration: { top1: [], top5: [], leader: [], count: [] },
   ...over,
 });
 const portfolio = (r: PerfResult, a = perfAnalytics({ trades: [], splits: [], result: r })) =>
@@ -104,7 +107,10 @@ describe('volatility', () => {
 describe('beta, alpha and R² against QQQ', () => {
   /** QQQ weekly returns q; the portfolio returns 2q + 0.001. */
   const build = (n: number) => {
-    const q = Array.from({ length: n - 1 }, (_, i) => [0.02, -0.01, 0.03, -0.02, 0.015, -0.005, 0.01, -0.015, 0.025][i % 9]!);
+    const q = Array.from(
+      { length: n - 1 },
+      (_, i) => [0.02, -0.01, 0.03, -0.02, 0.015, -0.005, 0.01, -0.015, 0.025][i % 9]!,
+    );
     const p = q.map((x) => 2 * x + 0.001);
     const weeks = mondays(n);
     return result({
@@ -157,7 +163,10 @@ describe('contribution, hindsight and buy timing, exact', () => {
 
   it('gain = value now + money out − money in; a ticker sold earlier is valued by its own sales', () => {
     // BUY 10 for 1,000 THB; SEL 4 for 600 THB; 6 left at $50 × 30 = 9,000... use market 20 USD × rate 30 = 600/share
-    const trades = [trade({ date: '2025-01-07', type: 'BUY' }), trade({ date: '2025-01-14', type: 'SEL', units: 4, flowTHB: 600 })];
+    const trades = [
+      trade({ date: '2025-01-07', type: 'BUY' }),
+      trade({ date: '2025-01-14', type: 'SEL', units: 4, flowTHB: 600 }),
+    ];
     const r = result({
       weeks,
       twr: weeks.map(() => 0),

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ask, useDbVersion } from '@/features/dashboard/dashboardClient';
+import { ask, useDataVersion } from '@/features/dashboard/dashboardClient';
 import type { PerfLedger } from './perfJob';
 
 /**
@@ -7,7 +7,7 @@ import type { PerfLedger } from './perfJob';
  * job in `perfJob`; nothing is fetched until the user starts it.
  */
 export function usePerfLedger(): { ledger: PerfLedger | null; failed: boolean } {
-  const version = useDbVersion();
+  const version = useDataVersion();
   const [ledger, setLedger] = useState<PerfLedger | null>(null);
   const [failed, setFailed] = useState(false);
 

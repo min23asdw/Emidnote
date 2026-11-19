@@ -77,6 +77,15 @@ describe('performance analytics (Experimental network page)', () => {
     expect(path.trades[0]!.price).toBeCloseTo(25, 9);
   });
 
+  it('heldNow counts units across the split (20 → 40, then 25 sold leaves 15)', () => {
+    expect(a.paths.find((p) => p.symbol === 'AAA')!.heldNow).toBe(true);
+    const more = trades.map((t) => (t.type === 'SEL' ? { ...t, units: 25 } : t));
+    const b = perfAnalytics({ trades: more, splits, result });
+    expect(b.paths.find((p) => p.symbol === 'AAA')!.heldNow).toBe(true);
+    const all = trades.map((t) => (t.type === 'SEL' ? { ...t, units: 40 } : t));
+    expect(perfAnalytics({ trades: all, splits, result }).paths[0]!.heldNow).toBe(false);
+  });
+
   it('buy timing compares the next quarter with QQQ, through the split', () => {
     expect(a.timing).toHaveLength(1);
     const t = a.timing[0]!;

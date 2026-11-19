@@ -6,6 +6,7 @@ import { hashString } from '@/lib/hash';
 import { vaultKeys } from '@/db/vault';
 import type { ISODate } from '@/domain/types';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from '@/workers/dashboardProtocol';
+import { dbVersion, sameData } from '@/workers/dashVersion';
 import type { DashboardModel, DashFilters } from './model';
 
 type Request = DashToWorker extends infer M ? (M extends { id: number } ? Omit<M, 'id'> : never) : never;
@@ -58,14 +59,33 @@ export function useDbVersion(): string | undefined {
       db.transactions.count(),
       db.cancellations.count(),
       db.audit.count(),
+      // Dividends entered on the Tax page feed the Dashboard's dividend charts.
+      db.dividends.count(),
       // M9: a re-read statement replaces a document (counts unchanged); corporate actions turned off change the ledger.
       readDataRev(db),
       ignoredActionsSignature(db),
     ]);
+    // The yearly, cash-flow and remittance charts read the Tax page's records and settings: their own part, so a
+    // Tax page autosave re-reads only those (see dashVersion.ts).
+    const tax = await taxSignature(db);
     const colorRev = ((await db.kv.get('tickerColors'))?.value as { rev?: number } | undefined)?.rev ?? 0;
-    // "<data>|<colours>": the worker re-reads the ledger only when the data part changes.
-    return `${counts.join(':')}|${colorRev}`;
+    return dbVersion(counts.join(':'), tax, colorRev);
   });
+}
+
+/**
+ * The version for consumers that need only the ledger (nav badge, Experimental trades): it changes only with the
+ * data part, so a Tax page or colour edit does not re-run them. Still a full version, for the worker request.
+ */
+export function useDataVersion(): string | undefined {
+  const version = useDbVersion();
+  const [kept, setKept] = useState<string | undefined>(undefined);
+  // Adjusting state while rendering (React's "storing information from previous renders" pattern).
+  if (version !== undefined && (kept === undefined || !sameData(kept, version))) {
+    setKept(version);
+    return version;
+  }
+  return kept;
 }
 
 export interface DashboardState {
@@ -112,4 +132,15 @@ async function ignoredActionsSignature(db: EmidDB): Promise<string> {
   const v = (await db.kv.get('tax.settings'))?.value as { ignoredCorporateActions?: unknown } | undefined;
   const list = Array.isArray(v?.ignoredCorporateActions) ? (v.ignoredCorporateActions as unknown[]) : [];
   return hashString(list.map(String).sort().join(','));
+}
+
+/** Cash movements, tax years, stored BOT rates and the tax settings, as one short string (all small tables). */
+async function taxSignature(db: EmidDB): Promise<string> {
+  const [settings, cash, years, fx] = await Promise.all([
+    db.kv.get('tax.settings'),
+    db.cash.toArray(),
+    db.taxYears.toArray(),
+    db.fx.count(),
+  ]);
+  return hashString(JSON.stringify([settings?.value ?? null, cash, years, fx]));
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ask, useDbVersion } from '@/features/dashboard/dashboardClient';
+import { ask, useDataVersion } from '@/features/dashboard/dashboardClient';
 
 const RECOUNT_MS = 1500;
 
@@ -9,7 +9,7 @@ const RECOUNT_MS = 1500;
  * signature, at most once per 1.5 s (the last change is always counted).
  */
 export function useDecideCount(): number {
-  const version = useDbVersion();
+  const version = useDataVersion();
   const [count, setCount] = useState(0);
   const last = useRef(0);
   useEffect(() => {

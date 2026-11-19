@@ -18,6 +18,21 @@ import {
 import { sectorOf, type Sector } from '@/config/sectors';
 import { buildInsights, type Insight } from './insights';
 import { buildPnl, type PnlModel, type StatementDoc } from './pnlModel';
+import type { Dividend } from '@/domain/tax/types';
+import {
+  buildBalance,
+  buildBridge,
+  buildDividends,
+  buildIdentity,
+  buildTurnover,
+  type BalanceModel,
+  type BridgeModel,
+  type DividendModel,
+  type IdentityModel,
+  type TurnoverModel,
+} from './wealthModel';
+import { buildExtras, type DashExtraInput, type ExtrasModel } from './extrasModel';
+import { buildDisposition } from './profileModel';
 
 /**
  * Everything the Dashboard draws (spec §6.2), built in one pure pass from the ledger. Chart values are plain numbers
@@ -40,7 +55,8 @@ export interface MonthlyBars {
   cumulative: number[];
 }
 
-export interface DashboardModel {
+/** ExtrasModel: yearly statements, cash flow, remittances and the investor profile (extrasModel.ts). */
+export interface DashboardModel extends ExtrasModel {
   /** No counted trade in this market at all (the page shows its empty state). */
   empty: boolean;
   /** Trades inside the filters. */
@@ -79,6 +95,16 @@ export interface DashboardModel {
   sankey: { nodes: { name: string }[]; links: { source: string; target: string; value: number }[] };
   /** Realized/unrealized P&L and trading behaviour, valued without network prices. */
   pnl: PnlModel;
+  /** #1 From money put in to what is held now (plus dividends). Null with nothing bought, sold or held. */
+  bridge: BridgeModel | null;
+  /** #2 Dividends received (offshore only). */
+  dividends: DividendModel;
+  /** #3 Month-end balance sheet from the Dime statements (offshore only, the whole account). */
+  balance: BalanceModel;
+  /** #8 Win rate, payoff, holding days of winners vs losers. */
+  identity: IdentityModel;
+  /** #8 Sales ÷ average capital in stocks, per year. */
+  turnover: TurnoverModel;
   insights: Insight[];
   /** Ticker → colour, the same in every chart (filled by the dashboard worker from the stored colours). */
   colors: Record<string, string>;
@@ -86,6 +112,19 @@ export interface DashboardModel {
 
 const TOP_MONTHLY = 8;
 export const OTHER = '__other__';
+
+/** The BOT rate on the latest FX note on or before `asOf` (null when none). */
+function lastFxNote(
+  docs: readonly Pick<SourceDocument, 'fxNote' | 'effectiveDate' | 'voidedBy'>[],
+  asOf: ISODate,
+): number | null {
+  let best: { date: ISODate; rate: number } | null = null;
+  for (const d of docs) {
+    if (d.voidedBy || !d.fxNote?.rate || !d.effectiveDate || d.effectiveDate > asOf) continue;
+    if (!best || d.effectiveDate > best.date) best = { date: d.effectiveDate, rate: Number(d.fxNote.rate) };
+  }
+  return best && best.rate > 0 ? best.rate : null;
+}
 export const SANKEY_IN = '__invested__';
 export const SANKEY_SOLD = '__sold__';
 export const SANKEY_HELD = '__held__';
@@ -206,6 +245,10 @@ export function buildDashboard(
   ledgerInput: (txs: readonly Transaction[]) => { transactions: readonly Transaction[]; splits?: readonly Split[] } = (
     txs,
   ) => ({ transactions: txs }),
+  /** The Tax page's dividend records (entered by hand or imported); statement estimates are added here. */
+  dividendRecords: readonly Dividend[] = [],
+  /** The Tax page's cash movements and a digest of its model (absent in sample mode). */
+  extra: DashExtraInput = {},
 ): DashboardModel {
   const scope = JSON.stringify([f.from, f.to, f.symbols, f.market, today]);
   const once = <T>(name: string, compute: () => T): T => {
@@ -277,8 +320,51 @@ export function buildDashboard(
     .map((d) => [d.effectiveDate!, Number(d.fxNote!.rate)] as [ISODate, number])
     .sort((a, b) => a[0].localeCompare(b[0]));
 
+  const asOf = f.to ?? today;
+  const pnl = buildPnl({
+    ledger,
+    trades,
+    docs,
+    currency,
+    months,
+    ...(f.from ? { from: f.from } : {}),
+    asOf,
+    sectorFor,
+  });
+  const avgFx = fxTotals.ccy === 0 ? null : fxTotals.thb / fxTotals.ccy;
+  const dividends = buildDividends({
+    manual: f.market === 'OFFSHORE' ? dividendRecords : [],
+    docs: f.market === 'OFFSHORE' ? docs : [],
+    currency,
+    // No buys in the period: the latest FX note up to the period's end, so THB dividends are not lost.
+    fallbackFx: avgFx ?? lastFxNote(docs, asOf),
+    ...(f.from ? { from: f.from } : {}),
+    to: asOf,
+    symbols: f.symbols,
+    costHeld: new Map(pnl.held.map((h) => [h.symbol, h.cost])),
+  });
+
   const dbi = once('dbi', () => dipBuyIndex(trades));
   const dca = once('dca', () => dcaConsistency(trades));
+  const identity = buildIdentity(pnl.sells);
+  // Holdings and cash are whole-account totals: with a ticker filter the capital line (filtered) is not comparable.
+  const balance = buildBalance(
+    f.market === 'OFFSHORE' ? docs : [],
+    f.symbols.length ? [] : series,
+    currency,
+    f.from,
+    asOf,
+  );
+  const turnover = buildTurnover(trades, amount, series, currency, asOf);
+  const disposition = once('disposition', () => {
+    const input = ledgerInput(upTo);
+    return buildDisposition({
+      trades: input.transactions,
+      splits: input.splits ?? [],
+      matches: ledger.matches,
+      ...(f.from ? { from: f.from } : {}),
+    });
+  });
 
   const model: Omit<DashboardModel, 'insights' | 'colors'> = {
     empty: inMarket.length === 0,
@@ -328,15 +414,33 @@ export function buildDashboard(
     sizes: once('sizes', () => tradeSizeHistogram(trades)),
     weekdays: once('weekdays', () => buysByWeekday(trades)),
     sankey: { nodes: nodeNames.map((name) => ({ name })), links },
-    pnl: buildPnl({
-      ledger,
+    pnl,
+    bridge: buildBridge({ trades, amount, currency, pnl, dividends }),
+    dividends,
+    balance,
+    identity,
+    turnover,
+    ...buildExtras({
       trades,
-      docs,
+      amount,
       currency,
-      months,
+      market: f.market,
+      symbols: f.symbols,
       ...(f.from ? { from: f.from } : {}),
-      asOf: f.to ?? today,
-      sectorFor,
+      asOf,
+      today,
+      bot: fxBot,
+      fallbackFx: avgFx,
+      pnl,
+      dividends,
+      balance,
+      turnover,
+      identity,
+      dca,
+      dbi: dbi.overall,
+      concentration: conc,
+      disposition,
+      extra,
     }),
   };
   return { ...model, insights: buildInsights(model, trades, today), colors: {} };

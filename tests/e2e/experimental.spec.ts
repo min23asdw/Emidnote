@@ -44,7 +44,7 @@ test('fetches weekly prices only after consent and draws the three performance c
   await page.getByTestId('exp-consent').check();
   await run.click();
   await expect(page.getByTestId('exp-risk')).toBeVisible({ timeout: 30_000 });
-  const charts = ['twr', 'equity', 'stack', 'yearly', 'drawdown', 'path', 'contrib', 'hindsight', 'timing', 'beta'];
+  const charts = ['twr', 'equity', 'stack', 'yearly', 'drawdown', 'path', 'contrib', 'hindsight', 'timing', 'beta', 'corr', 'chase', 'rr'];
   for (const id of charts.map((c) => `exp-${c}`)) {
     await expect(page.getByTestId(`widget-${id}`)).toBeVisible({ timeout: 30_000 });
   }

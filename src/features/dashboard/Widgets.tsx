@@ -3,6 +3,11 @@ import { useChartTheme } from './charts/theme';
 import type { DashboardModel } from './model';
 import { CapitalWidget, FeesWidget, FxWidget, MonthlySellWidget, MonthlyWidget } from './widgets/flow';
 import { HeatmapWidget } from './widgets/heatmap';
+import { CostDragWidget, IncomeWidget } from './widgets/statements';
+import { CashFlowWidget, RemitWidget } from './widgets/cashflow';
+import { DispositionWidget, ProfileWidget } from './widgets/profile';
+import { BalanceWidget, DividendWidget, IdentityWidget, TurnoverWidget } from './widgets/wealth';
+import { BridgeWidget } from './widgets/bridge';
 import { BreakdownWidget, SankeyWidget, TimelineWidget, TreemapWidget } from './widgets/portfolio';
 import { DbiWidget, DcaWidget, SizesWidget, WeekdayWidget } from './widgets/behaviour';
 import {
@@ -32,6 +37,12 @@ export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th'
         <MonthlySellWidget {...p} />
       </div>
       <TimelineWidget {...p} />
+      <BridgeWidget {...p} />
+      <BalanceWidget {...p} />
+      <IncomeWidget {...p} />
+      <CostDragWidget {...p} />
+      <CashFlowWidget {...p} />
+      <RemitWidget {...p} />
       <TickerPnlWidget {...p} />
       <BreakdownWidget {...p} />
       <ThemeReturnWidget {...p} />
@@ -42,6 +53,10 @@ export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th'
         <MonthlyRealizedWidget {...p} />
         <ActivityWidget {...p} />
       </div>
+      <IdentityWidget {...p} />
+      <TurnoverWidget {...p} />
+      <DispositionWidget {...p} />
+      <ProfileWidget {...p} />
       <SellScatterWidget {...p} />
       <HoldPeriodWidget {...p} />
       <SizesWidget {...p} />
@@ -52,6 +67,7 @@ export default function Widgets({ m, locale }: { m: DashboardModel; locale: 'th'
       <FeesWidget {...p} />
       <FxWidget {...p} />
       <CapitalWidget {...p} />
+      <DividendWidget {...p} />
       <SankeyWidget {...p} />
     </div>
   );

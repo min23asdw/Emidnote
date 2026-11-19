@@ -263,26 +263,14 @@
           "Positions / Lots / Realized",
           "Holdings, cost lots (FIFO: oldest lot sold first) and realized gain per sale. Buy fees are part of the cost; the THB gain is split into the share-price part and the exchange-rate part."
         ],
-        [
-          "Checks",
-          "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."
-        ],
-        [
-          "Raw",
-          "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."
-        ],
+        ["Checks", "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."],
+        ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
         [
           "Effective price",
           "Gross ÷ units. The printed price is rounded to 2 places, so it is not used in calculations."
         ],
-        [
-          "Implied FX",
-          "Gross (THB) ÷ gross (USD) of that row."
-        ],
-        [
-          "Date",
-          "The document's Effective Date, dd/mm/yyyy (Gregorian)."
-        ]
+        ["Implied FX", "Gross (THB) ÷ gross (USD) of that row."],
+        ["Date", "The document's Effective Date, dd/mm/yyyy (Gregorian)."]
       ],
       "label": "Export:",
       "excelHint": "Excel of every row (uncounted rows struck through) with a per-file summary",
@@ -710,15 +698,7 @@
     "viewChart": "View as chart",
     "png": "Download as PNG",
     "other": "Other",
-    "weekdays": [
-      "Mon",
-      "Tue",
-      "Wed",
-      "Thu",
-      "Fri",
-      "Sat",
-      "Sun"
-    ],
+    "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     "filters": {
       "range": "Period",
       "all": "All",
@@ -766,7 +746,9 @@
       "noFx": "No offshore buys in this period",
       "dbi": "Buy a ticker at least twice to measure dip buying",
       "dca": "Needs a ticker bought on 3+ different days",
-      "noSells": "No sales in this period"
+      "noSells": "No sales in this period",
+      "noDividends": "No dividends in this period (enter them on the Tax page, or import monthly statements)",
+      "noStatements": "No monthly statements with account totals in this period"
     },
     "heatmap": {
       "title": "Buying calendar",
@@ -970,6 +952,175 @@
         "title": "Trades per month",
         "info": "Number of buys and sales each month."
       }
+    },
+    "bridge": {
+      "title": "From money in to value now",
+      "info": "Waterfall: money bought, minus sale proceeds, plus realized and unrealized profit, gives the value held at the end; then dividends minus withholding. \"Opening/other\" is what was held before the period (or reward shares). Fees ({{fees}}) are already inside cost and proceeds.",
+      "opening": "Opening/other",
+      "bought": "Bought",
+      "sold": "Sold",
+      "realized": "Realized",
+      "unrealized": "Unrealized",
+      "held": "Value held",
+      "divGross": "Dividends",
+      "wht": "Withholding",
+      "total": "Total"
+    },
+    "div": {
+      "title": "Dividends",
+      "info": "Dividends per month: the red frame is the gross amount, the green fill is what you actually received, and the hatched gap left is the tax withheld. The line is the net running total. From the Tax page records plus estimates from the statements' dividend running total.",
+      "estimated": "Some months are estimated from the statements (15% withholding assumed).",
+      "gross": "Gross",
+      "wht": "Withholding",
+      "net": "Net",
+      "cumulative": "Cumulative net",
+      "yoc": "yield on cost",
+      "summary": "Gross {{gross}} · net {{net}} · 12-month yield on cost {{ttm}}"
+    },
+    "balance": {
+      "title": "Month-end balance sheet",
+      "info": "From each Dime monthly statement (the whole account): stocks at market and cash left in the account, against the net money put into stocks (buys − sale proceeds).",
+      "holdings": "Stocks",
+      "cash": "Cash",
+      "capital": "Net capital in"
+    },
+    "identity": {
+      "title": "Trading habits",
+      "info": "Over the sales in this period (FIFO): how often a sale made money, the average win vs loss, and how many days winners and losers were held. Holding losers much longer than winners is the disposition effect.",
+      "winRate": "Win rate",
+      "avgWin": "Avg win",
+      "avgLoss": "Avg loss",
+      "payoff": "Payoff (win ÷ loss)",
+      "profitFactor": "Profit factor",
+      "winners": "Winners ({{n}})",
+      "losers": "Losers ({{n}})",
+      "days": "Days held",
+      "box": "min {{min}} · Q1 {{q1}} · median {{med}} · Q3 {{q3}} · max {{max}} days"
+    },
+    "turnover": {
+      "title": "Turnover per year",
+      "info": "Sales in the year ÷ the average month-end net capital in stocks. 1× means the whole portfolio was sold once in the year.",
+      "year": "Year",
+      "sold": "Sold",
+      "capital": "Avg capital",
+      "ratio": "Turnover"
+    },
+    "income": {
+      "title": "Yearly income statement",
+      "info": "Per year: realized gains (after fees), gross dividends and interest on the right; losses, US withholding and estimated Thai tax on the left. The diamond is the net. Fees are listed for reference only (already inside the gain). Thai tax and interest: whole offshore account, no ticker filter, only for years fully in the period.",
+      "noTax": "No Thai tax figure here (Thai market, ticker filter or no Tax page data).",
+      "year": "Year",
+      "gain": "Realized gain",
+      "loss": "Realized loss",
+      "dividends": "Dividends",
+      "interest": "Interest",
+      "fees": "Fees (in gain)",
+      "wht": "US withholding",
+      "thaiTax": "Thai tax (est.)",
+      "net": "Net"
+    },
+    "costDrag": {
+      "title": "Cost drag per year",
+      "info": "What fees, the FX spread (your rate vs the BOT rate on the note) and taxes took each year (all fees of the year; Thai tax only for years fully in the period). The % on each bar is the total ÷ the average month-end capital in stocks.",
+      "fees": "Fees",
+      "fxSpread": "FX spread",
+      "wht": "US withholding",
+      "thaiTax": "Thai tax (est.)",
+      "total": "Total",
+      "capital": "Avg capital",
+      "pct": "% of capital"
+    },
+    "cashflow": {
+      "title": "Monthly cash flow",
+      "info": "Money in (deposits, sale proceeds, dividends) above zero, money out (buys, withdrawals, money brought to Thailand) below. The lower panel is idle cash: cash ÷ (cash + holdings) from the monthly statements.",
+      "noMovements": "No deposits or withdrawals recorded (add them on the Tax page).",
+      "deposits": "Deposits",
+      "sales": "Sales",
+      "dividends": "Dividends",
+      "buys": "Buys",
+      "withdrawals": "Withdrawals",
+      "remitted": "Brought to Thailand",
+      "idle": "Idle cash"
+    },
+    "remit": {
+      "title": "Brought home vs still abroad",
+      "info": "Cumulative money brought into Thailand, split by the Tax page's allocator pools (3 months or fewer: one bar of the shares), and what is still abroad. The latent tax is an estimate: the Thai tax if everything abroad were brought home today, using this year's tax settings.",
+      "empty": "No remittances or Tax page data (offshore only)",
+      "wholeOnly": "Whole offshore account only: clear the ticker filter",
+      "estimate": "estimate",
+      "abroadExempt": "Abroad, tax-free",
+      "abroadIncome": "Abroad, taxable",
+      "latent": "Tax if brought home today",
+      "pool": {
+        "PRE2024": "Before 2024",
+        "PRINCIPAL": "Principal",
+        "DIV": "Dividends",
+        "GAIN": "Gains",
+        "INTEREST": "Interest"
+      }
+    },
+    "disposition": {
+      "title": "Disposition effect",
+      "info": "Odean (1998): on each sale day, PGR = gains sold ÷ (gains sold + gains held), PLR = the same for losses. PGR well above PLR means winners are sold too early and losers kept. Each ticker counts once per sale day (sold lots netted). Held positions are priced at their last trade.",
+      "pgr": "Gains taken (PGR)",
+      "plr": "Losses taken (PLR)",
+      "realized": "Sold",
+      "paper": "Held",
+      "n": "{{days}} sale days",
+      "bias": "Sells winners sooner than losers",
+      "reverse": "Cuts losers sooner than winners",
+      "neutral": "No clear bias"
+    },
+    "profile": {
+      "title": "Investor profile",
+      "info": "Each score on its own scale; the darker band is the typical range (a rule of thumb, not advice). Tags show scores outside it.",
+      "days": "{{n}} days",
+      "typical": "Typical",
+      "value": "Value",
+      "band": {
+        "low": "Low",
+        "mid": "Typical",
+        "high": "High"
+      },
+      "metric": {
+        "dca": "DCA score",
+        "dbi": "Dip-buy index",
+        "turnover": "Turnover / yr",
+        "hold": "Median hold",
+        "effN": "Effective N",
+        "winRate": "Win rate",
+        "disposition": "PGR − PLR"
+      },
+      "tag": {
+        "dca": {
+          "low": "Irregular buyer",
+          "high": "Steady DCA"
+        },
+        "dbi": {
+          "low": "Buys on strength",
+          "high": "Dip buyer"
+        },
+        "turnover": {
+          "low": "Buy and hold",
+          "high": "Active trader"
+        },
+        "hold": {
+          "low": "Short holds",
+          "high": "Long holds"
+        },
+        "effN": {
+          "low": "Concentrated",
+          "high": "Diversified"
+        },
+        "winRate": {
+          "low": "Few winning sales",
+          "high": "Many winning sales"
+        },
+        "disposition": {
+          "low": "Cuts losses",
+          "high": "Holds losers"
+        }
+      }
     }
   },
   "vault": {
@@ -1114,7 +1265,9 @@
       "maxDd": "Worst drop",
       "vol": "Volatility/yr",
       "beta": "Beta (vs QQQ)",
-      "note": "TWR in baht over the whole period. Per year shows after 1+ year of data. Volatility = std. dev. of weekly returns × √52. Beta 1.3 = a 1% QQQ move tends to bring ~1.3% in the portfolio."
+      "note": "TWR in baht over the whole period. Per year shows after 1+ year of data. Volatility = std. dev. of weekly returns × √52. Beta 1.3 = a 1% QQQ move tends to bring ~1.3% in the portfolio.",
+      "xirr": "XIRR (money-weighted)",
+      "xirrNote": "XIRR is the annual return on the money you actually put in (it counts when and how much you added or took out); TWR/CAGR remove those flows. XIRR below CAGR means your timing of top-ups cost you. Shown after more than a year of data."
     },
     "yearly": {
       "title": "Return by calendar year",
@@ -1152,11 +1305,61 @@
       "badge": "Beat QQQ in {{n}} of buys · {{m}} of the money",
       "info": "One dot per buy: the ticker's return over the next {{weeks}} weeks minus QQQ's (USD, split-adjusted). Above 0 = beat the index. Dot size = amount."
     },
+    "corr": {
+      "title": "How the biggest holdings move together",
+      "info": "Correlation of weekly returns (USD, split-adjusted) between the top 10 holdings by average weight (over the whole period, 0 while not held). Blue = move opposite, orange = move together; each cell shows the number. Blank = under 12 shared weeks. Effective N = (Σ weight × volatility)² ÷ portfolio variance: the number of equal, unrelated holdings that would be as diversified. Compare with 1/HHI, which counts holdings by weight only.",
+      "empty": "Needs at least 2 holdings with about 2 months of prices",
+      "few": "Under 12 shared weeks",
+      "badge": "Effective N {{n}} · by weight only {{m}}"
+    },
+    "chase": {
+      "title": "Chasing or buying dips",
+      "info": "Each buy's price return over the {{weeks}} weeks before it (weekly prices, USD, split-adjusted), in 5% steps. Solid = bought after a fall, hatched = after a rise. Counts buys, not money.",
+      "empty": "Needs buys with {{weeks}}+ weeks of prices before them",
+      "dip": "After a fall",
+      "rise": "After a rise",
+      "range": "Prior return",
+      "count": "Buys",
+      "badge": "{{n}} buys · {{up}} after a rise · median {{med}}"
+    },
+    "rr": {
+      "title": "Risk vs return per ticker",
+      "info": "Each ticker over the time you held it (first buy to last sale, or to today): x = annualised volatility of weekly returns, y = return per year in THB (price and baht move). Dot size = average weight. Diamond = whole portfolio, triangle = QQQ. Needs 26+ weeks held. Log scale: equal gains and losses in ratio sit equally far from 0% (zero volatility hidden).",
+      "empty": "Needs a ticker held for 26+ weeks",
+      "log": "Log scale",
+      "tickers": "Tickers",
+      "vol": "Volatility / yr",
+      "ret": "Return / yr",
+      "weight": "Weight",
+      "weeks": "Weeks"
+    },
     "beta": {
       "title": "How closely the portfolio follows the Nasdaq",
       "empty": "Needs at least 8 weeks of data",
       "badge": "Beta {{beta}} · R² {{r2}}",
       "info": "One dot per week: QQQ return across, portfolio up (both in baht). Slope = beta (> 1 = swings harder than the market); R² near 1 = moves mostly with the Nasdaq."
+    },
+    "grid": {
+      "title": "Monthly returns",
+      "year": "Year",
+      "info": "Time-weighted return (TWR) in THB, chained from weekly returns; each week counts in the month of its Monday. Blank cells are months with nothing held. Green is up, orange is down; every cell is labelled."
+    },
+    "fxSplit": {
+      "title": "Stock gains vs currency",
+      "price": "Stock price (USD)",
+      "fx": "Baht move",
+      "total": "Total (THB)",
+      "info": "Each year's THB return split in two: the stocks' move in USD and the effect of USD/THB (currency part = total − price, so the two add up exactly). A weaker baht makes the currency part positive."
+    },
+    "conc": {
+      "title": "Concentration over time",
+      "top1": "Largest holding",
+      "top5": "Top 5",
+      "leader": "Largest (ticker)",
+      "held": "Tickers held",
+      "week": "Week",
+      "count": "{{n}} tickers held",
+      "info": "Share of portfolio value in the largest holding and the five largest, week by week (market prices). A rising line means the portfolio leans on fewer stocks."
     }
   },
   "pwa": {

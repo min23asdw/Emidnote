@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import Decimal from 'decimal.js';
 import type { EmidDB } from '@/db/dexie';
+import { bumpDataRev } from '@/db/dataRev';
 import type { DecStr, ISODate } from '@/domain/types';
 import { whtRateOf } from '@/domain/tax/ftc';
 import { NUM } from './fmt';
@@ -248,6 +249,7 @@ export async function readTaxRecords(db: EmidDB): Promise<{
 
 export async function saveMovement(db: EmidDB, m: CashMovement): Promise<void> {
   await db.cash.put(movementRecord(m));
+  await bumpDataRev(db);
 }
 
 export async function deleteMovement(db: EmidDB, id: string): Promise<void> {
@@ -259,14 +261,18 @@ export async function deleteMovement(db: EmidDB, id: string): Promise<void> {
       await db.kv.put({ key: TAX_SETTINGS_KEY, value: { ...s, manual } });
     }
   });
+  await bumpDataRev(db);
 }
 
 export async function saveDividend(db: EmidDB, d: Omit<Dividend, 'whtRate' | 'netUSD'>): Promise<void> {
   await db.dividends.put(dividendRecord(d));
+  // An edit keeps the row count: the Dashboard's signature (useDbVersion) follows the data revision instead.
+  await bumpDataRev(db);
 }
 
 export async function deleteDividend(db: EmidDB, id: string): Promise<void> {
   await db.dividends.delete(id);
+  await bumpDataRev(db);
 }
 
 export async function saveTaxYear(db: EmidDB, y: TaxYear): Promise<void> {
