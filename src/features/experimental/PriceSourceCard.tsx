@@ -1,13 +1,16 @@
 import { useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, CircleCheck, Clock, Eye, EyeOff, KeyRound, RefreshCw, Trash2, TriangleAlert } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/formatDate';
 import { clearPriceCache, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
 import { readMassiveKey, writeMassiveKey } from './massive';
-import { startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
+import { countPrices } from './priceStore';
+import { cancelPerfJob, startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
 
 interface PriceSourceCardProps {
   status: PerfStatus;
@@ -31,6 +34,9 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   const [massiveKey, setMassiveKey] = useState(readMassiveKey);
   const [agreed, setAgreed] = useState(readConsent);
   const [open, setOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  // Follows the store live: turns on as a fetch writes the first series, off once they are cleared.
+  const stored = useLiveQuery(countPrices) ?? 0;
   const loading = status.kind === 'loading';
   if (loading && open) setOpen(false);
 
@@ -47,10 +53,37 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
     if (ledger) void startPerfJob(ledger, apiKey.trim(), today);
   };
 
+  // Back to the set-up face at once: the drawn charts came from the prices just deleted.
+  const clear = async () => {
+    setConfirmClear(false);
+    await clearPriceCache();
+    cancelPerfJob();
+  };
+  // The prices took many minutes of rate-limited requests to fetch: deleting them asks first.
   const clearButton = (
-    <Button variant="ghost" size="sm" className="text-danger hover:bg-danger/10" onClick={() => void clearPriceCache()}>
-      <Trash2 className="size-4" aria-hidden /> {t('exp.clearCache')}
-    </Button>
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-danger hover:bg-danger/10"
+        disabled={stored === 0}
+        onClick={() => setConfirmClear(true)}
+        data-testid="exp-clear"
+      >
+        <Trash2 className="size-4" aria-hidden /> {t('exp.clearCache')}
+      </Button>
+      <Dialog open={confirmClear} onOpenChange={setConfirmClear} title={t('exp.clearConfirm.title')}>
+        <p className="text-sm">{t('exp.clearConfirm.body')}</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <Button variant="ghost" onClick={() => setConfirmClear(false)} data-testid="exp-clear-cancel">
+            {t('exp.clearConfirm.cancel')}
+          </Button>
+          <Button variant="danger" onClick={() => void clear()} data-testid="exp-clear-confirm">
+            <Trash2 className="size-4" aria-hidden /> {t('exp.clearConfirm.confirm')}
+          </Button>
+        </div>
+      </Dialog>
+    </>
   );
 
   const keyAndConsent = (
@@ -97,6 +130,8 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
   if (settled && ready.result) {
     const r = ready.result;
     const last = r.weeks[r.weeks.length - 1];
+    // Every held ticker and benchmark already reaches this week: an update would ask for nothing.
+    const upToDate = !ready.stale;
     return (
       <Card className={cn('overflow-hidden p-0', loading && 'hidden')} data-testid="exp-source">
         <div className="flex flex-wrap items-center gap-3 p-4">
@@ -116,8 +151,15 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
               {` · ${ready.fromStore ? t('exp.card.noNetwork') : t('exp.card.usedNetwork', { count: ready.requests })}`}
             </p>
           </div>
-          <Button className="w-full sm:w-auto" disabled={!canRun} onClick={run} data-testid="exp-run">
-            <RefreshCw className="size-4" aria-hidden /> {t('exp.update')}
+          <Button
+            className="w-full sm:w-auto"
+            variant={upToDate ? 'secondary' : 'primary'}
+            disabled={!canRun || upToDate}
+            onClick={run}
+            data-testid="exp-run"
+          >
+            {upToDate ? <CircleCheck className="size-4" aria-hidden /> : <RefreshCw className="size-4" aria-hidden />}
+            {t(upToDate ? 'exp.upToDate' : 'exp.update')}
           </Button>
         </div>
         {ready.stale && <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs">{staleNote}</p>}

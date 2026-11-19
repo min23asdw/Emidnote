@@ -40,6 +40,8 @@ test('fetches weekly prices only after consent and draws the three performance c
   await page.getByTestId('exp-api-key').fill('test-key');
   await expect(run).toBeDisabled();
   expect(asked).toEqual([]);
+  // Nothing stored yet: nothing to clear.
+  await expect(page.getByTestId('exp-clear')).toBeDisabled();
 
   await page.getByTestId('exp-consent').check();
   await run.click();
@@ -59,17 +61,10 @@ test('fetches weekly prices only after consent and draws the three performance c
   // Done: the key and consent fold away by themselves, "update prices" stays.
   await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
 
-  // Opened again and run: they fold again once the fetch is over.
-  await page.getByTestId('exp-key-toggle').click();
-  await expect(page.getByTestId('exp-api-key')).toBeVisible();
+  // Every series reaches this week: nothing to update, and the button says so instead of looking pressable.
+  await expect(run).toBeDisabled();
+  await expect(run).toHaveText('ราคาล่าสุดแล้ว');
   const before = asked.length;
-  await run.click();
-  await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
-  // Stored in IndexedDB and fresh today: that second run asked nothing.
-  expect(asked.length).toBe(before);
-  await run.click();
-  await expect(page.getByTestId('widget-exp-stack')).toBeVisible();
-  expect(asked.length).toBe(before);
 
   // Coming back after a reload: the charts are drawn from the stored prices at once, with no request and no click.
   await page.reload();
@@ -77,10 +72,24 @@ test('fetches weekly prices only after consent and draws the three performance c
   await expect(page.getByTestId('widget-exp-twr')).toBeVisible();
   // Set up already: the key and consent are folded away behind the settings button, the update button stays.
   await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
-  await expect(run).toHaveText('อัปเดตราคา');
+  await expect(run).toHaveText('ราคาล่าสุดแล้ว');
+  await expect(run).toBeDisabled();
   await page.getByTestId('exp-key-toggle').click();
   await expect(page.getByTestId('exp-consent')).toBeChecked();
   expect(asked.length).toBe(before);
+
+  // Clearing asks first: cancelling keeps everything.
+  await page.getByTestId('exp-clear').click();
+  await page.getByTestId('exp-clear-cancel').click();
+  await expect(page.getByTestId('exp-clear-confirm')).toHaveCount(0);
+  await expect(page.getByTestId('widget-exp-twr')).toBeVisible();
+  // Confirmed: the charts go at once, without a reload.
+  await page.getByTestId('exp-clear').click();
+  await page.getByTestId('exp-clear-confirm').click();
+  await expect(page.getByTestId('widget-exp-twr')).toHaveCount(0);
+  await expect(run).toHaveText('ดึงราคาและวาดกราฟ');
+  await expect(run).toBeEnabled();
+  await expect(page.getByTestId('exp-clear')).toBeDisabled();
 });
 
 test('keeps fetching on other pages, with a progress pill that leads back to the charts', async ({ page }) => {

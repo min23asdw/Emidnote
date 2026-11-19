@@ -86,6 +86,8 @@ test('filters: currency, period and ticker; widgets show their empty states', as
   await page.getByRole('button', { name: 'KO', exact: true }).click();
   await page.getByRole('button', { name: 'เสร็จ' }).click();
   await expect(page.getByTestId('kpi-tickers')).toHaveText('1');
+  // Below the fold: charts off screen catch up with the filters when they scroll into view.
+  await page.locator('[data-tile=timeline]').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('timeline-rows').locator('li')).toHaveCount(1);
 
   // a custom range with no trades

@@ -977,10 +977,11 @@
     },
     "balance": {
       "title": "Month-end balance sheet",
-      "info": "From each Dime monthly statement (the whole account): stocks at market and cash left in the account, against the net money put into stocks (buys − sale proceeds).",
+      "info": "From each Dime monthly statement (the whole account): stocks at market and cash left in the account, against the net money put into stocks (buys − sale proceeds). The last point after the latest statement uses the prices from the Experimental page; its cash is the latest statement's cash moved by the trades and transfers since (dividends not counted).",
       "holdings": "Stocks",
       "cash": "Cash",
-      "capital": "Net capital in"
+      "capital": "Net capital in",
+      "live": "Last point: prices at {{date}} from API"
     },
     "identity": {
       "title": "Trading habits",
@@ -1230,10 +1231,17 @@
     "consent": "I agree to send about {{n}} tickers to Twelve Data for past prices (and only dates to Massive, if its key is set)",
     "run": "Fetch prices and draw",
     "update": "Update prices",
+    "upToDate": "Prices up to date",
     "fromStore": "Drawn from stored prices (no network used).",
     "stale": "{{count}} tickers need newer weeks; “Update prices” takes about {{min}} min.",
     "cancel": "Stop",
     "clearCache": "Clear stored prices",
+    "clearConfirm": {
+      "title": "Delete all stored prices?",
+      "body": "Every price history fetched on this device will be deleted. Seeing the charts again means fetching everything again, which takes a long time under the Twelve Data quota, and the Dashboard goes back to statement prices. Your API keys are kept.",
+      "cancel": "Cancel",
+      "confirm": "Delete prices"
+    },
     "progress": "{{done}}/{{total}} fetched · fetching {{symbol}}",
     "waiting": "waiting {{s}} s for the rate limit",
     "noTrades": "No offshore trades yet",

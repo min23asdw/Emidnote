@@ -8,6 +8,7 @@ import {
   chartHeight,
   compact,
   currencySymbol,
+  dayLabel,
   money,
   monthLabel,
   pct,
@@ -15,6 +16,7 @@ import {
   tooltipStyle,
 } from '../fmt';
 import type { WidgetProps } from './types';
+import { Badge } from '@/components/ui/badge';
 
 /**
  * The portfolio read as personal financial statements (model `bridge`, `dividends`, `balance`, `identity`,
@@ -145,13 +147,23 @@ export function DividendWidget({ m, theme, locale, phone }: WidgetProps) {
   );
 }
 
-/** #3 Month-end balance sheet from the statements: holdings and cash stacked, net capital put in as a line. */
+/**
+ * #3 Month-end balance sheet from the statements: holdings and cash stacked, net capital put in as a line. With
+ * prices fetched on the Experimental page newer than the last statement, one more point at that close ends it (shaded
+ * and badged "from API").
+ */
 export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
   const sym = currencySymbol(m.currency);
   const b = m.balance;
-  const option = useMemo(
-    () => ({
+  const live = b.live;
+  const labels = useMemo(
+    () => [...b.dates.map((x) => monthLabel(x.slice(0, 7), locale)), ...(live ? [dayLabel(live.date, locale)] : [])],
+    [b.dates, live, locale],
+  );
+  const option = useMemo(() => {
+    const withLive = <T,>(xs: T[], v: T) => (live ? [...xs, v] : xs);
+    return {
       tooltip: {
         ...tooltipStyle(theme),
         trigger: 'axis',
@@ -159,12 +171,7 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
       },
       legend: { top: 0, textStyle: { color: theme.fg } },
       grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-      xAxis: {
-        type: 'category',
-        data: b.dates.map((x) => monthLabel(x.slice(0, 7), locale)),
-        boundaryGap: false,
-        ...axisStyle(theme),
-      },
+      xAxis: { type: 'category', data: labels, boundaryGap: false, ...axisStyle(theme) },
       yAxis: { type: 'value', ...axisStyle(theme), axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)) },
       series: [
         {
@@ -172,17 +179,27 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
           type: 'line',
           stack: 'bs',
           areaStyle: { opacity: 0.5 },
-          data: b.holdings,
+          data: withLive(b.holdings, live?.holdings ?? 0),
           showSymbol: false,
           itemStyle: { color: theme.primary },
           lineStyle: { color: theme.primary },
+          ...(live && labels.length > 1
+            ? {
+                markArea: {
+                  silent: true,
+                  itemStyle: { color: theme.muted, opacity: 0.12 },
+                  label: { show: true, position: 'insideTop', color: theme.muted, formatter: 'API' },
+                  data: [[{ xAxis: labels.length - 2 }, { xAxis: labels.length - 1 }]],
+                },
+              }
+            : {}),
         },
         {
           name: t('dash.balance.cash'),
           type: 'line',
           stack: 'bs',
           areaStyle: { opacity: 0.5 },
-          data: b.cash,
+          data: withLive(b.cash, live?.cash ?? 0),
           showSymbol: false,
           itemStyle: { color: theme.accent },
           lineStyle: { color: theme.accent },
@@ -190,29 +207,47 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
         {
           name: t('dash.balance.capital'),
           type: 'line',
-          data: b.capital,
+          data: withLive(b.capital, live?.capital ?? null),
           showSymbol: false,
           itemStyle: { color: theme.fg },
           lineStyle: { color: theme.fg, type: 'dashed', width: 2 },
         },
       ],
-    }),
-    [b, theme, locale, sym, t],
-  );
+    };
+  }, [b, live, labels, theme, locale, sym, t]);
   return (
     <ChartCard
       id="balance"
       title={t('dash.balance.title')}
       info={t('dash.balance.info')}
+      extra={
+        live && (
+          <Badge tone="info" data-testid="balance-live">
+            {t('dash.balance.live', { date: dayLabel(live.date, locale) })}
+          </Badge>
+        )
+      }
       empty={b.dates.length === 0 ? t('dash.empty.noStatements') : null}
       table={() => ({
         columns: [t('dash.col.date'), t('dash.balance.holdings'), t('dash.balance.cash'), t('dash.balance.capital')],
-        rows: b.dates.map((x, i) => [
-          x,
-          money(b.holdings[i]!, locale),
-          money(b.cash[i]!, locale),
-          b.capital[i] === null ? '–' : money(b.capital[i]!, locale),
-        ]),
+        rows: [
+          ...b.dates.map((x, i) => [
+            x,
+            money(b.holdings[i]!, locale),
+            money(b.cash[i]!, locale),
+            b.capital[i] === null ? '–' : money(b.capital[i]!, locale),
+          ]),
+          ...(live
+            ? [
+                [
+                  `${live.date} (API)`,
+                  money(live.holdings, locale),
+                  money(live.cash, locale),
+                  live.capital === null ? '–' : money(live.capital, locale),
+                ],
+              ]
+            : []),
+        ],
       })}
     >
       {(ref) => (

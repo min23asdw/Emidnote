@@ -65,10 +65,10 @@ export interface CashFlowInput {
   fallbackFx: number | null;
 }
 
-type FlowKey = 'deposits' | 'sales' | 'dividends' | 'buys' | 'withdrawals' | 'remitted';
+export type FlowKey = 'deposits' | 'sales' | 'dividends' | 'buys' | 'withdrawals' | 'remitted';
 
 /** USD-side movements only: THB-side rows (Dime! Save) never touch the offshore account. */
-function flowOf(m: CashMovement): FlowKey | null {
+export function flowOf(m: CashMovement): FlowKey | null {
   if (m.kind === 'THB_TO_USD' || m.kind === 'DEPOSIT_USD') return 'deposits';
   if (m.kind === 'USD_TO_THB') return m.isRemittanceToThailand ? 'remitted' : 'withdrawals';
   if (m.kind === 'WITHDRAW_USD') return 'withdrawals';

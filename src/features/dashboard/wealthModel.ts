@@ -49,6 +49,17 @@ export interface BalanceModel {
   cash: number[];
   /** Net money put into stocks (buys − sale proceeds) as of each statement; null before the first trade. */
   capital: (number | null)[];
+  /** A point after the last statement, priced at the closes fetched on the Experimental page; null without them. */
+  live: LiveBalance | null;
+}
+
+export interface LiveBalance {
+  /** The market close the holdings are priced at. */
+  date: ISODate;
+  holdings: number;
+  /** The last statement's cash moved by the trades and transfers since (dividends since are not counted). */
+  cash: number;
+  capital: number | null;
 }
 
 /** [min, Q1, median, Q3, max] of holding days. */
@@ -270,6 +281,37 @@ export function buildBalance(
     holdings: rows.map((s) => (Number(s.totalUSD) - num(s.cashUSD)) * fx(s)),
     cash: rows.map((s) => num(s.cashUSD) * fx(s)),
     capital: rows.map((s) => capitalAt(series, s.asOf, currency)),
+    live: null,
+  };
+}
+
+export interface LiveBalanceInput {
+  balance: BalanceModel;
+  /** Held positions now, valued with the newest price each has. */
+  held: readonly Pick<PnlModel['held'][number], 'value'>[];
+  /** The oldest market close used for those positions; null when none came from the Experimental page. */
+  marketAsOf: ISODate | null;
+  /** Money into (+) and out of (−) the account's cash, dated: sales, buys, deposits, withdrawals. */
+  flows: readonly { date: ISODate; value: number }[];
+  series: readonly InvestedPoint[];
+  currency: Ccy;
+}
+
+/**
+ * The balance sheet's end pushed past the last statement to the market close: holdings at that price, cash from the
+ * last statement plus what moved since. Only when the market close is newer than the statement.
+ */
+export function liveBalance(p: LiveBalanceInput): LiveBalance | null {
+  const last = p.balance.dates.at(-1);
+  if (!last || !p.marketAsOf || p.marketAsOf <= last) return null;
+  const date = p.marketAsOf;
+  const moved = sum(p.flows.filter((f) => f.date > last && f.date <= date).map((f) => f.value));
+  return {
+    date,
+    holdings: sum(p.held.map((h) => h.value)),
+    // Money from a transfer not imported yet would show as negative cash: there is none less than nothing.
+    cash: Math.max(0, (p.balance.cash.at(-1) ?? 0) + moved),
+    capital: capitalAt(p.series, date, p.currency),
   };
 }
 

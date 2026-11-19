@@ -25,6 +25,7 @@ import {
   buildDividends,
   buildIdentity,
   buildTurnover,
+  liveBalance,
   type BalanceModel,
   type BridgeModel,
   type DividendModel,
@@ -33,6 +34,8 @@ import {
 } from './wealthModel';
 import { buildExtras, type DashExtraInput, type ExtrasModel } from './extrasModel';
 import { buildDisposition } from './profileModel';
+import { flowOf } from './cashModel';
+import { movementAmount } from './yearlyModel';
 
 /**
  * Everything the Dashboard draws (spec §6.2), built in one pure pass from the ledger. Chart values are plain numbers
@@ -349,13 +352,27 @@ export function buildDashboard(
   const dca = once('dca', () => dcaConsistency(trades));
   const identity = buildIdentity(pnl.sells);
   // Holdings and cash are whole-account totals: with a ticker filter the capital line (filtered) is not comparable.
-  const balance = buildBalance(
+  const sheet = buildBalance(
     f.market === 'OFFSHORE' ? docs : [],
     f.symbols.length ? [] : series,
     currency,
     f.from,
     asOf,
   );
+  // Holdings are only the whole account without a ticker filter, so only then does a live end point add up.
+  const balance: BalanceModel = f.symbols.length
+    ? sheet
+    : {
+        ...sheet,
+        live: liveBalance({
+          balance: sheet,
+          held: pnl.held,
+          marketAsOf: pnl.prices.marketAsOf,
+          flows: cashFlows(trades, amount, extra.movements ?? [], currency, avgFx),
+          series,
+          currency,
+        }),
+      };
   const turnover = buildTurnover(trades, amount, series, currency, asOf);
   const disposition = once('disposition', () => {
     const input = ledgerInput(upTo);
@@ -445,4 +462,26 @@ export function buildDashboard(
     }),
   };
   return { ...model, insights: buildInsights(model, trades, today), colors: {} };
+}
+
+/** Sales and deposits in, buys and transfers out: what moves the account's cash between statements. */
+function cashFlows(
+  trades: readonly Transaction[],
+  amount: (t: Transaction) => number,
+  movements: NonNullable<DashExtraInput['movements']>,
+  currency: 'THB' | 'USD',
+  fallbackFx: number | null,
+): { date: ISODate; value: number }[] {
+  const out: { date: ISODate; value: number }[] = [];
+  for (const t of trades) {
+    if (t.type === 'BUY') out.push({ date: t.tradeDate, value: -Math.abs(amount(t)) });
+    if (t.type === 'SEL') out.push({ date: t.tradeDate, value: Math.abs(amount(t)) });
+  }
+  for (const m of movements) {
+    const key = flowOf(m);
+    if (!key) continue;
+    const v = Math.abs(movementAmount(m, currency, fallbackFx));
+    out.push({ date: m.date, value: key === 'deposits' ? v : -v });
+  }
+  return out;
 }

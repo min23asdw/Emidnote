@@ -41,12 +41,13 @@ interface DashTile {
  * its predecessor.
  */
 const TILES: readonly DashTile[] = [
+  // The portfolio's value first: where it came from, and the month-end sheet.
+  { id: 'bridge', w: 6, title: 'dash.bridge.title', Widget: BridgeWidget },
+  { id: 'balance', w: 6, title: 'dash.balance.title', Widget: BalanceWidget },
   { id: 'heatmap', w: 12, title: 'dash.heatmap.title', Widget: HeatmapWidget },
   { id: 'monthly', w: 8, title: 'dash.monthly.title', Widget: MonthlyWidget },
   { id: 'timeline', w: 4, tall: true, title: 'dash.timeline.title', Widget: TimelineWidget },
   { id: 'monthlySell', w: 8, title: 'dash.monthlySell.title', Widget: MonthlySellWidget },
-  { id: 'bridge', w: 6, title: 'dash.bridge.title', Widget: BridgeWidget },
-  { id: 'balance', w: 6, title: 'dash.balance.title', Widget: BalanceWidget },
   { id: 'income', w: 6, title: 'dash.income.title', Widget: IncomeWidget },
   { id: 'costDrag', w: 6, title: 'dash.costDrag.title', Widget: CostDragWidget },
   { id: 'cashflow', w: 12, title: 'dash.cashflow.title', Widget: CashFlowWidget },

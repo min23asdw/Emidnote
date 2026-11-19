@@ -145,6 +145,7 @@ export function ThemeReturnWidget({ m, theme, locale, phone }: WidgetProps) {
       id="theme-return"
       title={t('dash.pnl.themeReturn.title')}
       info={t('dash.pnl.themeReturn.info')}
+      extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
       empty={rows.length === 0 ? t('dash.empty.noBuys') : null}
       table={() => ({
         columns: [t('dash.pnl.theme'), t('dash.pnl.bought'), t('dash.pnl.total'), t('dash.pnl.return')],

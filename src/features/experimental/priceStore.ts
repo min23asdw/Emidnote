@@ -59,6 +59,11 @@ export async function writeSeries(row: PriceSeriesRow): Promise<void> {
   }
 }
 
+/** How many series are stored (0: nothing to clear). */
+export async function countPrices(): Promise<number> {
+  return priceDb().series.count();
+}
+
 export async function clearPrices(): Promise<void> {
   await priceDb().series.clear();
 }
