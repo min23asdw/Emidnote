@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PriceBadge } from '../PriceSource';
 import type { TFunction } from 'i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
@@ -138,6 +139,7 @@ export function BridgeWidget({ m, theme, locale }: WidgetProps) {
       title={t('dash.bridge.title')}
       info={t('dash.bridge.info', { fees: b ? `${sym}${money(b.fees, locale)}` : '–' })}
       empty={b ? null : t('dash.empty.noTrades')}
+      extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
       table={() => ({
         columns: [t('dash.col.name'), t('dash.col.amount', { ccy: m.currency })],
         rows: (b?.steps ?? []).map((s) => [t(`dash.bridge.${s.key}`), money(s.value, locale)]),

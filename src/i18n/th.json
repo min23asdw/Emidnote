@@ -901,8 +901,6 @@
       "days": "ถือ {{n}} วัน",
       "daysAxis": "วันที่ถือ",
       "winRate": "ขาย {{n}} ครั้ง · ได้กำไร {{rate}}",
-      "priceStatement": "ราคา: statement ณ {{date}} ({{n}} ตัว) · ราคาที่ซื้อขายล่าสุด ({{last}} ตัว)",
-      "priceLastTrade": "ราคา: ราคาที่ซื้อขายล่าสุดของคุณ (ไม่มี statement)",
       "sources": {
         "MANUAL": "กรอกเอง",
         "STATEMENT": "statement",
@@ -1116,6 +1114,12 @@
           "high": "ถือตัวขาดทุน"
         }
       }
+    },
+    "price": {
+      "market": "ราคา ณ {{date}} จาก API ({{n}} ตัว)",
+      "statement": "ราคา ณ {{date}} จากราคาในเอกสาร ({{n}} ตัว)",
+      "lastTrade": "ราคาที่ซื้อขายล่าสุดของคุณ ({{n}} ตัว)",
+      "lastTradeOnly": "ราคา: ราคาที่ซื้อขายล่าสุดของคุณ (ไม่มี statement)"
     }
   },
   "vault": {

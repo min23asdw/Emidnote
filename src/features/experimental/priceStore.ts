@@ -42,6 +42,15 @@ export async function readSeries(key: string): Promise<PriceSeriesRow | undefine
   }
 }
 
+/** Several series at once (one IndexedDB read); a missing key gives undefined. */
+export async function readSeriesMany(keys: readonly string[]): Promise<(PriceSeriesRow | undefined)[]> {
+  try {
+    return await priceDb().series.bulkGet([...keys]);
+  } catch {
+    return keys.map(() => undefined);
+  }
+}
+
 export async function writeSeries(row: PriceSeriesRow): Promise<void> {
   try {
     await priceDb().series.put(row);

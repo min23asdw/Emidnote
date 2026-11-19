@@ -1,3 +1,4 @@
+import type { MarketPrices } from './pnlModel';
 import type { ISODate, Transaction } from '@/domain/types';
 import type { CashMovement } from '@/domain/tax/types';
 import type { Concentration, DcaScore } from '@/domain/metrics';
@@ -29,6 +30,8 @@ export interface ExtrasModel {
 export interface DashExtraInput {
   movements?: readonly CashMovement[];
   tax?: TaxDigest | null;
+  /** Weekly closes the Experimental page fetched (offshore only). */
+  market?: MarketPrices;
 }
 
 export interface ExtrasContext {

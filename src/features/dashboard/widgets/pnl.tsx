@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '@/components/ui/badge';
+import { PriceBadge } from '../PriceSource';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import {
@@ -27,19 +27,6 @@ const TOP = 12;
 /** The scatter's y axis is cut here; points beyond sit on the edge (a 10× winner would flatten everything else). */
 const Y_MIN = -1;
 const Y_MAX = 3;
-
-function PriceBadge({ m }: Pick<WidgetProps, 'm'>) {
-  const { t } = useTranslation();
-  const p = m.pnl.prices;
-  if (p.statement + p.lastTrade === 0) return null;
-  return (
-    <Badge tone={p.lastTrade > 0 ? 'warn' : 'neutral'} data-testid="pnl-price-source">
-      {p.statementAsOf
-        ? t('dash.pnl.priceStatement', { date: p.statementAsOf, n: p.statement, last: p.lastTrade })
-        : t('dash.pnl.priceLastTrade')}
-    </Badge>
-  );
-}
 
 const signColor = (theme: WidgetProps['theme'], v: number) => (v >= 0 ? theme.positive : theme.negative);
 
@@ -88,7 +75,7 @@ export function TickerPnlWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.tickers.title')}
       info={t('dash.pnl.tickers.info')}
       empty={all.length === 0 ? t('dash.empty.noHoldings') : null}
-      extra={<PriceBadge m={m} />}
+      extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
       table={() => ({
         columns: [t('dash.col.symbol'), t('dash.pnl.realized'), t('dash.pnl.unrealized'), t('dash.pnl.total')],
         rows: all.map((r) => [
@@ -220,7 +207,7 @@ export function ThemeWeightWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.themeWeight.title')}
       info={t('dash.pnl.themeWeight.info')}
       empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
-      extra={<PriceBadge m={m} />}
+      extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
       table={() => ({
         columns: [t('dash.pnl.theme'), t('dash.pnl.value'), t('dash.col.weight')],
         rows: rows.map((r) => [name(r.name), money(r.value, locale), pct(total > 0 ? r.value / total : null, locale)]),
@@ -275,7 +262,7 @@ export function HeldReturnWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.held.title')}
       info={t('dash.pnl.held.info')}
       empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
-      extra={<PriceBadge m={m} />}
+      extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
       table={() => ({
         columns: [
           t('dash.col.symbol'),

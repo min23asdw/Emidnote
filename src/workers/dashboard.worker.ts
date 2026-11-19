@@ -7,6 +7,8 @@ import { readFxByDate, readTaxRecords, readTaxSettings } from '@/features/tax/ta
 import type { Dividend } from '@/domain/tax/types';
 import { cachedTaxDigest, dashboardTaxDigest, type TaxRecordsInput } from './dashboardTax';
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
+import type { MarketPrices, MarketSeries } from '@/features/dashboard/pnlModel';
+import { readSeriesMany } from '@/features/experimental/priceStore';
 import { sampleTransactions } from '@/features/dashboard/sample';
 import { buildReviewItems, countBySeverity } from '@/review/items';
 import { hashString } from '@/lib/hash';
@@ -148,6 +150,34 @@ function extraOf(snap: Snapshot, market: Transaction['market'], today: string) {
   return { movements: snap.tax.movements, tax };
 }
 
+// Keys as the Experimental page saves them (twelveData's seriesKey, perfJob's FX_SYMBOL): raw closes, no adjustment.
+const rawKey = (symbol: string) => `${symbol}|none`;
+const FX_KEY = rawKey('USD/THB');
+
+/**
+ * The raw weekly closes the Experimental page saved, for every offshore symbol traded or on a statement (the ticker
+ * a position ends up under can differ from the one on the notes). Read on every build: the page may have fetched
+ * new ones since. Nothing saved gives undefined, and the Dashboard keeps its offline prices.
+ */
+async function marketPrices(snap: Snapshot): Promise<MarketPrices | undefined> {
+  const symbols = new Set<string>();
+  for (const t of snap.transactions) if (t.market === 'OFFSHORE' && t.symbol) symbols.add(t.symbol);
+  for (const d of snap.docs) for (const h of d.statement?.holdings ?? []) symbols.add(h.symbol);
+  if (symbols.size === 0) return undefined;
+  const list = [...symbols];
+  const rows = await readSeriesMany([...list.map(rawKey), FX_KEY]);
+  const usable = (r: (typeof rows)[number]): MarketSeries | undefined =>
+    r && !r.missing && r.rows.length > 0 ? { rows: r.rows, fetchedOn: r.fetchedOn } : undefined;
+  const stocks: Record<string, MarketSeries> = {};
+  list.forEach((s, i) => {
+    const u = usable(rows[i]);
+    if (u) stocks[s] = u;
+  });
+  if (Object.keys(stocks).length === 0) return undefined;
+  const fx = usable(rows[list.length]);
+  return fx ? { stocks, fx } : { stocks };
+}
+
 self.onmessage = async (e: MessageEvent<DashToWorker>) => {
   const msg = e.data;
   setVaultKeys(msg.vault ? { record: msg.vault } : null);
@@ -216,6 +246,8 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
       txs = sample.txs;
     }
     const memoKey = msg.sample ? 'sample' : 'db';
+    const market = msg.sample || msg.filters.market !== 'OFFSHORE' ? undefined : await marketPrices(snap);
+    const extra = msg.sample ? {} : { ...extraOf(snap, msg.filters.market, msg.today), ...(market ? { market } : {}) };
     if (!memos.has(memoKey)) memos.set(memoKey, new Map());
     const built = buildDashboard(
       txs,
@@ -226,7 +258,7 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
       msg.sample ? {} : snap.sectors,
       msg.sample ? undefined : (upTo) => applyCorporateActions(upTo, snap.actions),
       msg.sample ? [] : snap.dividends,
-      msg.sample ? {} : extraOf(snap, msg.filters.market, msg.today),
+      extra,
     );
     const model = { ...built, colors: msg.sample ? sample!.colors : snap.colors };
     post({

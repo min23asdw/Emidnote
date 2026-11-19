@@ -330,6 +330,7 @@ export function buildDashboard(
     ...(f.from ? { from: f.from } : {}),
     asOf,
     sectorFor,
+    ...(extra.market ? { market: extra.market } : {}),
   });
   const avgFx = fxTotals.ccy === 0 ? null : fxTotals.thb / fxTotals.ccy;
   const dividends = buildDividends({

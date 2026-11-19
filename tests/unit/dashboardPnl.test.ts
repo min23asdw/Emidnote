@@ -46,7 +46,7 @@ describe('offline P&L charts', () => {
   });
 
   it('values holdings at the statement price and rate, return in USD', () => {
-    expect(p.prices).toEqual({ statement: 2, lastTrade: 0, statementAsOf: '2025-03-31' });
+    expect(p.prices).toEqual({ statement: 2, lastTrade: 0, market: 0, statementAsOf: '2025-03-31', marketAsOf: null });
     expect(p.held.map((h) => [h.symbol, h.value, h.returnPct])).toEqual([
       ['AAPL', 22100, 0.3],
       ['MSFT', 25840, -0.05],
@@ -67,7 +67,7 @@ describe('offline P&L charts', () => {
 
   it('ignores a statement after the period, or older than an own trade, and falls back to the last trade price', () => {
     const early = buildPnl({ ...base, docs: [statement], asOf: '2025-03-15' });
-    expect(early.prices).toEqual({ statement: 0, lastTrade: 2, statementAsOf: null });
+    expect(early.prices).toEqual({ statement: 0, lastTrade: 2, market: 0, statementAsOf: null, marketAsOf: null });
     expect(early.held.find((h) => h.symbol === 'AAPL')!.returnPct).toBeCloseTo(0.2, 10);
   });
 
@@ -84,5 +84,45 @@ describe('offline P&L charts', () => {
     expect(m.pnl.activity.sells.reduce((s, n) => s + n, 0)).toBe(sales);
     const realized = m.pnl.tickers.reduce((s, x) => s + x.realized, 0);
     expect(m.pnl.monthlyRealized.gain.reduce((s, g) => s + g, 0)).toBeCloseTo(realized, 4);
+  });
+});
+
+describe('market prices fetched on the Experimental page', () => {
+  const week = (rows: [string, number][], fetchedOn = '2025-04-09') => ({ fetchedOn, rows });
+  const market = {
+    stocks: {
+      AAPL: week([
+        ['2025-03-31', 140],
+        ['2025-04-07', 150],
+      ]),
+    },
+    fx: week([['2025-04-07', 35]]),
+  };
+
+  it('uses a weekly close newer than the statement, with the newer rate, and says so', () => {
+    const p = buildPnl({ ...base, docs: [statement], market });
+    expect(p.prices).toEqual({
+      statement: 1,
+      lastTrade: 0,
+      market: 1,
+      statementAsOf: '2025-03-31',
+      marketAsOf: '2025-04-09',
+    });
+    const held = Object.fromEntries(p.held.map((h) => [h.symbol, [h.value, h.priceSource]]));
+    // the current week's close is dated by the fetch day, not the week's Friday
+    expect(held.AAPL).toEqual([5 * 150 * 35, 'MARKET']);
+    expect(held.MSFT).toEqual([2 * 380 * 35, 'STATEMENT']);
+  });
+
+  it('takes only weeks closed by the period end; the rate then stays the statement one', () => {
+    const p = buildPnl({ ...base, docs: [statement], market, asOf: '2025-04-05' });
+    expect(p.prices.marketAsOf).toBe('2025-04-04');
+    expect(p.held.find((h) => h.symbol === 'AAPL')!.value).toBe(5 * 140 * 34);
+  });
+
+  it('keeps the statement when the fetched close is older', () => {
+    const old = { stocks: { AAPL: week([['2025-03-17', 120]]) } };
+    const p = buildPnl({ ...base, docs: [statement], market: old });
+    expect(p.prices).toMatchObject({ statement: 2, market: 0, marketAsOf: null });
   });
 });

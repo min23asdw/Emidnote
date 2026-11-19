@@ -906,8 +906,6 @@
       "days": "held {{n}} days",
       "daysAxis": "Days held",
       "winRate": "{{n}} sales · {{rate}} at a gain",
-      "priceStatement": "Prices: statement as of {{date}} ({{n}}) · last own trade ({{last}})",
-      "priceLastTrade": "Prices: your last own trade price (no statement)",
       "sources": {
         "MANUAL": "manual",
         "STATEMENT": "statement",
@@ -1121,6 +1119,12 @@
           "high": "Holds losers"
         }
       }
+    },
+    "price": {
+      "market": "Prices as of {{date}} from API ({{n}})",
+      "statement": "Prices as of {{date}} from your statement ({{n}})",
+      "lastTrade": "your last trade price ({{n}})",
+      "lastTradeOnly": "Prices: your last own trade price (no statement)"
     }
   },
   "vault": {

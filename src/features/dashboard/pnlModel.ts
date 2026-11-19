@@ -67,7 +67,14 @@ export interface PnlModel {
   holdBuckets: HoldBucket[];
   activity: { months: string[]; buys: number[]; sells: number[] };
   /** Where the held positions' prices came from (shown next to every unrealized figure, spec §5.3). */
-  prices: { statement: number; lastTrade: number; statementAsOf: ISODate | null };
+  prices: {
+    statement: number;
+    lastTrade: number;
+    market: number;
+    statementAsOf: ISODate | null;
+    /** The oldest market close used (they are usually all the same week). */
+    marketAsOf: ISODate | null;
+  };
 }
 
 export interface PnlInput {
@@ -81,6 +88,36 @@ export interface PnlInput {
   /** The period's end: statements after it are not used. */
   asOf: ISODate;
   sectorFor: Readonly<Record<string, Sector | 'Unknown'>>;
+  /** Weekly closes fetched on the Experimental page (offshore only); used where newer than the statement. */
+  market?: MarketPrices;
+}
+
+/** A weekly series as the Experimental page stores it: [Monday, close of that week], oldest first. */
+export interface MarketSeries {
+  rows: readonly (readonly [ISODate, number])[];
+  /** UTC day of the fetch: the current week's close is only as new as this. */
+  fetchedOn: ISODate;
+}
+
+export interface MarketPrices {
+  stocks: Readonly<Record<string, MarketSeries>>;
+  /** USD→THB. */
+  fx?: MarketSeries;
+}
+
+const addDays = (d: ISODate, n: number): ISODate =>
+  new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** The latest weekly close known by `asOf`, dated by its Friday (or the fetch day, for a week still running). */
+export function closeOn(s: MarketSeries | undefined, asOf: ISODate): { price: number; asOf: ISODate } | null {
+  if (!s) return null;
+  for (let i = s.rows.length - 1; i >= 0; i--) {
+    const [monday, price] = s.rows[i]!;
+    const friday = addDays(monday, 4);
+    const date = friday < s.fetchedOn ? friday : s.fetchedOn;
+    if (date <= asOf && Number.isFinite(price) && price > 0) return { price, asOf: date };
+  }
+  return null;
 }
 
 const DAY_MS = 86_400_000;
@@ -146,9 +183,27 @@ export function buildPnl(p: PnlInput): PnlModel {
       statementPrices[h.symbol] = { price: h.priceUSD, asOf: statement.asOf };
     }
   }
+  // A fetched close beats the statement only when it is newer than both the statement and the last own trade.
+  const marketPrices: Record<string, { price: string; asOf: ISODate }> = {};
+  for (const pos of p.ledger.positions) {
+    const c = closeOn(p.market?.stocks[pos.symbol], p.asOf);
+    const st = statementPrices[pos.symbol];
+    if (c && c.asOf >= pos.lastTradeDate && (!st || c.asOf > st.asOf)) {
+      marketPrices[pos.symbol] = { price: String(c.price), asOf: c.asOf };
+    }
+  }
   const lastTrade = p.ledger.positions.reduce((m, x) => (x.lastTradeDate > m ? x.lastTradeDate : m), '');
-  const fxNow = statement?.fxBot && statement.asOf >= lastTrade ? statement.fxBot : undefined;
-  const open = unrealized(p.ledger.positions, { statement: statementPrices, ...(fxNow ? { fxNow } : {}) });
+  const statementFx = statement?.fxBot && statement.asOf >= lastTrade ? statement.fxBot : undefined;
+  const marketFx = closeOn(p.market?.fx, p.asOf);
+  const fxNow =
+    marketFx && marketFx.asOf >= lastTrade && (!statementFx || marketFx.asOf > statement!.asOf)
+      ? String(marketFx.price)
+      : statementFx;
+  const open = unrealized(p.ledger.positions, {
+    market: marketPrices,
+    statement: statementPrices,
+    ...(fxNow ? { fxNow } : {}),
+  });
 
   const held: HeldReturn[] = open
     .map((u, i) => {
@@ -232,7 +287,13 @@ export function buildPnl(p: PnlInput): PnlModel {
     prices: {
       statement: held.filter((h) => h.priceSource === 'STATEMENT').length,
       lastTrade: held.filter((h) => h.priceSource === 'LAST_TRADE').length,
-      statementAsOf: Object.keys(statementPrices).length ? statement!.asOf : null,
+      market: held.filter((h) => h.priceSource === 'MARKET').length,
+      statementAsOf: held.some((h) => h.priceSource === 'STATEMENT') ? statement!.asOf : null,
+      marketAsOf:
+        held
+          .filter((h) => h.priceSource === 'MARKET')
+          .map((h) => h.priceAsOf)
+          .sort()[0] ?? null,
     },
   };
 }

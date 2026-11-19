@@ -64,12 +64,14 @@ export function realizedSummary(matches: readonly RealizedMatch[]): {
 }
 
 /** Where a price came from (spec §5.3) — always shown next to unrealized figures. */
-export type PriceSource = 'MANUAL' | 'STATEMENT' | 'LAST_TRADE';
+export type PriceSource = 'MANUAL' | 'MARKET' | 'STATEMENT' | 'LAST_TRADE';
 
 export interface PriceInputs {
   /** 1. Prices the user typed, by symbol. */
   manual?: Readonly<Record<string, DecStr>>;
-  /** 2. Month-end prices from the latest Dime monthly statement, by symbol. */
+  /** 2. Market closes fetched on the Experimental page, by symbol (the caller passes only those newer than 3). */
+  market?: Readonly<Record<string, { price: DecStr; asOf: ISODate }>>;
+  /** 3. Month-end prices from the latest Dime monthly statement, by symbol. */
   statement?: Readonly<Record<string, { price: DecStr; asOf: ISODate }>>;
   /** USD→THB rate for valuing offshore holdings; defaults to the last own trade's implied rate. */
   fxNow?: DecStr;
@@ -107,12 +109,15 @@ export function unrealized(positions: readonly Position[], prices: PriceInputs =
   const fallbackFx = prices.fxNow ?? latestFx(positions);
   return positions.map((p) => {
     const manual = prices.manual?.[p.symbol];
+    const market = prices.market?.[p.symbol];
     const statement = prices.statement?.[p.symbol];
     const [price, priceSource, priceAsOf]: [DecStr, PriceSource, ISODate] = manual
       ? [manual, 'MANUAL', '']
-      : statement
-        ? [statement.price, 'STATEMENT', statement.asOf]
-        : [p.lastPrice, 'LAST_TRADE', p.lastTradeDate];
+      : market
+        ? [market.price, 'MARKET', market.asOf]
+        : statement
+          ? [statement.price, 'STATEMENT', statement.asOf]
+          : [p.lastPrice, 'LAST_TRADE', p.lastTradeDate];
     const thb = p.market === 'TH' || p.currency === 'THB';
     const fx = thb ? '1' : (fallbackFx ?? '0');
     const fxSource = thb ? 'THB' : prices.fxNow ? 'MANUAL' : 'LAST_TRADE';

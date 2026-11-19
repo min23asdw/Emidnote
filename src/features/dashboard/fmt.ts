@@ -1,7 +1,7 @@
 import type { ChartTheme } from './charts/theme';
 import { MASK, maskDigits, numbersMasked } from '@/lib/maskState';
 
-type Locale = 'th' | 'en';
+export type Locale = 'th' | 'en';
 const tag = (l: Locale) => (l === 'th' ? 'th-TH' : 'en-GB');
 
 /** Intl formatters are costly to create; one per (locale, options) is kept. */
@@ -40,6 +40,16 @@ export function monthLabel(m: string, l: Locale): string {
     year: '2-digit',
     timeZone: 'UTC',
   }).format(d);
+}
+
+/** A day as "31 ส.ค. 69" / "31 Aug 26". */
+export function dayLabel(d: string, l: Locale): string {
+  return new Intl.DateTimeFormat(l === 'th' ? 'th-TH-u-ca-buddhist' : 'en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: '2-digit',
+    timeZone: 'UTC',
+  }).format(new Date(`${d}T00:00:00Z`));
 }
 
 export const currencySymbol = (c: 'THB' | 'USD') => (c === 'THB' ? '฿' : '$');
