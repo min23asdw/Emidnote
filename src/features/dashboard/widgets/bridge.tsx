@@ -5,7 +5,7 @@ import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
 import type { ChartTheme } from '../charts/theme';
 import { DECAL, decalStyle } from '../charts/decals';
-import { axisLabelFmt, axisStyle, chartHeight, compact, currencySymbol, money, shadowTooltip } from '../fmt';
+import { axisLabelFmt, axisStyle, compact, currencySymbol, money, shadowTooltip } from '../fmt';
 import type { WidgetProps } from './types';
 
 /** #1 From money put in to what is held now (model `bridge`; see wealthModel.ts). */
@@ -50,16 +50,15 @@ function stepStyle(s: Bridge['steps'][number], theme: ChartTheme) {
   return { color: theme.accent, ...decalStyle(DECAL.diagUp, theme) };
 }
 
-function bridgeOption(b: Bridge, theme: ChartTheme, locale: Locale, phone: boolean, sym: string, t: TFunction) {
+function bridgeOption(b: Bridge, theme: ChartTheme, locale: Locale, sym: string, t: TFunction) {
   const { base, size, level } = waterfallLayout(b.steps);
   const names = b.steps.map((s) => t(`dash.bridge.${s.key}`));
-  // On a phone the steps run top to bottom, so the category names need neither rotation nor wrapping.
-  const horizontal = phone;
+  // The steps run top to bottom on every screen, so the category names need neither rotation nor wrapping.
   const category = {
     type: 'category',
     data: names,
     ...axisStyle(theme),
-    ...(horizontal ? { inverse: true } : {}),
+    inverse: true,
     axisLabel: {
       ...axisStyle(theme).axisLabel,
       interval: 0,
@@ -71,9 +70,7 @@ function bridgeOption(b: Bridge, theme: ChartTheme, locale: Locale, phone: boole
     ...axisStyle(theme),
     axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
   };
-  const radius = horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
-  const at = (i: number, v: number) => (horizontal ? [v, i] : [i, v]);
-  const connectors = level.slice(0, -1).map((v, i) => [{ coord: at(i, v) }, { coord: at(i + 1, v) }]);
+  const connectors = level.slice(0, -1).map((v, i) => [{ coord: [v, i] }, { coord: [v, i + 1] }]);
   return {
     tooltip: {
       ...shadowTooltip(theme),
@@ -84,9 +81,9 @@ function bridgeOption(b: Bridge, theme: ChartTheme, locale: Locale, phone: boole
         return `${names[i]}: ${sym}${v}`;
       },
     },
-    grid: { left: 8, right: horizontal ? 48 : 8, top: 20, bottom: 8, containLabel: true },
-    xAxis: horizontal ? value : category,
-    yAxis: horizontal ? category : value,
+    grid: { left: 8, right: 48, top: 20, bottom: 8, containLabel: true },
+    xAxis: value,
+    yAxis: category,
     series: [
       {
         type: 'bar',
@@ -105,11 +102,11 @@ function bridgeOption(b: Bridge, theme: ChartTheme, locale: Locale, phone: boole
         barMaxWidth: 48,
         data: size.map((v, i) => ({
           value: v,
-          itemStyle: { ...stepStyle(b.steps[i]!, theme), borderRadius: radius },
+          itemStyle: { ...stepStyle(b.steps[i]!, theme), borderRadius: [0, 4, 4, 0] },
         })),
         label: {
           show: true,
-          position: horizontal ? 'right' : 'top',
+          position: 'right',
           color: theme.fg,
           fontSize: 10,
           formatter: (p: { dataIndex: number }) => {
@@ -130,14 +127,11 @@ function bridgeOption(b: Bridge, theme: ChartTheme, locale: Locale, phone: boole
   };
 }
 
-export function BridgeWidget({ m, theme, locale, phone }: WidgetProps) {
+export function BridgeWidget({ m, theme, locale }: WidgetProps) {
   const { t } = useTranslation();
   const sym = currencySymbol(m.currency);
   const b = m.bridge;
-  const option = useMemo(
-    () => (b ? bridgeOption(b, theme, locale, phone, sym, t) : {}),
-    [b, theme, locale, phone, sym, t],
-  );
+  const option = useMemo(() => (b ? bridgeOption(b, theme, locale, sym, t) : {}), [b, theme, locale, sym, t]);
   return (
     <ChartCard
       id="bridge"
@@ -153,7 +147,7 @@ export function BridgeWidget({ m, theme, locale, phone }: WidgetProps) {
         <EChart
           ref={ref}
           option={option}
-          height={phone ? Math.max(260, (b?.steps.length ?? 0) * 36 + 40) : chartHeight(phone, 320)}
+          height={Math.max(260, (b?.steps.length ?? 0) * 36 + 40)}
           label={t('dash.bridge.title')}
           theme={theme}
           testId="chart-bridge"
