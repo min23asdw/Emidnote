@@ -613,6 +613,7 @@
     "privacyBody": "EmidNote never sends your data anywhere. Its Content-Security-Policy allows only api.twelvedata.com and api.massive.com, used by the Market prices page after you add a key and agree. Everything else is blocked. Check in DevTools → Network.",
     "cspActive": "CSP is active",
     "cspMissing": "No CSP found (development mode)",
+    "cspShow": "Show policy",
     "data": "Data",
     "wipe": "Delete all data",
     "wipeConfirm": "Type \"{{word}}\" to confirm",
@@ -1186,7 +1187,7 @@
   },
   "mask": {
     "label": "Hide numbers",
-    "help": "Blur amounts and charts for screen sharing"
+    "help": "Replace amounts on every page with symbols. Handy when sharing your screen"
   },
   "demo": {
     "chip": "Demo",

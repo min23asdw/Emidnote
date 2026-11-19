@@ -53,77 +53,92 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-semibold">{t('settings.title')}</h1>
-      <Card className="space-y-4">
-        <CardTitle>{t('settings.appearance')}</CardTitle>
-        <label className="flex items-center justify-between gap-4">
-          <span>{t('theme.label')}</span>
-          <select
-            className="h-11 rounded-xl border bg-background px-3"
-            value={theme}
-            onChange={(e) => setTheme(e.target.value as Theme)}
-          >
-            {(['system', 'light', 'dark'] as const).map((v) => (
-              <option key={v} value={v}>
-                {t(`theme.${v}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center justify-between gap-4">
-          <span>{t('lang.label')}</span>
-          <select
-            className="h-11 rounded-xl border bg-background px-3"
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as Locale)}
-          >
-            <option value="th">{t('lang.th')}</option>
-            <option value="en">{t('lang.en')}</option>
-          </select>
-        </label>
-        <label className="flex items-center justify-between gap-4">
-          <span>
-            {t('mask.label')}
-            <span className="block text-xs text-muted-foreground">{t('mask.help')}</span>
-          </span>
-          <input
-            type="checkbox"
-            className="size-5"
-            checked={mask}
-            onChange={(e) => setMask(e.target.checked)}
-            data-testid="mask-setting"
-          />
-        </label>
-      </Card>
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card className="space-y-4">
+          <CardTitle>{t('settings.appearance')}</CardTitle>
+          <label className="flex items-center justify-between gap-4">
+            <span>{t('theme.label')}</span>
+            <select
+              className="h-11 rounded-xl border bg-background px-3"
+              value={theme}
+              onChange={(e) => setTheme(e.target.value as Theme)}
+            >
+              {(['system', 'light', 'dark'] as const).map((v) => (
+                <option key={v} value={v}>
+                  {t(`theme.${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-4">
+            <span>{t('lang.label')}</span>
+            <select
+              className="h-11 rounded-xl border bg-background px-3"
+              value={locale}
+              onChange={(e) => setLocale(e.target.value as Locale)}
+            >
+              <option value="th">{t('lang.th')}</option>
+              <option value="en">{t('lang.en')}</option>
+            </select>
+          </label>
+          <label className="flex items-center justify-between gap-4">
+            <span>
+              {t('mask.label')}
+              <span className="block text-xs text-muted-foreground">{t('mask.help')}</span>
+            </span>
+            <span className="relative inline-flex shrink-0">
+              <input
+                type="checkbox"
+                role="switch"
+                className="peer sr-only"
+                checked={mask}
+                onChange={(e) => setMask(e.target.checked)}
+                data-testid="mask-setting"
+              />
+              <span
+                aria-hidden
+                className="h-6 w-11 cursor-pointer rounded-full bg-muted transition-colors peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring after:absolute after:top-0.5 after:left-0.5 after:size-5 after:rounded-full after:bg-background after:shadow after:transition-transform peer-checked:after:translate-x-5"
+              />
+            </span>
+          </label>
+        </Card>
 
-      <Card className="space-y-3">
-        <CardTitle>{t('settings.privacy')}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t('settings.privacyBody')}</p>
-        <p className="flex items-center gap-2 text-sm font-medium" data-testid="csp-status">
-          {csp ? (
-            <ShieldCheck className="size-4 text-positive" aria-hidden />
-          ) : (
-            <ShieldAlert className="size-4 text-warn" aria-hidden />
-          )}
-          {csp ? t('settings.cspActive') : t('settings.cspMissing')}
-        </p>
-        {csp && <pre className="overflow-x-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{csp}</pre>}
-        {workerCsp !== 'checking' && (
-          <p className="flex items-start gap-2 text-sm" data-testid="worker-csp-status" data-state={workerCsp}>
-            {workerCsp === 'blocked' ? (
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-positive" aria-hidden />
+        <Card className="space-y-3">
+          <CardTitle>{t('settings.privacy')}</CardTitle>
+          <p className="text-sm text-muted-foreground">{t('settings.privacyBody')}</p>
+          <p className="flex items-center gap-2 text-sm font-medium" data-testid="csp-status">
+            {csp ? (
+              <ShieldCheck className="size-4 text-positive" aria-hidden />
             ) : (
-              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+              <ShieldAlert className="size-4 text-warn" aria-hidden />
             )}
-            {workerCsp === 'blocked' ? t('settings.workerCspActive') : t('settings.workerCspMissing')}
+            {csp ? t('settings.cspActive') : t('settings.cspMissing')}
           </p>
-        )}
-      </Card>
+          {csp && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted-foreground">{t('settings.cspShow')}</summary>
+              <pre className="mt-2 overflow-x-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap">{csp}</pre>
+            </details>
+          )}
+          {workerCsp !== 'checking' && (
+            <p className="flex items-start gap-2 text-sm" data-testid="worker-csp-status" data-state={workerCsp}>
+              {workerCsp === 'blocked' ? (
+                <ShieldCheck className="mt-0.5 size-4 shrink-0 text-positive" aria-hidden />
+              ) : (
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+              )}
+              {workerCsp === 'blocked' ? t('settings.workerCspActive') : t('settings.workerCspMissing')}
+            </p>
+          )}
+        </Card>
+      </div>
 
-      <EncryptionCard />
+      <div className="grid gap-6 md:grid-cols-2">
+        <EncryptionCard />
+        <BackupCard />
+      </div>
 
       <TickerColorsCard />
-
-      <BackupCard />
 
       <Card className="space-y-3">
         <CardTitle>{t('settings.data')}</CardTitle>
