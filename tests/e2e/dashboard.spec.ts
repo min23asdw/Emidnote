@@ -356,3 +356,28 @@ test('a chart dragged by mouse lifts, follows the pointer and lands in the new p
   expect(await order()).toEqual(before);
   expect(errors).toEqual([]);
 });
+
+test('a chart off screen picks up a filter change when it scrolls back into view', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?sample=1');
+  const card = page.getByTestId('widget-bridge');
+  const chart = card.locator('canvas').first();
+  await card.scrollIntoViewIfNeeded();
+  await expect(chart).toBeVisible();
+  const pixels = () => chart.evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await page.waitForTimeout(1200); // entry animation
+  const thb = await pixels();
+
+  // Far below it, switch the currency (clicked in place, so the page doesn't scroll back up).
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await page.waitForTimeout(300);
+  await page.getByTestId('currency-USD').evaluate((b: HTMLElement) => b.click());
+  await expect(page.getByTestId('kpi-invested')).toContainText('$');
+  await page.waitForTimeout(800);
+  expect(await pixels()).toBe(thb); // off screen: not redrawn yet
+
+  await card.scrollIntoViewIfNeeded();
+  await expect.poll(pixels, { timeout: 5000 }).not.toBe(thb);
+  expect(errors).toEqual([]);
+});

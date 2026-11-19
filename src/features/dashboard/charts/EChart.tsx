@@ -133,6 +133,15 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
   // Re-drawn on toggle: formatters read the mask flag when the chart draws.
   const mask = usePrefs((s) => s.mask);
   const drawnMask = useRef(mask);
+  // Off screen, a new option waits here and is drawn when the chart comes back into view: a filter or currency
+  // switch then redraws only the charts the user can see, not every chart scrolled past (one long task each).
+  const onScreen = useRef(true);
+  const pending = useRef<(() => void) | null>(null);
+  const flush = () => {
+    const draw = pending.current;
+    pending.current = null;
+    draw?.();
+  };
   useEffect(() => {
     click.current = onClick;
   });
@@ -144,6 +153,17 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
     c.on('click', (p) => click.current?.(p as Parameters<NonNullable<EChartProps['onClick']>>[0]));
     const ro = new ResizeObserver(() => c.resize());
     ro.observe(box.current);
+    const io =
+      typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver(
+            (entries) => {
+              onScreen.current = entries.some((e) => e.isIntersecting);
+              if (onScreen.current) flush();
+            },
+            { rootMargin: '200px 0px' },
+          );
+    io?.observe(box.current);
     // On touch the tooltip can hang outside the chart over other content: a tap anywhere else on the page dismisses it.
     const el = box.current;
     const dismiss = (e: TouchEvent) => {
@@ -153,6 +173,8 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
     return () => {
       document.removeEventListener('touchstart', dismiss);
       ro.disconnect();
+      io?.disconnect();
+      pending.current = null;
       c.dispose();
       chart.current = null;
     };
@@ -164,24 +186,29 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
     // Toggling mask mode swaps labels only: redraw in place, without replaying the entry animation (no flicker).
     const maskToggled = drawnMask.current !== mask;
     drawnMask.current = mask;
-    chart.current?.setOption(
-      {
-        animation: !reducedMotion() && !maskToggled,
-        aria: { enabled: true, label: { description: label } },
-        color: theme.palette,
-        textStyle: { color: theme.fg, fontFamily: getComputedStyle(document.body).fontFamily },
-        backgroundColor: 'transparent',
-        ...shown,
-      },
-      { notMerge: true },
-    );
+    pending.current = () =>
+      chart.current?.setOption(
+        {
+          animation: !reducedMotion() && !maskToggled,
+          aria: { enabled: true, label: { description: label } },
+          color: theme.palette,
+          textStyle: { color: theme.fg, fontFamily: getComputedStyle(document.body).fontFamily },
+          backgroundColor: 'transparent',
+          ...shown,
+        },
+        { notMerge: true },
+      );
+    if (onScreen.current) flush();
   }, [option, theme, label, mask, blurWhenMasked]);
 
   // Stable handle (deps!): the card keeps it in state, so a new object per render would loop.
   useImperativeHandle(
     ref,
     () => ({
-      toPng: () => chart.current?.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: theme.card }) ?? null,
+      toPng: () => {
+        flush();
+        return chart.current?.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: theme.card }) ?? null;
+      },
     }),
     [theme.card],
   );
