@@ -5,7 +5,7 @@ import { usePrefs } from '@/app/prefs';
 import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
 import { useTaxData } from '@/features/tax/useTaxData';
 import { SaleLots } from '@/features/tax/SaleLots';
-import { thb, usd } from '@/features/tax/ui';
+import { useShownMoney } from '@/app/useShownDec';
 
 /**
  * In a sale's detail: what it cost and which purchases that cost came from (user feedback: "how much did this sale
@@ -21,6 +21,7 @@ export function SaleCost({ txId }: { txId: string }) {
 
 function Cost({ txId }: { txId: string }) {
   const { t } = useTranslation();
+  const { thb, usd } = useShownMoney('real');
   const locale = usePrefs((s) => s.locale);
   const data = useTaxData({ reuseLast: true });
   if (!data) return <div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy="true" />;
@@ -35,7 +36,12 @@ function Cost({ txId }: { txId: string }) {
   const loss = new Decimal(r.gainTHB).lt(0);
   const method = t(`tax.settings.${data.raw.settings.costMethod === 'AVERAGE' ? 'average' : 'fifo'}`);
   return (
-    <section className="space-y-2 rounded-xl border p-3" aria-labelledby="sale-cost-title" data-testid="sale-cost">
+    <section
+      className="space-y-2 rounded-xl border p-3"
+      aria-labelledby="sale-cost-title"
+      data-testid="sale-cost"
+      data-mask-text
+    >
       <h3 id="sale-cost-title" className="font-medium">
         {t('tx.cost.title')}
       </h3>

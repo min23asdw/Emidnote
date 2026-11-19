@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { echarts, type ChartOption, type ECharts } from './echarts';
 import type { ChartTheme } from './theme';
 import { usePrefs } from '@/app/prefs';
-import { MASK, numbersMasked } from '@/lib/maskState';
+import { maskAxis, maskMoney, numbersMasked } from '@/lib/maskState';
 import { compactAxisTooltip, isTouchPointer, touchTooltipPosition } from './touchTooltip';
 import { tooltipValue } from '../fmt';
 
@@ -40,7 +40,7 @@ function maskOption(option: ChartOption): ChartOption {
   const axes = (key: string) =>
     list(o[key]).map((a) =>
       VALUE_AXES.has(a['type'] as string | undefined) && a['type'] !== 'category'
-        ? { ...a, axisLabel: { ...(a['axisLabel'] as Obj | undefined), formatter: () => MASK.axis } }
+        ? { ...a, axisLabel: { ...(a['axisLabel'] as Obj | undefined), formatter: (v: unknown) => maskAxis(v) } }
         : a,
     );
   const tooltip = o['tooltip'] as Obj | undefined;
@@ -48,9 +48,9 @@ function maskOption(option: ChartOption): ChartOption {
     ...o,
     ...(o['xAxis'] ? { xAxis: axes('xAxis') } : {}),
     ...(o['yAxis'] ? { yAxis: axes('yAxis') } : {}),
-    ...(tooltip && !tooltip['formatter'] ? { tooltip: { ...tooltip, valueFormatter: () => MASK.money } } : {}),
+    ...(tooltip && !tooltip['formatter'] ? { tooltip: { ...tooltip, valueFormatter: (v: unknown) => maskMoney(v) } } : {}),
     ...(o['visualMap']
-      ? { visualMap: list(o['visualMap']).map((v) => ({ ...v, formatter: () => MASK.axis, text: undefined })) }
+      ? { visualMap: list(o['visualMap']).map((v) => ({ ...v, formatter: (v: unknown) => maskAxis(v), text: undefined })) }
       : {}),
     series: list(o['series']).map((s) => {
       const label = s['label'] as Obj | undefined;
@@ -62,13 +62,13 @@ function maskOption(option: ChartOption): ChartOption {
         typeof fmt === 'string' && /\{[cd@]/.test(fmt)
           ? { label: { ...label, formatter: '{b}' } }
           : label?.['show'] && !fmt && s['type'] === 'bar'
-            ? { label: { ...label, formatter: MASK.axis } }
+            ? { label: { ...label, formatter: (p: { value?: unknown }) => maskAxis(p.value) } }
             : {};
       return {
         ...s,
         ...masked,
         ...(markLine
-          ? { markLine: { ...markLine, label: { ...(markLine['label'] as Obj | undefined), formatter: MASK.axis } } }
+          ? { markLine: { ...markLine, label: { ...(markLine['label'] as Obj | undefined), formatter: (p: { value?: unknown }) => maskAxis(p.value) } } }
           : {}),
       };
     }),

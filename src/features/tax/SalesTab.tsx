@@ -7,12 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
 import { formatDate, formatDateRange } from '@/lib/formatDate';
-import { formatDec } from '@/lib/format';
+import { useShownMoney } from '@/app/useShownDec';
 import type { SaleRow } from '@/domain/tax/salesReport';
 import type { TaxData } from './useTaxData';
 import { cn } from '@/lib/cn';
 import { SaleLots } from './SaleLots';
-import { fxText, Note, ScrollBox, SimpleTable, thb, usd, yearLabel } from './ui';
+import { Note, ScrollBox, SimpleTable, yearLabel } from './ui';
 
 const PAGE = 50;
 
@@ -22,6 +22,7 @@ const PAGE = 50;
  */
 export function SalesTab({ data, year: taxYear }: { data: TaxData; year: number }) {
   const { t } = useTranslation();
+  const { thb } = useShownMoney('real');
   const { locale } = usePrefs();
   const { sales, principal } = data.model;
   const rows = sales.rows.filter((r) => r.sellDate.startsWith(String(taxYear)));
@@ -47,8 +48,9 @@ export function SalesTab({ data, year: taxYear }: { data: TaxData; year: number 
     }
   };
 
+  // Every amount here goes through useShownMoney, so mask mode prints placeholders and nothing needs blurring.
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-mask-text>
       <Card className="space-y-3" data-testid="sales-years">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>{t('tax.sales.yearsTitle')}</CardTitle>
@@ -156,6 +158,7 @@ export function SalesTab({ data, year: taxYear }: { data: TaxData; year: number 
 /** One sale: the numbers a person checks (sold, cost, gain, both rates); the purchases behind it on demand. */
 function SaleItem({ r, locale }: { r: SaleRow; locale: 'th' | 'en' }) {
   const { t } = useTranslation();
+  const { thb, usd, fx, dec } = useShownMoney('real');
   const loss = new Decimal(r.gainTHB).lt(0);
   const buyDates = r.parts
     .map((p) => p.buyDate)
@@ -191,16 +194,16 @@ function SaleItem({ r, locale }: { r: SaleRow; locale: 'th' | 'en' }) {
             <Amount
               label={t('tax.sales.soldShort')}
               value={thb(r.proceedsTHB)}
-              sub={`${usd(r.proceedsUSD)} × ${fxText(r.fxSell)}`}
+              sub={`${usd(r.proceedsUSD)} × ${fx(r.fxSell)}`}
             />
             <Amount
               label={t('tax.sales.costShort')}
               value={thb(r.costTHB)}
-              sub={`${usd(r.costUSD)} × ${fxText(r.fxBuy)}`}
+              sub={`${usd(r.costUSD)} × ${fx(r.fxBuy)}`}
             />
           </dl>
           <p className="num text-xs text-muted-foreground">
-            {t('tax.sales.unitsCount', { units: trimZeros(formatDec(r.units, 7)) })} ·{' '}
+            {t('tax.sales.unitsCount', { units: trimZeros(dec(r.units, 7)) })} ·{' '}
             {buyDates.length === 0 ? bought : t('tax.sales.boughtOn', { dates: bought })}
           </p>
         </summary>

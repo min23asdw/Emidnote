@@ -2,7 +2,8 @@ import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Ban, CheckCircle2, OctagonX, Pencil } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
-import { formatDate, formatDec } from '@/lib/format';
+import { formatDate } from '@/lib/format';
+import { useShownDec } from '@/app/useShownDec';
 import type { TxType } from '@/domain/types';
 import type { TxColumn } from '@/export/columns';
 import type { RowCheck, TxRow } from '@/export/txRows';
@@ -87,6 +88,7 @@ export function CheckBadge({ row }: { row: TxRow }) {
 
 /** One table cell; numbers are right-aligned tabular figures, excluded rows are struck through (spec §8). */
 export function TxCell({ row, col, locale }: { row: TxRow; col: TxColumn; locale: 'th' | 'en' }) {
+  const dec = useShownDec('real');
   const v = row[col.key];
   switch (col.key) {
     case 'type':
@@ -102,6 +104,6 @@ export function TxCell({ row, col, locale }: { row: TxRow; col: TxColumn; locale
       );
   }
   if (col.kind === 'date') return <>{formatDate(v as string, locale)}</>;
-  if (col.kind === 'num') return <>{formatDec(v as string | null, col.places)}</>;
+  if (col.kind === 'num') return <>{dec(v as string | null, col.places)}</>;
   return <span title={String(v ?? '')}>{String(v ?? '')}</span>;
 }

@@ -1,3 +1,4 @@
+import { MASK_GLYPHS } from '../../src/lib/maskState';
 import { expect, test, type Page } from '@playwright/test';
 import { brokenTotal } from '../fixtures/cases';
 import { E2E_PASSWORD, freshApp, pdfFixtures, reviewFixture, submitPassword } from './helpers';
@@ -169,30 +170,59 @@ test('forgotten passphrase: everything can still be wiped from the lock screen',
   await expect(page.getByTestId('lock-screen')).toHaveCount(0);
 });
 
-test('mask mode: placeholders on the Dashboard, blur elsewhere, kept after a reload', async ({ page }) => {
+const GLYPH = new RegExp(`[${MASK_GLYPHS}]`, 'u');
+const MONEY_MASK = new RegExp(`฿[${MASK_GLYPHS}]{3},[${MASK_GLYPHS}]{3}`, 'u');
+
+test('mask mode: glyph placeholders on the Dashboard, Transactions and Sales, blur elsewhere, kept after a reload', async ({ page }) => {
   await importNotes(page);
   await page.goto('/');
   const invested = page.getByTestId('kpi-invested');
-  await expect(invested).not.toContainText('xxx');
+  await expect(invested).not.toContainText(GLYPH);
   await page.getByTestId('mask-toggle').click();
   await expect(page.getByTestId('mask-toggle')).toHaveAttribute('aria-pressed', 'true');
   // Dashboard: fixed placeholders instead of amounts, nothing blurred, so the layout reads (user feedback).
-  await expect(invested).toContainText('฿xxx,xxx');
-  await expect(page.getByTestId('kpi-buys')).toContainText('x');
+  await expect(invested).toContainText(MONEY_MASK);
+  await expect(page.getByTestId('kpi-buys')).toContainText(GLYPH);
   expect(await invested.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
   await page.reload();
-  await expect(page.getByTestId('kpi-invested')).toContainText('฿xxx,xxx');
+  await expect(page.getByTestId('kpi-invested')).toContainText(MONEY_MASK);
 
-  // Other pages: amounts blurred lightly, not replaced.
+  // Transactions: glyph placeholders too, in the table and the flow summary, nothing blurred.
   await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'รายการ', exact: true }).click();
   const cell = page.locator('[data-testid=tx-row] .num').first();
-  await expect(cell).toBeVisible();
-  expect(await cell.evaluate((el) => getComputedStyle(el).filter)).toContain('blur(5px)');
+  await expect(cell).toContainText(GLYPH);
+  await expect(cell).not.toContainText(/[0-9]/);
+  // The list keeps each number's real shape (digits, commas, point): compared with the real text once unmasked.
+  const shape = (text: string) => text.replace(/[0-9]/g, '#').replace(new RegExp(`[${MASK_GLYPHS}]`, 'gu'), '#');
+  const maskedShape = shape(await cell.innerText());
+  await expect(page.getByTestId('tx-sum')).not.toContainText(/[0-9]{1,3},[0-9]{3}/);
+  expect(await cell.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+
+  // Sales and cost view: the same placeholders, and not a real amount left in the DOM for dev tools to read.
+  await page.goto('/transactions?view=sales');
+  const years = page.getByTestId('sales-years');
+  await expect(years).toContainText(GLYPH);
+  await expect(page.locator('main')).not.toContainText(/[฿$]-?[0-9]/);
+  const figure = years.locator('.num').first();
+  expect(await figure.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  // Real shape here too: a baht amount keeps its commas and two decimals.
+  const g = `[${MASK_GLYPHS}]`;
+  await expect(years).toContainText(new RegExp(`฿${g}{1,3}(,${g}{3})*\\.${g}{2}`, 'u'));
+
+  // Other pages (Tax): amounts blurred lightly, not replaced.
+  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'ภาษี', exact: true }).click();
+  await expect(page.getByTestId('tax-summary')).toBeVisible({ timeout: 30_000 });
+  const blurred = page.locator('[data-testid=tax-summary] .num').first();
+  await expect(blurred).toBeVisible();
+  expect(await blurred.evaluate((el) => getComputedStyle(el).filter)).toContain('blur(5px)');
 
   await page.getByTestId('mask-toggle').click();
-  expect(await cell.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  expect(await blurred.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
+  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'รายการ', exact: true }).click();
+  await expect(cell).toContainText(/[0-9]/);
+  expect(shape(await cell.innerText())).toBe(maskedShape);
   await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'ภาพรวม', exact: true }).click();
-  await expect(page.getByTestId('kpi-invested')).not.toContainText('xxx');
+  await expect(page.getByTestId('kpi-invested')).not.toContainText(GLYPH);
 });
 
 test('settings reports whether workers get the CSP', async ({ page }) => {

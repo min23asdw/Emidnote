@@ -1,3 +1,4 @@
+import { MASK_GLYPHS } from '../../src/lib/maskState';
 import { expect, test, type Page } from '@playwright/test';
 import { freshApp } from './helpers';
 import { longTasks, observeLongTasks, seed, seedTaxExtras } from './perf-helpers';
@@ -116,11 +117,12 @@ test(`mask toggle on the Dashboard with ${ROWS} rows: no remount, no layout shif
   await longTasks(page);
 
   const results: { ms: number; longest: number; shifted: boolean }[] = [];
-  for (const expected of ['฿xxx,xxx', '฿']) {
+  const glyph = new RegExp(`[${MASK_GLYPHS}]`, 'u');
+  for (const expected of ['masked', 'shown']) {
     const t0 = Date.now();
     await page.getByTestId('mask-toggle').click();
-    if (expected === '฿xxx,xxx') await expect(page.getByTestId('kpi-invested')).toContainText(expected);
-    else await expect(page.getByTestId('kpi-invested')).not.toContainText('xxx');
+    if (expected === 'masked') await expect(page.getByTestId('kpi-invested')).toContainText(glyph);
+    else await expect(page.getByTestId('kpi-invested')).not.toContainText(glyph);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))));
     const ms = Date.now() - t0;
     await page.waitForTimeout(300);

@@ -4,7 +4,8 @@ import type { Row, Table } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { formatDate, formatDec } from '@/lib/format';
+import { formatDate } from '@/lib/format';
+import { useShownDec } from '@/app/useShownDec';
 import type { TxRow } from '@/export/txRows';
 import { TypeBadge } from './TxCell';
 
@@ -20,6 +21,7 @@ interface TxCardsProps {
 /** Phone layout (spec §8): a card per row — ticker, type, date, THB, units — tap for the detail sheet. */
 export function TxCards({ table, locale, onOpen }: TxCardsProps) {
   const { t } = useTranslation();
+  const dec = useShownDec('real');
   const scrollRef = useRef<HTMLDivElement>(null);
   const rows = table.getRowModel().rows;
   const virtualizer = useVirtualizer({
@@ -46,8 +48,8 @@ export function TxCards({ table, locale, onOpen }: TxCardsProps) {
         <span className="truncate">{String(row.groupingValue || '–')}</span>
         <span className="font-normal text-muted-foreground">· {t('tx.groupCount', { count: row.subRows.length })}</span>
       </span>
-      <span className="num" title={t('tx.groupNet')}>
-        {formatDec(row.getValue<string>('totalThb'))} ฿
+      <span className="num" title={t('tx.groupNet')} data-mask-text>
+        {dec(row.getValue<string>('totalThb'))} ฿
       </span>
     </button>
   );
@@ -68,12 +70,14 @@ export function TxCards({ table, locale, onOpen }: TxCardsProps) {
           <span className={cn('truncate font-semibold', r.excludedReason && 'line-through')}>{r.symbol}</span>
           <TypeBadge row={r} link={false} />
         </span>
-        <span className="num font-medium whitespace-nowrap">{formatDec(r.totalThb)} ฿</span>
+        <span className="num font-medium whitespace-nowrap" data-mask-text>
+          {dec(r.totalThb)} ฿
+        </span>
       </span>
       <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>{formatDate(r.tradeDate, locale)}</span>
-        <span className="num">
-          {formatDec(r.units, 7)} {t('tx.unitsShort')}
+        <span className="num" data-mask-text>
+          {dec(r.units, 7)} {t('tx.unitsShort')}
         </span>
       </span>
     </button>

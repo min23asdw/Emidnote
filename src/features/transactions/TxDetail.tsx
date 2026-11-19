@@ -8,7 +8,8 @@ import { deleteRow, editRow } from '@/review/actions';
 import { Sheet } from '@/components/ui/sheet';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { formatDate, formatDec } from '@/lib/format';
+import { formatDate } from '@/lib/format';
+import { useShownDec } from '@/app/useShownDec';
 import { columnByKey } from '@/export/columns';
 import type { TxRow } from '@/export/txRows';
 import { FileCard } from '@/features/review/FileCard';
@@ -39,6 +40,7 @@ const MONEY: [string, keyof TxRow, keyof TxRow][] = [
 /** Row detail sheet (spec §8): every field, the source file, and the row actions (PDF + raw text, edit, delete). */
 export function TxDetail({ row, doc, locale, getPdfPassword, onClose }: TxDetailProps) {
   const { t } = useTranslation();
+  const dec = useShownDec('real');
   const [mode, setMode] = useState<Mode>('view');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -67,12 +69,17 @@ export function TxDetail({ row, doc, locale, getPdfPassword, onClose }: TxDetail
       (spec?.kind === 'date'
         ? formatDate(raw as string, locale)
         : spec?.kind === 'num'
-          ? formatDec(raw as string | null, spec.places)
+          ? dec(raw as string | null, spec.places)
           : String(raw || '–'));
     return (
       <div key={key} className="min-w-0">
         <dt className="text-xs text-muted-foreground">{t(`tx.col.${key}`)}</dt>
-        <dd className={spec?.kind === 'num' ? 'num break-all' : 'break-all'}>{shown}</dd>
+        <dd
+          className={spec?.kind === 'num' ? 'num break-all' : 'break-all'}
+          data-mask-text={spec?.kind === 'num' && value === undefined ? '' : undefined}
+        >
+          {shown}
+        </dd>
       </div>
     );
   };
@@ -128,8 +135,12 @@ export function TxDetail({ row, doc, locale, getPdfPassword, onClose }: TxDetail
                 <th scope="row" className="py-1.5 text-left font-normal">
                   {t(`review.edit.${label}`)}
                 </th>
-                <td className="num py-1.5 text-right">{formatDec(row[c] as string)}</td>
-                <td className="num py-1.5 text-right">{formatDec(row[th] as string | null)}</td>
+                <td className="num py-1.5 text-right" data-mask-text>
+                  {dec(row[c] as string)}
+                </td>
+                <td className="num py-1.5 text-right" data-mask-text>
+                  {dec(row[th] as string | null)}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -208,7 +219,7 @@ export function TxDetail({ row, doc, locale, getPdfPassword, onClose }: TxDetail
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete} title={t('tx.detail.deleteTitle')}>
         <p className="text-sm">
-          {t('tx.detail.deleteBody', { symbol: row.symbol, file: row.fileName, thb: formatDec(row.totalThb) })}
+          {t('tx.detail.deleteBody', { symbol: row.symbol, file: row.fileName, thb: dec(row.totalThb) })}
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setConfirmDelete(false)}>

@@ -4,7 +4,8 @@ import type { Row, Table } from '@tanstack/react-table';
 import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { formatDate, formatDec } from '@/lib/format';
+import { formatDate } from '@/lib/format';
+import { useShownDec } from '@/app/useShownDec';
 import { columnByKey } from '@/export/columns';
 import type { TxRow } from '@/export/txRows';
 import { TxCell } from './TxCell';
@@ -224,6 +225,7 @@ const TxBody = memo(function TxBody({
   onRow,
 }: TxBodyProps) {
   const { t } = useTranslation();
+  const dec = useShownDec('real');
   const cols = colKey.split(',').map((k) => ({ id: k.replace('*', ''), pinned: k.endsWith('*') }));
   const groupHint = t('tx.groupNet');
   const activeClass =
@@ -281,8 +283,9 @@ const TxBody = memo(function TxBody({
                     key={c.id}
                     className={cn(base, 'num text-right font-medium')}
                     title={SUMMED.has(c.id) ? groupHint : undefined}
+                    data-mask-text
                   >
-                    {SUMMED.has(c.id) ? formatDec(row.getValue<string>(c.id), spec.places) : null}
+                    {SUMMED.has(c.id) ? dec(row.getValue<string>(c.id), spec.places) : null}
                   </td>
                 );
               })}
@@ -315,6 +318,7 @@ const TxBody = memo(function TxBody({
                     c.pinned && 'border-r bg-card group-hover:bg-muted',
                     row.depth > 0 && i === 0 && 'pl-8',
                   )}
+                  data-mask-text={spec.kind === 'num' ? '' : undefined}
                 >
                   <TxCell row={r} col={spec} locale={locale} />
                 </td>

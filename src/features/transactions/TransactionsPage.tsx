@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { Card } from '@/components/ui/card';
 import { Sheet } from '@/components/ui/sheet';
 import { usePrefs } from '@/app/prefs';
-import { formatDec } from '@/lib/format';
+import { useShownDec } from '@/app/useShownDec';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { TX_COLUMNS } from '@/export/columns';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
@@ -74,6 +74,7 @@ export function TransactionsPage() {
 
 function TxList() {
   const { t } = useTranslation();
+  const dec = useShownDec('real');
   const locale = usePrefs((s) => s.locale);
   const prefs = useTablePrefs();
   const data = useTxData();
@@ -170,8 +171,8 @@ function TxList() {
           >
             {t('tx.showing', { shown: leaves.length, total: inScope })}
             {' · '}
-            <span className="num" data-testid="tx-sum" title={t('tx.flowHint')}>
-              {t('tx.flow', { bought: formatDec(flow.bought), sold: formatDec(flow.sold), net: formatDec(flow.net) })}
+            <span className="num" data-testid="tx-sum" title={t('tx.flowHint')} data-mask-text>
+              {t('tx.flow', { bought: dec(flow.bought), sold: dec(flow.sold), net: dec(flow.net) })}
             </span>
           </p>
         </div>
