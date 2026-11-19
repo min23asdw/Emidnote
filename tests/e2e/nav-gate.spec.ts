@@ -1,6 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DEMO_NOTES } from '../../src/features/demo/demoNotes';
 import { E2E_PASSWORD, freshApp, pdfFixtures, submitPassword } from './helpers';
 
+/** The demo note with the misprinted total: the one item Review has to decide. */
+const MISPRINT_INV = DEMO_NOTES.find((n) => n.misprint)!.note.inv;
 const TOURED = ['transactions', 'review', 'tax'] as const;
 
 test.beforeEach(async ({ page }) => freshApp(page));
@@ -45,7 +48,7 @@ test('before any import, Transactions, Review and Tax open on demo data under a 
 
   await nav.getByRole('link', { name: /ตรวจทาน/ }).click();
   await expect(page.getByTestId('demo-banner')).toBeVisible();
-  await expect(page.getByText('Dime_offshore_confirmationNote_DIMEOS20260602000399.pdf').first()).toBeVisible();
+  await expect(page.getByText(`Dime_offshore_confirmationNote_${MISPRINT_INV}.pdf`).first()).toBeVisible();
 
   await nav.getByRole('link', { name: /ภาษี/ }).click();
   await expect(page.getByTestId('demo-banner')).toBeVisible();

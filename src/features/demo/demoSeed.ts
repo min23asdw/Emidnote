@@ -1,6 +1,10 @@
 import { getDemoDb, type EmidDB } from '@/db/dexie';
 import { CLASSIFIER_VERSION } from '@/parsers/versions';
 import { runImport } from '@/features/import/importService';
+import { sampleDividends, sampleTransactions } from '@/features/dashboard/sample';
+import { sampleCash, type SampleMovement } from '@/features/dashboard/sampleStatements';
+import { SAMPLE_END } from './samplePlan';
+import { DEMO_NOTES } from './demoNotes';
 import { dividendRecord, movementRecord, saveTaxYear } from '@/features/tax/taxStore';
 import type { CashMovement, Dividend, TaxYear } from '@/domain/tax/types';
 
@@ -11,57 +15,59 @@ import type { CashMovement, Dividend, TaxYear } from '@/domain/tax/types';
  */
 
 /** Bump when the demo's content changes; the classifier version re-imports it when parsing changes. */
-const DEMO_VERSION = 1;
+const DEMO_VERSION = 2;
 const SEED_KEY = 'demo.seed';
 const seedTag = `${DEMO_VERSION}|${CLASSIFIER_VERSION}`;
 
-/** The notes as data: URLs in their own chunk, loaded only when the tour starts (no fetch: CSP connect-src 'none'). */
-const NOTES = import.meta.glob<string>('./files/*.pdf', { query: '?inline', import: 'default' });
+/**
+ * The notes as built files, served as static assets (hashed names, cached) and fetched only when the tour or the demo
+ * seeds; none of it is in the main bundle. Same-origin only (connect-src 'self').
+ */
+const NOTES = import.meta.glob<string>('./files/*.pdf', { query: '?url', import: 'default' });
 
 async function noteFiles(): Promise<File[]> {
   // Generated before dev/build (`npm run demo:files`), not kept in git. Without them the demo would look empty.
   if (Object.keys(NOTES).length === 0) throw new Error('demo notes missing: run `npm run demo:files`');
   return Promise.all(
     Object.entries(NOTES).map(async ([path, load]) => {
-      const url = await load();
-      const bin = atob(url.slice(url.indexOf(',') + 1));
-      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-      return new File([bytes], path.slice(path.lastIndexOf('/') + 1), { type: 'application/pdf' });
+      const res = await fetch(await load());
+      if (!res.ok) throw new Error(`demo note ${path}: ${res.status}`);
+      return new File([await res.arrayBuffer()], path.slice(path.lastIndexOf('/') + 1), { type: 'application/pdf' });
     }),
   );
 }
 
-const move = (m: Omit<CashMovement, 'source' | 'isRemittanceToThailand'> & { home?: true }): CashMovement => {
-  const { home, ...rest } = m;
-  return movementRecord({ ...rest, source: 'MANUAL', isRemittanceToThailand: home === true });
-};
+const move = (m: SampleMovement): CashMovement =>
+  movementRecord({
+    id: `demo-${m.id}`,
+    date: m.date,
+    kind: m.kind,
+    amountUSD: m.amountUSD,
+    amountTHB: m.amountTHB,
+    fx: m.fx,
+    source: 'MANUAL',
+    isRemittanceToThailand: m.home === true,
+    ...(m.home ? { note: 'ตัวอย่าง: โอนกลับเข้าบัญชีในไทย' } : {}),
+  });
 
-/** Money sent out before each purchase and one transfer home: the part of Tax a user records by hand. */
-const MOVEMENTS: CashMovement[] = [
-  move({ id: 'demo-m1', date: '2024-09-06', kind: 'THB_TO_USD', amountUSD: '3000', amountTHB: '101400', fx: '33.8' }),
-  move({ id: 'demo-m2', date: '2024-11-12', kind: 'THB_TO_USD', amountUSD: '2900', amountTHB: '100340', fx: '34.6' }),
-  move({ id: 'demo-m3', date: '2025-03-03', kind: 'THB_TO_USD', amountUSD: '1400', amountTHB: '47740', fx: '34.1' }),
-  move({
-    id: 'demo-m4',
-    date: '2026-06-20',
-    kind: 'USD_TO_THB',
-    amountUSD: '2500',
-    amountTHB: '82000',
-    fx: '32.8',
-    home: true,
-    note: 'ตัวอย่าง: โอนกลับเข้าบัญชีในไทย',
-  }),
-];
-
-const div = (id: string, symbol: string, payDate: string, grossUSD: string, whtUSD: string): Dividend =>
-  dividendRecord({ id, symbol, payDate, grossUSD, whtUSD });
-
-const DIVIDENDS: Dividend[] = [
-  div('demo-d1', 'KO', '2025-04-01', '4.85', '0.73'),
-  div('demo-d2', 'MSFT', '2025-06-12', '2.49', '0.37'),
-  div('demo-d3', 'VOO', '2025-09-30', '4.62', '0.69'),
-  div('demo-d4', 'MSFT', '2026-03-12', '3.32', '0.50'),
-];
+/** Money sent out before each month's buys, the transfers home, and the dividends: the part of Tax a user records by hand. */
+function taxRecords(): { movements: CashMovement[]; dividends: Dividend[] } {
+  const txs = sampleTransactions(SAMPLE_END);
+  const paid = sampleDividends(SAMPLE_END, txs);
+  return {
+    movements: sampleCash(txs, paid).movements.map(move),
+    dividends: paid.map((d) =>
+      dividendRecord({
+        id: `demo-${d.id}`,
+        symbol: d.symbol,
+        payDate: d.payDate,
+        grossUSD: d.grossUSD,
+        whtUSD: d.whtUSD,
+        ...(d.fxAtPay ? { fxAtPay: d.fxAtPay } : {}),
+      }),
+    ),
+  };
+}
 
 const TAX_YEARS: TaxYear[] = [
   {
@@ -78,9 +84,26 @@ async function clearAll(db: EmidDB): Promise<void> {
   });
 }
 
-async function seed(): Promise<void> {
+/**
+ * Rows the notes must produce. The misprinted note is held for Review and may land with none counted, so its rows are
+ * not required; every other note's rows must all be there.
+ */
+const EXPECTED_ROWS = DEMO_NOTES.filter((n) => !n.misprint).reduce((sum, n) => sum + n.rows.length, 0);
+
+/** Complete = tagged for this build, no note that failed to open, and every expected row imported (not just some). */
+async function isComplete(db: EmidDB): Promise<boolean> {
+  if ((await db.kv.get(SEED_KEY))?.value !== seedTag) return false;
+  return importedWell(db);
+}
+
+async function importedWell(db: EmidDB): Promise<boolean> {
+  if ((await db.documents.where('parseStatus').equals('failed').count()) > 0) return false;
+  return (await db.transactions.count()) >= EXPECTED_ROWS;
+}
+
+async function seedOnce(): Promise<void> {
   const db = getDemoDb();
-  if ((await db.kv.get(SEED_KEY))?.value === seedTag) return;
+  if (await isComplete(db)) return;
   await clearAll(db);
   await runImport(db, await noteFiles(), {
     onQueue: () => {},
@@ -89,10 +112,23 @@ async function seed(): Promise<void> {
     // The demo notes have no password.
     askPassword: async () => null,
   });
-  await db.cash.bulkPut(MOVEMENTS);
-  await db.dividends.bulkPut(DIVIDENDS);
+  // A parse worker that could not start (e.g. a stale dev dependency) marks every note failed, or only some rows land.
+  // Not tagging the seed then means the next visit tries again instead of keeping a broken demo.
+  if (!(await importedWell(db))) throw new Error('demo notes did not import');
+  const records = taxRecords();
+  await db.cash.bulkPut(records.movements);
+  await db.dividends.bulkPut(records.dividends);
   for (const y of TAX_YEARS) await saveTaxYear(db, y);
   await db.kv.put({ key: SEED_KEY, value: seedTag });
+}
+
+/** Seeding in two tabs at once would clear each other's rows: one tab at a time, the second finds it done. */
+async function seed(): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    await navigator.locks.request('emid-demo-seed', seedOnce);
+    return;
+  }
+  await seedOnce();
 }
 
 let pending: Promise<void> | null = null;

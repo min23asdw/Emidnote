@@ -236,7 +236,7 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
       extra={
         live && (
           <Badge tone="info" data-testid="balance-live">
-            {t('dash.balance.live', { date: dayLabel(live.date, locale) })}
+            {t(m.pnl.prices.simulated ? 'dash.balance.liveSample' : 'dash.balance.live', { date: dayLabel(live.date, locale) })}
           </Badge>
         )
       }

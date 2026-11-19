@@ -9,13 +9,14 @@ import { cachedTaxDigest, dashboardTaxDigest, type TaxRecordsInput } from './das
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
 import type { MarketPrices, MarketSeries } from '@/features/dashboard/pnlModel';
 import { readSeriesMany } from '@/features/experimental/priceStore';
-import { sampleTransactions } from '@/features/dashboard/sample';
+import { sampleDividends, sampleMarket, sampleTransactions } from '@/features/dashboard/sample';
+import { sampleStatements, type SampleStatement } from '@/features/dashboard/sampleStatements';
+import { perfTradesOf } from '@/features/experimental/perfTrades';
 import { buildReviewItems, countBySeverity } from '@/review/items';
 import { hashString } from '@/lib/hash';
 import { ensureColors, readColorStore, sectorOverrides, tickersOf } from '@/features/colors/colorStore';
 import { assignColors, EMPTY_STORE, resolveColors, type SectorKey } from '@/features/colors/tickerColors';
 import type { DashFromWorker, DashToWorker, LedgerStats, ModelSection } from './dashboardProtocol';
-import type { PerfTrade } from '@/domain/performance';
 import { reloadKind, sameData } from './dashVersion';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -50,7 +51,15 @@ interface Snapshot {
 }
 let snapshot: Promise<Snapshot> | null = null;
 let snapshotVersion = '';
-let sample: { today: string; txs: Transaction[]; colors: Record<string, string> } | null = null;
+let sample: {
+  today: string;
+  txs: Transaction[];
+  dividends: Dividend[];
+  /** Month-end statements, so the balance sheet has its months. */
+  docs: SampleStatement[];
+  market: MarketPrices;
+  colors: Record<string, string>;
+} | null = null;
 /** Currency-independent results per data set (see buildDashboard's memo); dropped when the data changes. */
 const memos = new Map<string, Map<string, unknown>>();
 
@@ -202,28 +211,7 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
         (t) => !t.excludedReason && t.market === 'OFFSHORE' && t.instrument !== 'OPTION',
       );
       const adjusted = applyCorporateActions(offshore, snap.actions);
-      const KIND: Partial<Record<Transaction['type'], PerfTrade['type']>> = {
-        BUY: 'BUY',
-        SEL: 'SEL',
-        REW: 'IN',
-        EXC: 'IN',
-        EXP: 'OUT',
-      };
-      const trades = adjusted.transactions.flatMap((t): PerfTrade[] => {
-        const type = KIND[t.type];
-        if (!type) return [];
-        return [
-          {
-            date: t.tradeDate,
-            symbol: t.symbol,
-            type,
-            units: Number(t.units),
-            flowTHB: t.total.thb === null ? null : Number(t.total.thb),
-            flowUSD: Number(t.total.ccy),
-            price: Number(t.effectivePrice),
-          },
-        ];
-      });
+      const trades = perfTradesOf(adjusted.transactions);
       post({
         type: 'perf',
         id: msg.id,
@@ -236,9 +224,13 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
     if (msg.sample) {
       if (sample?.today !== msg.today) {
         const generated = sampleTransactions(msg.today);
+        const dividends = sampleDividends(msg.today, generated);
         sample = {
           today: msg.today,
           txs: generated,
+          dividends,
+          docs: sampleStatements(msg.today, generated, dividends),
+          market: sampleMarket(msg.today, generated),
           colors: resolveColors(assignColors(EMPTY_STORE, tickersOf(generated))),
         };
         memos.delete('sample');
@@ -246,21 +238,27 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
       txs = sample.txs;
     }
     const memoKey = msg.sample ? 'sample' : 'db';
-    const market = msg.sample || msg.filters.market !== 'OFFSHORE' ? undefined : await marketPrices(snap);
-    const extra = msg.sample ? {} : { ...extraOf(snap, msg.filters.market, msg.today), ...(market ? { market } : {}) };
+    const market =
+      msg.filters.market !== 'OFFSHORE' ? undefined : msg.sample ? sample!.market : await marketPrices(snap);
+    const extra = {
+      ...(msg.sample ? {} : extraOf(snap, msg.filters.market, msg.today)),
+      ...(market ? { market } : {}),
+    };
     if (!memos.has(memoKey)) memos.set(memoKey, new Map());
     const built = buildDashboard(
       txs,
-      msg.sample ? [] : snap.docs,
+      msg.sample ? sample!.docs : snap.docs,
       msg.filters,
       msg.today,
       memos.get(memoKey),
       msg.sample ? {} : snap.sectors,
       msg.sample ? undefined : (upTo) => applyCorporateActions(upTo, snap.actions),
-      msg.sample ? [] : snap.dividends,
+      msg.sample ? sample!.dividends : snap.dividends,
       extra,
     );
-    const model = { ...built, colors: msg.sample ? sample!.colors : snap.colors };
+    // The sample's market closes are made up: the price notes say so instead of naming an API.
+    const pnl = msg.sample ? { ...built.pnl, prices: { ...built.pnl.prices, simulated: true as const } } : built.pnl;
+    const model = { ...built, pnl, colors: msg.sample ? sample!.colors : snap.colors };
     post({
       type: 'model',
       id: msg.id,

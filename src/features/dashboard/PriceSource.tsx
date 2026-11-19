@@ -12,7 +12,7 @@ import { dayLabel } from './fmt';
 export function priceSourceText(p: PnlModel['prices'], locale: Locale, t: TFunction) {
   if (p.market + p.statement === 0) return t('dash.price.lastTradeOnly');
   const parts: string[] = [];
-  if (p.marketAsOf) parts.push(t('dash.price.market', { date: dayLabel(p.marketAsOf, locale), n: p.market }));
+  if (p.marketAsOf) parts.push(t(p.simulated ? 'dash.price.sample' : 'dash.price.market', { date: dayLabel(p.marketAsOf, locale), n: p.market }));
   if (p.statementAsOf)
     parts.push(t('dash.price.statement', { date: dayLabel(p.statementAsOf, locale), n: p.statement }));
   if (p.lastTrade > 0) parts.push(t('dash.price.lastTrade', { n: p.lastTrade }));
@@ -33,7 +33,8 @@ export function priceSourceShort(p: PnlModel['prices'], locale: Locale, t: TFunc
   const [main, n] = counts.reduce((a, c) => (c[1] > a[1] ? c : a));
   if (n === 0) return null;
   const asOf = main === 'market' ? p.marketAsOf : main === 'statement' ? p.statementAsOf : null;
-  return t(`dash.price.short.${main}`, { date: asOf ? dayLabel(asOf, locale) : '' });
+  const key = main === 'market' && p.simulated ? 'sample' : main;
+  return t(`dash.price.short.${key}`, { date: asOf ? dayLabel(asOf, locale) : '' });
 }
 
 /** Small yellow pill after a heading, e.g. "API 19 พ.ย. 69"; the full source is the tooltip. */

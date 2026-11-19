@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Globe } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { Link, useSearchParams } from 'react-router';
+import { FileUp, FlaskConical, Globe, X } from 'lucide-react';
 import { usePrefs } from '@/app/prefs';
 import { getRealDb } from '@/db/dexie';
 import { fileDate } from '@/export/download';
@@ -18,6 +18,7 @@ import { cancelPerfJob, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } 
 import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
 import { ExperimentalTiles } from './ExperimentalTiles';
+import type { SamplePerf } from './samplePerf';
 
 const NO_COLORS: Record<string, string> = {};
 
@@ -35,6 +36,12 @@ export function ExperimentalPage() {
   const phone = useMediaQuery('(max-width: 767px)');
   const [today] = useState(fileDate);
   const { ledger, failed } = usePerfLedger();
+  // Sample data (made up, never stored): asked for from the Dashboard's sample, or shown before any trade exists.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('sample') === '1';
+  const noTrades = ledger !== null && ledger.trades.length === 0;
+  const sample = asked || noTrades;
+  const { perf: samplePerf, failed: sampleFailed } = useSamplePerf(sample, today);
   // The fetch is an app-wide job: it carries on while the user is on other pages.
   const status = usePerfJob();
   useEffect(() => {
@@ -42,19 +49,19 @@ export function ExperimentalPage() {
   }, [status]);
   // Draw from stored prices as soon as the trades are known (and again when they change): no network involved.
   useEffect(() => {
-    if (ledger?.trades.length && perfJobStatus().kind !== 'loading') {
+    if (!sample && ledger?.trades.length && perfJobStatus().kind !== 'loading') {
       void startPerfJob(ledger, '', today, { storedOnly: true });
     }
-  }, [ledger, today]);
+  }, [ledger, today, sample]);
   // With a Massive key an update is a few grouped requests: start it by itself once the stored prices turn out stale
   // (user feedback: they forget to press it). Once per visit, so cancelling it doesn't start it again.
   const autoRan = useRef(false);
   const maybeAutoUpdate = useCallback(() => {
     const keys = { twelveKey: readApiKey(), massiveKey: readMassiveKey(), consent: readConsent() };
-    if (autoRan.current || !ledger?.trades.length || !shouldAutoUpdate(perfJobStatus(), keys)) return;
+    if (sample || autoRan.current || !ledger?.trades.length || !shouldAutoUpdate(perfJobStatus(), keys)) return;
     autoRan.current = true;
     void startPerfJob(ledger, keys.twelveKey.trim(), today);
-  }, [ledger, today]);
+  }, [ledger, today, sample]);
   useEffect(() => {
     if (status.kind === 'ready') maybeAutoUpdate();
   }, [status, maybeAutoUpdate]);
@@ -66,7 +73,14 @@ export function ExperimentalPage() {
   };
   const colors = useLiveQuery(async () => resolveColors(await readColorStore(getRealDb()))) ?? NO_COLORS;
   const loading = status.kind === 'loading';
-  const chart = status.kind === 'ready' && status.result ? { r: status.result, theme, locale, phone, colors } : null;
+  const chart = sample
+    ? samplePerf?.result
+      ? { r: samplePerf.result, theme, locale, phone, colors: samplePerf.colors }
+      : null
+    : status.kind === 'ready' && status.result
+      ? { r: status.result, theme, locale, phone, colors }
+      : null;
+  const analytics = sample ? (samplePerf?.analytics ?? null) : status.kind === 'ready' ? status.analytics : null;
 
   return (
     <div className="space-y-4" data-mask-text>
@@ -85,24 +99,33 @@ export function ExperimentalPage() {
         </details>
       </div>
 
-      {loading && <FetchStage status={status} onCancel={cancel} />}
+      {sample && <SampleBanner noTrades={noTrades} onExit={() => setParams({})} />}
 
-      <PriceSourceCard
-        status={status}
-        ledger={ledger}
-        failed={failed}
-        today={today}
-        locale={locale}
-        onSettingsSaved={maybeAutoUpdate}
-      />
+      {!sample && loading && <FetchStage status={status} onCancel={cancel} />}
 
-      {ledger && ledger.trades.length === 0 && (
-        <Card className="text-center text-muted-foreground">{t('exp.noTrades')}</Card>
+      {!sample && (
+        <PriceSourceCard
+          status={status}
+          ledger={ledger}
+          failed={failed}
+          today={today}
+          locale={locale}
+          onSettingsSaved={maybeAutoUpdate}
+        />
       )}
 
-      {chart && status.kind === 'ready' && (
+      {sample && sampleFailed && (
+        <p className="rounded-card bg-danger/15 p-3 text-sm" role="alert" data-testid="exp-sample-failed">
+          {t('exp.sample.failed')}
+        </p>
+      )}
+      {sample && !samplePerf && !sampleFailed && (
+        <div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" data-testid="exp-sample-loading" />
+      )}
+
+      {chart && (
         <>
-          {chart.r.ownPriceOnly.length > 0 && (
+          {!sample && chart.r.ownPriceOnly.length > 0 && (
             // Folded: with many tickers unpriced the list was a wall of text above the charts on a phone.
             <details className="text-sm text-muted-foreground" data-testid="exp-own-price">
               <summary className="cursor-pointer">
@@ -111,8 +134,62 @@ export function ExperimentalPage() {
               <p className="mt-1">{t('exp.ownPrice', { symbols: chart.r.ownPriceOnly.join(', ') })}</p>
             </details>
           )}
-          <ExperimentalTiles chart={chart} analytics={status.analytics} />
+          <ExperimentalTiles chart={chart} analytics={analytics} />
         </>
+      )}
+    </div>
+  );
+}
+
+/** The sample's performance, built off the main bundle once sample mode is on. */
+function useSamplePerf(on: boolean, today: string): { perf: SamplePerf | null; failed: boolean } {
+  const [state, setState] = useState<{ perf: SamplePerf | null; failed: boolean }>({ perf: null, failed: false });
+  useEffect(() => {
+    if (!on) return;
+    let current = true;
+    import('./samplePerf')
+      .then((m) => m.samplePerformance(today))
+      .then(
+        (perf) => {
+          if (current) setState({ perf, failed: false });
+        },
+        () => {
+          if (current) setState({ perf: null, failed: true });
+        },
+      );
+    return () => {
+      current = false;
+    };
+  }, [on, today]);
+  return on ? state : { perf: null, failed: false };
+}
+
+interface SampleBannerProps {
+  /** No trades of the user's own yet: lead to Import instead of offering to leave. */
+  noTrades: boolean;
+  onExit: () => void;
+}
+
+function SampleBanner({ noTrades, onExit }: SampleBannerProps) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-info/15 p-3 text-sm"
+      role="status"
+      data-testid="exp-sample-banner"
+    >
+      <span className="flex items-center gap-2">
+        <FlaskConical className="size-4 shrink-0" aria-hidden />{' '}
+        {t(noTrades ? 'exp.sample.empty' : 'exp.sample.banner')}
+      </span>
+      {noTrades ? (
+        <Link to="/import" className="inline-flex items-center gap-1 font-medium underline">
+          <FileUp className="size-4" aria-hidden /> {t('demo.import')}
+        </Link>
+      ) : (
+        <button type="button" className="inline-flex items-center gap-1 font-medium underline" onClick={onExit}>
+          <X className="size-4" aria-hidden /> {t('dash.sampleExit')}
+        </button>
       )}
     </div>
   );

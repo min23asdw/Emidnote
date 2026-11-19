@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Check, FileUp, FlaskConical, ShieldCheck, X } from 'lucide-react';
+import { Check, FileUp, FlaskConical, LineChart, ShieldCheck, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -153,13 +153,22 @@ export function DashboardPage() {
           <span className="flex items-center gap-2">
             <FlaskConical className="size-4" aria-hidden /> {t('dash.sampleBanner')}
           </span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 font-medium underline"
-            onClick={() => setParams({})}
-          >
-            <X className="size-4" aria-hidden /> {t('dash.sampleExit')}
-          </button>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link
+              to="/experimental?sample=1"
+              className="inline-flex items-center gap-1 font-medium underline"
+              data-testid="sample-experimental"
+            >
+              <LineChart className="size-4" aria-hidden /> {t('dash.sampleExperimental')}
+            </Link>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 font-medium underline"
+              onClick={() => setParams({})}
+            >
+              <X className="size-4" aria-hidden /> {t('dash.sampleExit')}
+            </button>
+          </span>
         </div>
       )}
       {!sample && toDecide > 0 && (

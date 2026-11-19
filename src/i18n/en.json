@@ -692,6 +692,7 @@
     "localOnly": "Your data never leaves this device.",
     "sampleBanner": "Sample data (made up, not saved)",
     "sampleExit": "Leave sample data",
+    "sampleExperimental": "See performance vs the market",
     "noTrades": "No counted trades in this market yet",
     "filteredEmpty": "No trades for this period or tickers",
     "info": "How it is calculated",
@@ -1002,7 +1003,8 @@
       "cash": "Cash",
       "capital": "Net capital in",
       "total": "Total",
-      "live": "Last point: prices at {{date}} from API"
+      "live": "Last point: prices at {{date}} from API",
+      "liveSample": "Last point: simulated prices at {{date}}"
     },
     "identity": {
       "title": "Trading habits",
@@ -1144,11 +1146,13 @@
     },
     "price": {
       "market": "Prices as of {{date}} from API ({{n}})",
+      "sample": "Simulated price as of {{date}} ({{n}})",
       "statement": "Prices as of {{date}} from your statement ({{n}})",
       "lastTrade": "your last trade price ({{n}})",
       "lastTradeOnly": "Prices: your last own trade price (no statement)",
       "short": {
         "market": "API price as of {{date}}",
+        "sample": "Simulated price as of {{date}}",
         "statement": "Statement price as of {{date}}",
         "lastTrade": "Last trade price"
       }
@@ -1222,6 +1226,11 @@
     }
   },
   "exp": {
+    "sample": {
+      "banner": "Same sample portfolio as the Dashboard; prices are simulated along the rough real market path (nothing fetched or saved)",
+      "empty": "No offshore trades yet, so this shows sample data (simulated prices, nothing fetched)",
+      "failed": "Could not load the sample. Try again."
+    },
     "title": "Market prices (beta)",
     "note": {
       "title": "This page uses the network only to fetch past prices",

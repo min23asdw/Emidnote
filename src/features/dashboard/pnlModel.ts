@@ -74,6 +74,8 @@ export interface PnlModel {
     statementAsOf: ISODate | null;
     /** The oldest market close used (they are usually all the same week). */
     marketAsOf: ISODate | null;
+    /** "Try with sample data": the market closes are the sample's own made-up prices, not an API's. */
+    simulated?: true;
   };
 }
 

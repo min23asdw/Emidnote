@@ -1,6 +1,6 @@
-import { mondayOf, weeklyPerformance, type PerfSplit, type PerfTrade } from '@/domain/performance';
+import { mondayOf, weeklyPerformance, type PerfResult, type PerfSplit, type PerfTrade } from '@/domain/performance';
 import type { ISODate } from '@/domain/types';
-import { perfAnalytics } from '@/domain/perfAnalytics';
+import { perfAnalytics, type PerfAnalytics } from '@/domain/perfAnalytics';
 import {
   PER_MINUTE,
   pendingFetch,
@@ -32,8 +32,8 @@ export { cancelPerfJob, markPerfSeen, onPerfStatus, perfJobStatus, usePerfJob, t
  */
 
 /** Benchmarks: Nasdaq-100, S&P 500 and gold (GLD tracks the gold price in USD). */
-const BENCHMARKS = ['QQQ', 'SPY', 'GLD'] as const;
-const FX_SYMBOL = 'USD/THB';
+export const BENCHMARKS = ['QQQ', 'SPY', 'GLD'] as const;
+export const FX_SYMBOL = 'USD/THB';
 /** How many finished symbols the progress view keeps for its chip trail. */
 const TRAIL = 14;
 
@@ -344,7 +344,12 @@ export async function startPerfJob(
 }
 
 /** Performance and analytics from the series in hand. */
-function draw(ledger: PerfLedger, symbols: string[], got: Map<string, WeeklyRows>, today: ISODate) {
+export function draw(
+  ledger: PerfLedger,
+  symbols: string[],
+  got: ReadonlyMap<string, WeeklyRows>,
+  today: ISODate,
+): { result: PerfResult | null; analytics: PerfAnalytics | null } {
   const fx = got.get(FX_SYMBOL);
   const result = weeklyPerformance({
     trades: ledger.trades,

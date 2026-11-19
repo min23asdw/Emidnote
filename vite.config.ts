@@ -17,7 +17,7 @@ export const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  'connect-src https://api.twelvedata.com https://api.massive.com',
+  "connect-src 'self' https://api.twelvedata.com https://api.massive.com",
   "form-action 'none'",
   "base-uri 'none'",
   "object-src 'none'",
@@ -72,6 +72,19 @@ export default defineConfig({
             warnings: [],
           }),
         ],
+        // The tour's demo notes are fetched once and kept: not precached, so a visitor who never starts the tour
+        // does not download them.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.endsWith('.pdf'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'demo-notes',
+              expiration: { maxEntries: 100 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
         navigateFallback: '/',
       },
     }),
@@ -83,8 +96,9 @@ export default defineConfig({
     sourcemap: false,
     // The polyfill would fetch() modules, which connect-src 'none' forbids.
     modulePreload: { polyfill: false },
-    // Small font subsets would be inlined as data: URIs, which font-src 'self' blocks; keep fonts as files.
-    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+    // Small font subsets would be inlined as data: URIs, which font-src 'self' blocks; keep fonts as files. The demo
+    // PDFs are fetched, and fetch(data:) is blocked by connect-src, so they stay files too.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|pdf)$/.test(file) ? false : undefined),
     chunkSizeWarningLimit: 2500,
   },
   server: { port: 5173 },
