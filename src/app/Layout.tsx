@@ -54,8 +54,6 @@ const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };
 export function Layout() {
   const { t } = useTranslation();
   const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
-  // The language button shows the language it switches to.
-  const otherLocale = locale === 'th' ? 'EN' : 'ไทย';
   const vaultOn = useVault((v) => v.enabled);
   const [update, setUpdate] = useState<(() => Promise<void>) | null>(null);
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
@@ -138,12 +136,18 @@ export function Layout() {
             <Button
               variant="ghost"
               size="sm"
-              // The accessible name starts with the visible text, so voice control ("click EN") works (WCAG 2.5.3).
-              aria-label={`${otherLocale} · ${t('lang.label')}`}
+              // Shows both languages with the current one highlighted (user feedback: showing only the other language read
+              // as the wrong one). The accessible name starts with the visible text (WCAG 2.5.3).
+              aria-label={`TH / EN · ${t('lang.label')}`}
               title={t('lang.label')}
               onClick={() => setLocale(locale === 'th' ? 'en' : 'th')}
+              data-testid="lang-toggle"
             >
-              {otherLocale}
+              <span className={locale === 'th' ? 'font-semibold text-primary' : 'text-muted-foreground'}>TH</span>
+              <span className="text-muted-foreground" aria-hidden>
+                /
+              </span>
+              <span className={locale === 'en' ? 'font-semibold text-primary' : 'text-muted-foreground'}>EN</span>
             </Button>
             <a
               href={SOURCE_URL}

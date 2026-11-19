@@ -31,20 +31,22 @@
 }
 
 .dark {
-  --background: oklch(0.17 0.012 200);
-  --foreground: oklch(0.94 0.01 180);
-  --card: oklch(0.21 0.014 200);
-  --muted: oklch(0.25 0.014 200);
-  --muted-foreground: oklch(0.7 0.015 190);
-  --border: oklch(0.3 0.015 200);
-  --ring: oklch(0.7 0.13 165);
-  --primary: oklch(0.7 0.13 165);
-  --primary-foreground: oklch(0.16 0.03 170);
+  /* Neutral slate surfaces (user feedback: the old teal-tinted greys read as murky olive green). Colour only on the
+     accents, never on the surfaces. */
+  --background: oklch(0.16 0.006 260);
+  --foreground: oklch(0.95 0.004 260);
+  --card: oklch(0.205 0.007 260);
+  --muted: oklch(0.255 0.008 260);
+  --muted-foreground: oklch(0.72 0.01 260);
+  --border: oklch(0.31 0.009 260);
+  --ring: oklch(0.76 0.14 162);
+  --primary: oklch(0.76 0.14 162);
+  --primary-foreground: oklch(0.17 0.03 165);
   --accent: oklch(0.82 0.14 80);
-  --danger: oklch(0.66 0.19 15);
-  --info: oklch(0.72 0.12 235);
+  --danger: oklch(0.68 0.19 15);
+  --info: oklch(0.74 0.12 240);
   --warn: oklch(0.8 0.14 80);
-  --positive: oklch(0.72 0.15 155);
+  --positive: oklch(0.76 0.15 155);
   --negative: oklch(0.7 0.18 20);
   color-scheme: dark;
 }
