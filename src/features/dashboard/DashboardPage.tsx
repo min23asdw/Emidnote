@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Check, FileUp, FlaskConical, LineChart, ShieldCheck, X } from 'lucide-react';
+import { Check, Compass, FileUp, FlaskConical, LineChart, ShieldCheck, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/cn';
 import { useMediaQuery } from '@/lib/useMediaQuery';
@@ -17,6 +17,8 @@ import { Filters, type Preset } from './Filters';
 import { Insights } from './Summary';
 import { KpiStrip } from './KpiSummary';
 import { DashboardWhtBanner } from '@/features/tax/WhtBanner';
+import { startTour } from '@/features/tour/tourStore';
+import { HandIcon } from '@/features/tour/HandIcon';
 
 const Widgets = lazy(() => import('./Widgets'));
 
@@ -119,6 +121,14 @@ export function DashboardPage() {
             >
               <FlaskConical className="size-5" aria-hidden /> {t('dash.trySample')}
             </Link>
+            <button
+              type="button"
+              onClick={startTour}
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-primary/40 px-4 font-medium text-primary hover:bg-primary/10"
+              data-testid="empty-tour"
+            >
+              <HandIcon size={22} className="-rotate-12 motion-safe:animate-bounce" /> {t('tour.start')}
+            </button>
           </div>
           {/* What the app does, for a first visit and for search engines (they index the rendered page). */}
           <ul
@@ -154,6 +164,14 @@ export function DashboardPage() {
             <FlaskConical className="size-4" aria-hidden /> {t('dash.sampleBanner')}
           </span>
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 font-medium underline"
+              onClick={startTour}
+              data-testid="sample-tour"
+            >
+              <Compass className="size-4" aria-hidden /> {t('tour.start')}
+            </button>
             <Link
               to="/experimental?sample=1"
               className="inline-flex items-center gap-1 font-medium underline"

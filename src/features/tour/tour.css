@@ -1,0 +1,360 @@
+/* Guided tour: the spotlight, the tapping hand and the import story. Motion is dropped for reduced-motion users. */
+
+.tour-spot {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 3px var(--color-primary),
+    0 0 0 9999px rgb(0 0 0 / 0.5);
+  transition:
+    top 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    left 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 300ms;
+  pointer-events: none;
+}
+
+/* No target: shrunk to the middle, the dim stays and the ring fades. */
+.tour-spot[data-empty] {
+  box-shadow:
+    0 0 0 3px transparent,
+    0 0 0 9999px rgb(0 0 0 / 0.5);
+}
+
+.tour-hand {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  transition:
+    transform 800ms cubic-bezier(0.45, 0, 0.2, 1),
+    opacity 300ms;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
+}
+
+.tour-hand svg {
+  transform-origin: 30% 10%;
+}
+
+.tour-hand[data-mode='tap'] svg {
+  animation: tour-tap 1.6s ease-in-out infinite;
+}
+
+.tour-hand[data-mode='point'] svg {
+  animation: tour-bob 1.4s ease-in-out infinite;
+}
+
+/* The ring that spreads from the fingertip on each tap. */
+.tour-ripple {
+  position: absolute;
+  top: 2px;
+  left: 14px;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-primary);
+  opacity: 0;
+}
+
+.tour-hand[data-mode='tap'] .tour-ripple {
+  animation: tour-ripple 1.6s ease-out infinite;
+}
+
+@keyframes tour-tap {
+  0%,
+  30%,
+  100% {
+    transform: scale(1) translate(0, 0);
+  }
+  42% {
+    transform: scale(0.82) translate(0, 3px);
+  }
+  55% {
+    transform: scale(1) translate(0, 0);
+  }
+}
+
+@keyframes tour-ripple {
+  0%,
+  40% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  44% {
+    opacity: 0.9;
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(9);
+  }
+}
+
+@keyframes tour-bob {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(4px, 6px);
+  }
+}
+
+.tour-card {
+  animation: tour-card-in 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* It glides between the top, the middle and the bottom instead of jumping. */
+  transition:
+    top 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 450ms cubic-bezier(0.22, 1, 0.36, 1),
+    max-width 300ms ease;
+}
+
+/* Each stop's text fades in; the card itself stays put between stops. */
+.tour-content {
+  animation: tour-content-in 260ms ease-out both;
+}
+
+@keyframes tour-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* "Opening the page…" only when it really takes a while: a quick switch never flashes it. */
+.tour-later {
+  animation: tour-content-in 200ms ease-out 700ms both;
+}
+
+@keyframes tour-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+/* Preview rows appear one after another, like a file being written. */
+.tour-row {
+  animation: tour-row-in 360ms ease-out both;
+}
+
+@keyframes tour-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+/* ---- Import story: mail → drag the PDF into the app → charts, Excel and the tax PDF come out (6 s loop). ---- */
+
+.story-pdf {
+  transform-origin: center;
+}
+
+.story * {
+  transform-box: fill-box;
+}
+
+.story-pdf {
+  animation: story-pdf 6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+@keyframes story-pdf {
+  0% {
+    opacity: 0;
+    transform: translate(0, 18px);
+  }
+  8% {
+    opacity: 1;
+    transform: translate(0, -14px);
+  }
+  16% {
+    transform: translate(0, -14px);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(196px, 2px) scale(1);
+  }
+  46%,
+  100% {
+    opacity: 0;
+    transform: translate(196px, 10px) scale(0.4);
+  }
+}
+
+.story-grab {
+  animation: story-grab 6s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+
+@keyframes story-grab {
+  0%,
+  10% {
+    opacity: 0;
+    transform: translate(30px, 40px);
+  }
+  16% {
+    opacity: 1;
+    transform: translate(0, -14px);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(196px, 2px);
+  }
+  48%,
+  100% {
+    opacity: 0;
+    transform: translate(220px, 30px);
+  }
+}
+
+.story-drop {
+  animation: story-drop 6s ease-in-out infinite;
+}
+
+@keyframes story-drop {
+  0%,
+  36%,
+  56%,
+  100% {
+    opacity: 0;
+  }
+  42%,
+  50% {
+    opacity: 1;
+  }
+}
+
+.story-progress {
+  transform-origin: left center;
+  animation: story-progress 6s ease-in-out infinite;
+}
+
+@keyframes story-progress {
+  0%,
+  44% {
+    transform: scaleX(0);
+  }
+  58%,
+  92% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+.story-out {
+  opacity: 0;
+  animation: story-out 6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.story-out[data-n='1'] {
+  animation-delay: 0.25s;
+}
+
+.story-out[data-n='2'] {
+  animation-delay: 0.5s;
+}
+
+@keyframes story-out {
+  0%,
+  56% {
+    opacity: 0;
+    transform: translate(-60px, 0) scale(0.6);
+  }
+  66%,
+  92% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+.story-line {
+  stroke-dasharray: 120;
+  animation: story-line 6s ease-out infinite;
+}
+
+@keyframes story-line {
+  0%,
+  62% {
+    stroke-dashoffset: 120;
+  }
+  80%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.story-flow {
+  stroke-dasharray: 4 6;
+  animation: story-flow 0.8s linear infinite;
+}
+
+@keyframes story-flow {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+/* The page change between stops: a short cross-fade with a slight rise of the new page. */
+::view-transition-old(root) {
+  animation: 220ms ease-in both tour-page-out;
+}
+::view-transition-new(root) {
+  animation: 320ms cubic-bezier(0.22, 1, 0.36, 1) both tour-page-in;
+}
+@keyframes tour-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes tour-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+  .tour-spot,
+  .tour-hand,
+  .tour-card {
+    transition: none;
+  }
+  .tour-hand svg,
+  .tour-ripple,
+  .tour-card,
+  .tour-content,
+  .tour-later,
+  .tour-row,
+  .story-flow {
+    animation: none;
+  }
+  /* The story's end state: everything already made. */
+  .story-pdf,
+  .story-grab,
+  .story-drop {
+    animation: none;
+    opacity: 0;
+  }
+  .story-progress,
+  .story-out,
+  .story-line {
+    animation: none;
+    opacity: 1;
+    transform: none;
+    stroke-dashoffset: 0;
+  }
+}

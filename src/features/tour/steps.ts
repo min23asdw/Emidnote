@@ -1,0 +1,79 @@
+/**
+ * The tour's stops, in order: Dashboard → Transactions → Tax → Experimental → Import (user feedback). Text lives in
+ * i18n under `tour.steps.<id>`; a step names the page it needs and the element it points at.
+ */
+export type TourSection = 'dashboard' | 'transactions' | 'tax' | 'experimental' | 'import';
+
+/** What the tour shows after the hand taps: a picture of the file that button makes, or the import story. */
+export type TourPreview = 'xlsx' | 'salesXlsx' | 'pdf' | 'story';
+
+export interface TourStep {
+  id: string;
+  section: TourSection;
+  /** Path and query the step needs; the tour navigates there when it differs. */
+  route: string;
+  /** CSS selector of the element to spotlight. None: a centred card. */
+  target?: string;
+  /** The hand taps the target (and then the preview, if any, opens). */
+  tap?: boolean;
+  preview?: TourPreview;
+  /** Opens one sale's purchases and words the caption from it. */
+  action?: 'openSale';
+}
+
+const DASH = '/?sample=1';
+const EXP = '/experimental?sample=1';
+
+export const TOUR_STEPS: readonly TourStep[] = [
+  // Opens on the whole idea in one picture (user feedback: the import story first, not last), then what it does.
+  { id: 'welcome', section: 'dashboard', route: DASH, preview: 'story' },
+  { id: 'features', section: 'dashboard', route: DASH },
+  { id: 'kpi', section: 'dashboard', route: DASH, target: '[data-testid="kpi-strip"]' },
+  { id: 'insights', section: 'dashboard', route: DASH, target: '[data-testid="insights"]' },
+  { id: 'charts', section: 'dashboard', route: DASH, target: '[data-testid="widgets"] [data-tile]' },
+  {
+    id: 'txExcel',
+    section: 'transactions',
+    route: '/transactions',
+    target: '[data-testid="export-xlsx"]',
+    tap: true,
+    preview: 'xlsx',
+  },
+  {
+    id: 'salesTab',
+    section: 'transactions',
+    route: '/transactions',
+    target: '[data-testid="tx-view-sales"]',
+    tap: true,
+  },
+  {
+    id: 'salesExcel',
+    section: 'transactions',
+    route: '/transactions?view=sales',
+    target: '[data-testid="sales-xlsx"]',
+    tap: true,
+    preview: 'salesXlsx',
+  },
+  {
+    id: 'saleLots',
+    section: 'transactions',
+    route: '/transactions?view=sales',
+    target: '[data-testid="sales-rows"] li[data-testid^="sale-"]',
+    tap: true,
+    action: 'openSale',
+  },
+  { id: 'taxSummary', section: 'tax', route: '/tax', target: '[data-testid="tax-summary"]' },
+  {
+    id: 'taxReport',
+    section: 'tax',
+    route: '/tax',
+    target: '[data-testid="tax-tool-report"]',
+    tap: true,
+    preview: 'pdf',
+  },
+  { id: 'expEquity', section: 'experimental', route: EXP, target: '[data-tile="exp-equity"]' },
+  { id: 'expHindsight', section: 'experimental', route: EXP, target: '[data-tile="exp-hindsight"]' },
+  { id: 'import', section: 'import', route: '/import', target: '[data-tour="import-drop"]' },
+];
+
+export const TOUR_SECTIONS: readonly TourSection[] = ['dashboard', 'transactions', 'tax', 'experimental', 'import'];

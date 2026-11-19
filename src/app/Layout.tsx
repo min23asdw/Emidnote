@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
+  Compass,
   FileUp,
   Globe,
   Landmark,
@@ -33,6 +34,10 @@ import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
 import { setDemoActive } from '@/db/dexie';
 import { prefetchRoute, prefetchWhenIdle } from './routeLoaders';
+import { startTour, useTour } from '@/features/tour/tourStore';
+
+// Loaded on first use: most visits never open the tour.
+const TourOverlay = lazy(() => import('@/features/tour/TourOverlay'));
 
 const NAV = [
   { to: '/', key: 'dashboard', icon: LayoutDashboard },
@@ -64,6 +69,7 @@ export function Layout() {
   const toDecide = useDecideCount();
   const imports = useImportState();
   const importing = useImportBusy((s) => s.busy);
+  const touring = useTour((s) => s.active);
   // Tour (user feedback): a page that needs documents opens before any import, on the demo database. Decided here,
   // before the page renders, so every getDb() in it reads the demo data; the key below remounts the page on a switch.
   const routeKey = useLocation().pathname.split('/')[1] ?? '';
@@ -100,6 +106,19 @@ export function Layout() {
             <Lock className="size-3" aria-hidden /> {t('app.localOnly')}
           </span>
           <div className="ml-auto flex items-center gap-1">
+            {!importing && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={startTour}
+                aria-label={t('tour.start')}
+                title={t('tour.start')}
+                data-testid="tour-start"
+              >
+                <Compass className="size-4" aria-hidden />
+                <span className="hidden md:inline">{t('tour.start')}</span>
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -235,6 +254,11 @@ export function Layout() {
         <PerfJobPill />
         <SupportBubble />
       </div>
+      {touring && !importing && (
+        <Suspense fallback={null}>
+          <TourOverlay />
+        </Suspense>
+      )}
       {/* Extra bottom room on phones so the support button doesn't cover the disclaimer. */}
       <footer className="border-t px-4 pt-4 pb-20 text-center text-xs text-muted-foreground sm:pb-4">
         {t('app.disclaimer')} ·{' '}

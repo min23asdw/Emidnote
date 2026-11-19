@@ -172,6 +172,7 @@ export function ImportPage() {
       <div
         hidden={phase === 'done'}
         role="region"
+        data-tour="import-drop"
         aria-label={t('import.drop')}
         onDragOver={(e) => {
           e.preventDefault();

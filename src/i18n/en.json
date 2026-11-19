@@ -1440,5 +1440,131 @@
     "apply": "Update",
     "applying": "Updating…",
     "later": "Later"
+  },
+  "tour": {
+    "start": "Tour",
+    "close": "Close tour",
+    "next": "Next",
+    "prev": "Back",
+    "again": "Watch again",
+    "finish": "Import my documents",
+    "loading": "Opening the page…",
+    "missing": "This part isn't on screen right now (it may be hidden). Just press Next.",
+    "youGet": "Press it and you get a file like this (example)",
+    "sections": {
+      "label": "Tour sections",
+      "dashboard": "Overview",
+      "transactions": "Transactions",
+      "tax": "Tax",
+      "experimental": "vs market",
+      "import": "Import"
+    },
+    "welcomePoints": [
+      "Portfolio and profit, split into the stock-price part and the currency part",
+      "Every trade in one table, exportable to Excel",
+      "Each sale shows which purchases its cost came from",
+      "Figures for the PND 90 form, with a PDF document pack",
+      "Your returns compared with the market"
+    ],
+    "steps": {
+      "welcome": {
+        "title": "What is EmidNote?",
+        "body": "It turns Dime!'s trade confirmation PDFs into a portfolio, charts and tax figures ready to use. Everything runs on your device; nothing is uploaded. Here's a quick look at what it does (the tour's figures are made up)."
+      },
+      "features": {
+        "title": "What it does",
+        "body": "This tour shows each of these, page by page:"
+      },
+      "kpi": {
+        "title": "Your portfolio in one card",
+        "body": "Value, cost, realised and unrealised profit in baht, split into the part from stock prices and the part from the exchange rate."
+      },
+      "insights": {
+        "title": "Summed up in words",
+        "body": "The app reads the portfolio for you: what made the most, how concentrated you are, how much you sold this year, without digging through tables."
+      },
+      "charts": {
+        "title": "More than 20 charts",
+        "body": "Money invested over time, holdings mix, a trading calendar, dividends and more. Press \"Customize\" to move, resize or hide them."
+      },
+      "txExcel": {
+        "title": "Every trade in one table",
+        "body": "Every line of every confirmation is read and gathered here; search, filter and group it. Press Excel to get a workbook like this, with sheets for trades, documents, positions, lots, realised gains and checks."
+      },
+      "salesTab": {
+        "title": "Sales and cost",
+        "body": "This page's second view: every sale with its cost and profit in baht, the same figures the tax estimate uses."
+      },
+      "salesExcel": {
+        "title": "Sales as an Excel workbook",
+        "body": "Press it to get a workbook like this: a yearly summary, every sale (proceeds, cost, the sell and buy exchange rates, the currency part of the gain, the invoice number) and the cost lots used."
+      },
+      "saleLots": {
+        "title": "Which purchases did this sale come from?",
+        "body_one": "Sold {{symbol}} on {{sellDate}}; its cost came from {{count}} purchase: {{buys}}. Each lot shows units, price and exchange rate, and opens the original confirmation.",
+        "body_other": "Sold {{symbol}} on {{sellDate}}; its cost came from {{count}} purchases: {{buys}}. Each lot shows units, price and exchange rate, and opens the original confirmation.",
+        "fallback": "Open any sale to see which purchase dates its cost came from, how many units at what price, with the original confirmation."
+      },
+      "taxSummary": {
+        "title": "Your foreign-income tax, estimated",
+        "body": "How much of the money brought into Thailand this year is income, how much is tax-free principal, the estimated tax, and what to do next."
+      },
+      "taxReport": {
+        "title": "PND 90 figures + a PDF pack",
+        "body": "Press it for figures ready to copy into the form and a PDF pack with everything: summary, money-flow diagram, how each transfer is split, profit per trade, dividends, exchange rates and an appendix."
+      },
+      "expEquity": {
+        "title": "Compared with the market",
+        "body": "What you put in, what the portfolio is worth, and what the same money would be if it had bought QQQ on the same days. (This experimental page fetches prices from the internet only when you turn it on.)"
+      },
+      "expHindsight": {
+        "title": "What if you hadn't sold?",
+        "body": "Look back at the stocks you sold: what they would be worth had you held them to today, plus buy timing, drawdown, volatility and more."
+      },
+      "import": {
+        "title": "Ready for your own data",
+        "body": "Dime! emails a confirmation PDF after every trade. Download them and drop them here (or a whole .mbox mailbox); the app reads them and every page you just saw shows your own figures. Files never leave your device."
+      }
+    },
+    "story": {
+      "label": "Animation: a confirmation from your mail is dragged into the app, which makes charts, Excel and a tax document",
+      "from": "Dime!",
+      "subject": "Trade confirmation.pdf",
+      "drop": "Drop files here",
+      "charts": "Portfolio charts",
+      "excel": ".xlsx workbook",
+      "pdf": "Tax document",
+      "form": "PND 90"
+    },
+    "xlsx": {
+      "txSheets": ["Transactions", "Documents", "Positions", "Lots", "Realized", "Checks", "Raw", "README"],
+      "txCols": ["Date", "Type", "Symbol", "Market (MIC)", "Units", "Avg price", "Currency", "Value", "Value (THB)"],
+      "salesSheets": ["Yearly summary", "Sales", "Cost lots"],
+      "salesCols": [
+        "Sold on",
+        "Symbol",
+        "Units",
+        "Proceeds (USD)",
+        "Sell rate",
+        "Proceeds (THB)",
+        "Cost (USD)",
+        "Buy rate (avg)",
+        "Cost (THB)",
+        "Gain/loss (THB)"
+      ]
+    },
+    "pdf": {
+      "page": "Page {{n}} / {{total}}",
+      "item": "Item",
+      "in1": "In: principal sent",
+      "in2": "In: sale proceeds",
+      "in3": "In: net dividends",
+      "out1": "Out: stock purchases",
+      "n1": "Principal sent",
+      "n2": "Sale proceeds",
+      "n3": "Net dividends",
+      "account": "USD account (Dime!)",
+      "buy": "Stock purchases"
+    }
   }
 }
