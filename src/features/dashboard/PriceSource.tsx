@@ -19,11 +19,52 @@ export function priceSourceText(p: PnlModel['prices'], locale: Locale, t: TFunct
   return parts.join(' · ');
 }
 
-export function PriceBadge({ prices, locale }: { prices: PnlModel['prices']; locale: Locale }) {
+type Source = 'market' | 'statement' | 'lastTrade';
+
+/**
+ * The same in a few words for tight spots: the source most held positions use, with its date. The full sentence (priceSourceText) goes in the tooltip.
+ */
+export function priceSourceShort(p: PnlModel['prices'], locale: Locale, t: TFunction): string | null {
+  const counts: [Source, number][] = [
+    ['market', p.market],
+    ['statement', p.statement],
+    ['lastTrade', p.lastTrade],
+  ];
+  const [main, n] = counts.reduce((a, c) => (c[1] > a[1] ? c : a));
+  if (n === 0) return null;
+  const asOf = main === 'market' ? p.marketAsOf : main === 'statement' ? p.statementAsOf : null;
+  return t(`dash.price.short.${main}`, { date: asOf ? dayLabel(asOf, locale) : '' });
+}
+
+/** Small yellow pill after a heading, e.g. "API 19 พ.ย. 69"; the full source is the tooltip. */
+export function PriceNote({ prices, locale, testId }: { prices: PnlModel['prices']; locale: Locale; testId: string }) {
+  const { t } = useTranslation();
+  const short = priceSourceShort(prices, locale, t);
+  if (!short) return null;
+  return (
+    <span
+      className="rounded-full bg-warn/20 px-2 py-0.5 text-xs text-foreground"
+      title={priceSourceText(prices, locale, t)}
+      data-testid={testId}
+    >
+      {short}
+    </span>
+  );
+}
+
+export function PriceBadge({
+  prices,
+  locale,
+  testId = 'pnl-price-source',
+}: {
+  prices: PnlModel['prices'];
+  locale: Locale;
+  testId?: string;
+}) {
   const { t } = useTranslation();
   if (prices.market + prices.statement + prices.lastTrade === 0) return null;
   return (
-    <Badge tone={prices.lastTrade > 0 ? 'warn' : 'neutral'} data-testid="pnl-price-source">
+    <Badge tone={prices.lastTrade > 0 ? 'warn' : 'neutral'} data-testid={testId}>
       {priceSourceText(prices, locale, t)}
     </Badge>
   );

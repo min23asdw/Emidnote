@@ -14,7 +14,8 @@ import { setPendingFiles } from '@/features/import/pendingFiles';
 import type { DashFilters } from './model';
 import { useDashboardModel } from './dashboardClient';
 import { Filters, type Preset } from './Filters';
-import { Insights, KpiStrip } from './Summary';
+import { Insights } from './Summary';
+import { KpiStrip } from './KpiSummary';
 import { DashboardWhtBanner } from '@/features/tax/WhtBanner';
 
 const Widgets = lazy(() => import('./Widgets'));
@@ -120,7 +121,10 @@ export function DashboardPage() {
             </Link>
           </div>
           {/* What the app does, for a first visit and for search engines (they index the rendered page). */}
-          <ul className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm text-muted-foreground" data-testid="dashboard-features">
+          <ul
+            className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm text-muted-foreground"
+            data-testid="dashboard-features"
+          >
             {(t('dash.features', { returnObjects: true }) as string[]).map((line) => (
               <li key={line} className="flex gap-2">
                 <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />

@@ -727,7 +727,26 @@
       "fx": "Average FX paid",
       "streak": "Buying streak",
       "months": "{{count}} months",
-      "streakMax": "best {{count}} months"
+      "streakMax": "best {{count}} months",
+      "title": "Portfolio summary",
+      "total": "Total portfolio value",
+      "totalNote": "Held {{held}} + net dividends {{div}}",
+      "held": "Value held",
+      "realized": "Realized gain",
+      "unrealized": "Unrealized gain",
+      "gain": "Total gain",
+      "gainTip": "Realized + unrealized gain + net dividends, against net invested",
+      "div": "Net dividends",
+      "spark": "Net invested over time",
+      "boughtSold": "Bought {{bought}} · sold {{sold}}",
+      "winRate": "{{pct}} of {{count}} sales at a gain",
+      "onCost": "{{pct}} on cost held",
+      "wht": "Withheld {{amount}}",
+      "noDiv": "No dividends in this period",
+      "avgBuy": "avg {{amount}} per buy",
+      "top": "largest {{symbol}} {{pct}}",
+      "feeShare": "{{pct}} of traded value",
+      "fxLast": "latest rate {{rate}}"
     },
     "col": {
       "date": "Date",
@@ -1126,7 +1145,12 @@
       "market": "Prices as of {{date}} from API ({{n}})",
       "statement": "Prices as of {{date}} from your statement ({{n}})",
       "lastTrade": "your last trade price ({{n}})",
-      "lastTradeOnly": "Prices: your last own trade price (no statement)"
+      "lastTradeOnly": "Prices: your last own trade price (no statement)",
+      "short": {
+        "market": "API price as of {{date}}",
+        "statement": "Statement price as of {{date}}",
+        "lastTrade": "Last trade price"
+      }
     }
   },
   "vault": {
