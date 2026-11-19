@@ -88,7 +88,6 @@ export function IncomeWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.income.title')}
       info={`${t('dash.income.info')}${inc.taxKnown ? '' : ` ${t('dash.income.noTax')}`}`}
       empty={inc.years.length === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [
           t('dash.income.year'),
@@ -183,7 +182,6 @@ export function CostDragWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.costDrag.title')}
       info={t('dash.costDrag.info')}
       empty={c.years.length === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [
           t('dash.income.year'),

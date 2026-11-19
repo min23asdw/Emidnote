@@ -147,7 +147,6 @@ export function HeatmapWidget({ m, theme, locale, phone }: WidgetProps) {
       title={title}
       info={t('dash.heatmap.info')}
       empty={years.length === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full"
       table={() => ({
         columns: [
           t('dash.col.date'),

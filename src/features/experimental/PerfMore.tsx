@@ -81,7 +81,6 @@ export function MonthlyGridChart({ a, theme, locale, phone }: MoreProps) {
       title={t('exp.grid.title')}
       info={t('exp.grid.info')}
       empty={g.years.length === 0 ? t('exp.noTrades') : null}
-      className="col-span-full"
       table={() => ({
         columns: [t('exp.yearly.year'), ...MONTHS.map((m) => monthLabel(m, locale).split(' ')[0]!), t('exp.grid.year')],
         rows: g.years.map((y, i) => [
@@ -152,7 +151,6 @@ export function FxSplitChart({ a, theme, locale, phone }: MoreProps) {
       title={t('exp.fxSplit.title')}
       info={t('exp.fxSplit.info')}
       empty={s.years.length === 0 ? t('exp.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('exp.yearly.year'), t('exp.fxSplit.price'), t('exp.fxSplit.fx'), t('exp.fxSplit.total')],
         rows: s.years.map((y, i) => [y, pct(s.price[i]!, locale), pct(s.fx[i]!, locale), pct(s.total[i]!, locale)]),
@@ -212,7 +210,6 @@ export function ConcentrationChart({ a, r, theme, locale, phone }: MoreProps) {
       title={t('exp.conc.title')}
       info={t('exp.conc.info')}
       empty={c.top1.every((v) => v === null) ? t('exp.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('exp.conc.week'), t('exp.conc.top1'), t('exp.conc.leader'), t('exp.conc.top5'), t('exp.conc.held')],
         rows: r.weeks

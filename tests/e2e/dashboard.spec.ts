@@ -62,7 +62,9 @@ test('empty dashboard offers import and sample data; every widget renders with a
     await expect(w.locator(id === 'timeline' ? '[data-testid=timeline-rows] li' : 'canvas').first()).toBeVisible();
     // a drawn chart must have pixels, not just exist
     if (id !== 'timeline')
-      await expect.poll(() => w.locator('canvas').evaluateAll(anyCanvasHasInk), { message: `${id} canvas is blank` }).toBe(true);
+      await expect
+        .poll(() => w.locator('canvas').evaluateAll(anyCanvasHasInk), { message: `${id} canvas is blank` })
+        .toBe(true);
     await w.getByTestId(`toggle-table-${id}`).click();
     await expect(w.getByTestId(`table-${id}`).locator('tbody tr').first()).toBeVisible();
     await w.getByTestId(`toggle-table-${id}`).click();
@@ -107,8 +109,13 @@ test('real imports: KPIs match the ledger; drill-downs open the filtered Transac
   // net invested = money in − money out of the counted fixture rows (THB, to the satang)
   const thb = (x: string) => new Decimal(x.replace(/,/g, ''));
   const rows = [...single.rows, ...threeRows.rows, ...dupOriginal.rows];
-  const net = rows.reduce((a, r) => (r.type === 'SEL' ? a.minus(thb(r.total[1])) : a.plus(thb(r.total[1]))), new Decimal(0));
-  await expect(page.getByTestId('kpi-invested')).toContainText(`฿${net.toNumber().toLocaleString('en-US', { minimumFractionDigits: 2 })}`);
+  const net = rows.reduce(
+    (a, r) => (r.type === 'SEL' ? a.minus(thb(r.total[1])) : a.plus(thb(r.total[1]))),
+    new Decimal(0),
+  );
+  await expect(page.getByTestId('kpi-invested')).toContainText(
+    `฿${net.toNumber().toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
+  );
   await expect(page.getByTestId('kpi-tickers')).toHaveText('5'); // TSM, GOOGL, SBLK, AAPL, MSFT (KO is only sold)
   // few trades: widgets that need more data say so instead of drawing nothing
   await expect(page.getByTestId('empty-dca')).toBeVisible();
@@ -254,4 +261,98 @@ test('dragging in the colour picker previews only; the colour is saved once when
   expect(await rev()).toBe(before); // nothing saved yet
   await swatch.evaluate((el: HTMLInputElement) => el.dispatchEvent(new Event('change', { bubbles: true })));
   await expect.poll(rev).toBe(before + 1); // saved once
+});
+
+test('charts can be hidden, resized and brought back; the layout survives a reload', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?sample=1');
+  await expect(page.getByTestId('widget-heatmap')).toBeVisible();
+  await page.getByTestId('bento-edit').click();
+  await page.getByTestId('bento-hide-heatmap').click();
+  await page.locator('[data-tile=bridge]').getByRole('button', { name: 'เต็มแถว' }).click();
+  await page.getByTestId('bento-edit').click();
+  await expect(page.getByTestId('widget-heatmap')).toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByTestId('widget-bridge')).toBeVisible();
+  await expect(page.getByTestId('widget-heatmap')).toHaveCount(0);
+  const grid = await page.getByTestId('widgets').boundingBox();
+  const bridge = await page.locator('[data-tile=bridge]').boundingBox();
+  expect(bridge!.width).toBeCloseTo(grid!.width, 0);
+
+  await page.getByTestId('bento-edit').click();
+  await page.getByTestId('bento-show-heatmap').click();
+  await page.getByTestId('bento-reset').click();
+  await page.getByTestId('bento-edit').click();
+  await expect(page.getByTestId('widget-heatmap')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a chart dragged by mouse lifts, follows the pointer and lands in the new place, saved once on drop', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/?sample=1');
+  await expect(page.getByTestId('widget-bridge')).toBeVisible();
+  const order = () =>
+    page
+      .locator('[data-testid=widgets] > [data-tile]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('data-tile')));
+  const saves = () => page.evaluate(() => (window as unknown as { __saves?: number }).__saves ?? 0);
+  // Counts layout writes.
+  await page.evaluate(() => {
+    const w = window as unknown as { __saves: number };
+    w.__saves = 0;
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k: string, v: string) {
+      if (k.startsWith('emidnote.layout')) w.__saves++;
+      return setItem.call(this, k, v);
+    };
+  });
+  const before = await order();
+  expect(before.indexOf('balance')).toBeGreaterThan(before.indexOf('bridge'));
+
+  await page.getByTestId('bento-edit').click();
+  const balance = page.locator('[data-tile=balance]');
+  await balance.locator('[data-drag-handle]').scrollIntoViewIfNeeded();
+  const handle = (await balance.locator('[data-drag-handle]').boundingBox())!;
+  // Tag the charts drawn so far (they mount when scrolled into view): a rebuilt chart would lose its tag.
+  const kept = await page
+    .locator('[data-testid=widgets] canvas')
+    .evaluateAll((cs) => cs.map((c) => c.setAttribute('data-e2e-kept', '')).length);
+  expect(kept).toBeGreaterThan(0);
+  const start = { x: handle.x + 30, y: handle.y + handle.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 40, start.y - 20, { steps: 5 });
+
+  // Lifted: floats above the grid, offset by the pointer.
+  await expect(balance).toHaveClass(/shadow-2xl/);
+  expect(await balance.evaluate((e) => e.style.transform)).toContain('translate3d');
+
+  const target = (await page.locator('[data-tile=bridge]').boundingBox())!;
+  await page.mouse.move(target.x + 80, target.y + 80, { steps: 20 });
+  await expect.poll(async () => (await order()).indexOf('balance')).toBe(before.indexOf('bridge'));
+  expect(await saves()).toBe(0); // reordered on screen only while dragging
+  await page.mouse.up();
+
+  await expect(balance).not.toHaveClass(/shadow-2xl/);
+  await expect.poll(() => balance.evaluate((e) => e.style.transform)).toBe('');
+  expect(await saves()).toBe(1);
+  const after = await order();
+  expect(after.indexOf('balance')).toBeLessThan(after.indexOf('bridge'));
+  // The other charts were moved, not rebuilt.
+  await expect(page.locator('[data-testid=widgets] canvas[data-e2e-kept]')).toHaveCount(kept);
+
+  await page.getByTestId('bento-edit').click();
+  await page.reload();
+  await expect(page.getByTestId('widget-balance')).toBeVisible();
+  expect(await order()).toEqual(after);
+
+  await page.getByTestId('bento-edit').click();
+  await page.getByTestId('bento-reset').click();
+  expect(await order()).toEqual(before);
+  expect(errors).toEqual([]);
 });

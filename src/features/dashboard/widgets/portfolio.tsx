@@ -53,7 +53,6 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.treemap.title')}
       info={t('dash.treemap.info')}
       empty={!c ? t('dash.empty.noHoldings') : null}
-      className="col-span-full"
       extra={
         c && (
           <span className="flex flex-wrap gap-1" data-testid="concentration-badges">
@@ -141,7 +140,6 @@ export function SankeyWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.sankey.title')}
       info={t('dash.sankey.info')}
       empty={m.sankey.links.length === 0 ? t('dash.empty.noHoldings') : null}
-      className="col-span-full"
       table={() => ({
         columns: [t('dash.sankey.from'), t('dash.sankey.to'), t('dash.col.costTHB')],
         rows: m.sankey.links.map((l) => [label(l.source), label(l.target), money(l.value, locale)]),
@@ -225,7 +223,6 @@ export function BreakdownWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.breakdown.title', { ccy: m.currency })}
       info={t('dash.breakdown.info')}
       empty={m.exchanges.length === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.breakdown.group'), t('dash.col.name'), t('dash.col.amount', { ccy: m.currency })],
         rows: [
@@ -301,7 +298,6 @@ export function TimelineWidget({ m, theme, locale }: WidgetProps) {
       title={t('dash.timeline.title')}
       info={t('dash.timeline.info')}
       empty={m.timeline.length === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-4"
       table={() => ({
         columns: [
           t('dash.col.symbol'),

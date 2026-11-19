@@ -138,7 +138,6 @@ export function CashFlowWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.cashflow.title')}
       info={`${t('dash.cashflow.info')}${c.hasMovements ? '' : ` ${t('dash.cashflow.noMovements')}`}`}
       empty={empty}
-      className="col-span-full lg:col-span-8"
       table={() => ({
         columns: [t('dash.col.month'), ...FLOWS.map((f) => t(`dash.cashflow.${f.key}`)), t('dash.cashflow.idle')],
         rows: c.months.map((mo, i) => [
@@ -296,7 +295,6 @@ export function RemitWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.remit.title')}
       info={t('dash.remit.info')}
       empty={r.filtered ? t('dash.remit.wholeOnly') : r.months.length === 0 && !abroad ? t('dash.remit.empty') : null}
-      className="col-span-full lg:col-span-4 lg:self-start"
       table={() => ({
         columns: [t('dash.col.month'), ...r.pools.map((p) => t(`dash.remit.pool.${p.kind}`))],
         rows: r.months.map((mo, i) => [monthLabel(mo, locale), ...r.pools.map((p) => money(p.data[i] ?? 0, locale))]),

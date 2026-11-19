@@ -1166,6 +1166,30 @@
     "reset": "Restart the demo",
     "seeding": "Preparing the sample data…"
   },
+  "layout": {
+    "customize": "Arrange",
+    "done": "Done",
+    "reset": "Reset",
+    "hint": "Drag cards to move, pick a size, or hide charts you don't use",
+    "hiddenTitle": "Hidden charts",
+    "hiddenNone": "No hidden charts",
+    "hiddenCount": "{{count}} hidden",
+    "allHidden": "All charts are hidden. Press “Arrange” to bring some back",
+    "show": "Show {{title}}",
+    "hide": "Hide {{title}}",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "size": "Size",
+    "w4": "Small (1/3)",
+    "w6": "Medium (1/2)",
+    "w8": "Large (2/3)",
+    "w12": "Full row",
+    "tall": "Two rows tall",
+    "tiles": {
+      "expRisk": "Risk figures",
+      "expPath": "Price and your trades"
+    }
+  },
   "exp": {
     "title": "Market prices (beta)",
     "note": {

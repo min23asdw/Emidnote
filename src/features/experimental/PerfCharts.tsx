@@ -67,7 +67,6 @@ export function TwrChart({ r, theme, locale, phone }: ChartProps) {
       id="exp-twr"
       title={t('exp.twr.title')}
       info={t('exp.twr.info')}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.date'), t('exp.portfolio'), ...r.benchmarks.map((b) => t(`exp.bench.${b.symbol}`))],
         rows: r.weeks.map((w, i) => [
@@ -130,7 +129,6 @@ export function EquityChart({ r, theme, locale, phone }: ChartProps) {
       id="exp-equity"
       title={t('exp.equity.title')}
       info={t('exp.equity.info')}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [
           t('dash.col.date'),
@@ -219,7 +217,6 @@ export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
       id="exp-stack"
       title={t('exp.stack.title')}
       info={t('exp.stack.info')}
-      className="col-span-full"
       extra={
         <span className="flex gap-1 text-sm" role="group" aria-label={t('exp.stack.mode')}>
           {[false, true].map((v) => (

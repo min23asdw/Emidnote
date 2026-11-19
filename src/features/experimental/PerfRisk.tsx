@@ -99,7 +99,6 @@ export function CorrelationChart({ a, r, theme, phone }: RiskProps) {
       title={t('exp.corr.title')}
       info={t('exp.corr.info')}
       empty={n < 2 ? t('exp.corr.empty') : null}
-      className="col-span-full lg:col-span-6"
       extra={
         v.effectiveN !== null &&
         v.invHhi !== null && (
@@ -152,7 +151,7 @@ export function ChaseChart({ a, r, theme, locale, phone }: RiskProps) {
       label: { show: true, position: 'top', color: theme.fg, fontSize: 10 },
     });
     return {
-      tooltip: { ...shadowTooltip(theme), valueFormatter: (x: number | null) => (x === null ? '' : String(x)) },
+      tooltip: { ...shadowTooltip(theme), valueFormatter: (x: unknown) => (typeof x === 'number' ? String(x) : '') },
       legend: { top: 0, textStyle: { color: theme.fg } },
       grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
       xAxis: {
@@ -174,7 +173,6 @@ export function ChaseChart({ a, r, theme, locale, phone }: RiskProps) {
       title={t('exp.chase.title')}
       info={t('exp.chase.info', { weeks: LOOKBACK_WEEKS })}
       empty={v.buys.length === 0 ? t('exp.chase.empty', { weeks: LOOKBACK_WEEKS }) : null}
-      className="col-span-full lg:col-span-6"
       extra={
         v.shareUp !== null && (
           <Badge tone="neutral">
@@ -282,7 +280,6 @@ export function RiskReturnChart({ a, r, theme, locale, phone, colors }: RiskProp
       title={t('exp.rr.title')}
       info={t('exp.rr.info')}
       empty={tickers.length === 0 ? t('exp.rr.empty') : null}
-      className="col-span-full"
       extra={
         <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <input type="checkbox" checked={log} onChange={(e) => setLog(e.target.checked)} data-testid="exp-rr-log" />

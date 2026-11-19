@@ -80,7 +80,6 @@ export function DispositionWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.disposition.title')}
       info={t('dash.disposition.info')}
       empty={d.pgr === null && d.plr === null ? t('dash.empty.noSells') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.name'), t('dash.disposition.realized'), t('dash.disposition.paper'), '%'],
         rows: [
@@ -188,7 +187,6 @@ export function ProfileWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.profile.title')}
       info={t('dash.profile.info')}
       empty={known === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.name'), t('dash.profile.value'), t('dash.profile.typical')],
         rows: metrics.map((x) => [

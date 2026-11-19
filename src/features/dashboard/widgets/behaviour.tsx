@@ -130,7 +130,6 @@ export function DbiWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.dbi.title')}
       info={t('dash.dbi.info')}
       empty={overall === null ? t('dash.empty.dbi') : null}
-      className="col-span-full"
       table={() => ({
         columns: [
           t('dash.col.symbol'),
@@ -220,7 +219,6 @@ export function DcaWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.dca.title')}
       info={t('dash.dca.info')}
       empty={scores.length === 0 ? t('dash.empty.dca') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [
           t('dash.col.symbol'),
@@ -293,7 +291,6 @@ export function SizesWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.sizes.title')}
       info={t('dash.sizes.info')}
       empty={m.kpis.buys === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-4"
       table={() => ({ columns: [t('dash.sizes.bin'), t('dash.col.buys')], rows: bins.map((b) => [label(b), b.count]) })}
     >
       {(ref) => (
@@ -330,7 +327,6 @@ export function WeekdayWidget({ m, theme, phone }: WidgetProps) {
       title={t('dash.weekday.title')}
       info={t('dash.weekday.info')}
       empty={m.kpis.buys === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-4"
       table={() => ({
         columns: [t('dash.weekday.day'), t('dash.col.buys')],
         rows: days.map((d, i) => [d, m.weekdays[i] ?? 0]),

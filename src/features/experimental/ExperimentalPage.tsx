@@ -15,19 +15,7 @@ import { usePerfLedger } from './usePerformance';
 import { cancelPerfJob, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
 import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
-import { EquityChart, StackChart, TwrChart } from './PerfCharts';
-import { ChaseChart, CorrelationChart, RiskReturnChart } from './PerfRisk';
-import { ConcentrationChart, FxSplitChart, MonthlyGridChart } from './PerfMore';
-import {
-  BetaChart,
-  ContributionChart,
-  DrawdownChart,
-  HindsightChart,
-  RiskStrip,
-  TickerPathChart,
-  TimingChart,
-  YearlyChart,
-} from './PerfInsights';
+import { ExperimentalTiles } from './ExperimentalTiles';
 
 const NO_COLORS: Record<string, string> = {};
 
@@ -102,29 +90,7 @@ export function ExperimentalPage() {
               <p className="mt-1">{t('exp.ownPrice', { symbols: chart.r.ownPriceOnly.join(', ') })}</p>
             </details>
           )}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {status.analytics && <RiskStrip a={status.analytics} {...chart} />}
-            <TwrChart {...chart} />
-            <EquityChart {...chart} />
-            <StackChart {...chart} />
-            {status.analytics && (
-              <>
-                <MonthlyGridChart a={status.analytics} {...chart} />
-                <YearlyChart a={status.analytics} {...chart} />
-                <FxSplitChart a={status.analytics} {...chart} />
-                <BetaChart a={status.analytics} {...chart} />
-                <ConcentrationChart a={status.analytics} {...chart} />
-                <DrawdownChart a={status.analytics} {...chart} />
-                <TickerPathChart a={status.analytics} {...chart} />
-                <ContributionChart a={status.analytics} {...chart} />
-                <HindsightChart a={status.analytics} {...chart} />
-                <TimingChart a={status.analytics} {...chart} />
-                <CorrelationChart a={status.analytics} {...chart} />
-                <ChaseChart a={status.analytics} {...chart} />
-                <RiskReturnChart a={status.analytics} {...chart} />
-              </>
-            )}
-          </div>
+          <ExperimentalTiles chart={chart} analytics={status.analytics} />
         </>
       )}
     </div>

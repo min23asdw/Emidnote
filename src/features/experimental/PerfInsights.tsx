@@ -53,7 +53,7 @@ export function RiskStrip({ a, locale }: InsightProps) {
   const { t } = useTranslation();
   const name = useSeriesName();
   return (
-    <div className="col-span-full grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="exp-risk">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="exp-risk">
       {a.risk.map((x) => (
         <div
           key={x.symbol}
@@ -121,7 +121,6 @@ export function YearlyChart({ a, theme, locale, phone }: InsightProps) {
       id="exp-yearly"
       title={t('exp.yearly.title')}
       info={t('exp.yearly.info')}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('exp.yearly.year'), ...a.yearly.series.map((s) => name(s.symbol))],
         rows: a.yearly.years.map((y, i) => [y, ...a.yearly.series.map((s) => pct(s.values[i] ?? null, locale))]),
@@ -175,7 +174,6 @@ export function DrawdownChart({ a, r, theme, locale, phone }: InsightProps) {
       id="exp-drawdown"
       title={t('exp.dd.title')}
       info={t('exp.dd.info')}
-      className="col-span-full"
       table={() => ({
         columns: [t('dash.col.date'), ...a.drawdown.map((d) => name(d.symbol))],
         rows: r.weeks.map((w, i) => [w, ...a.drawdown.map((d) => pct(d.values[i] ?? null, locale))]),
@@ -250,7 +248,6 @@ export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightP
       id="exp-path"
       title={t('exp.path.title', { symbol: path.symbol })}
       info={t('exp.path.info')}
-      className="col-span-full"
       table={() => ({
         columns: [t('dash.col.date'), t('exp.path.side'), t('exp.path.priceUsd'), 'THB'],
         rows: path.trades.map((x) => [
@@ -329,7 +326,6 @@ export function ContributionChart({ a, theme, locale, phone }: InsightProps) {
       title={t('exp.contrib.title')}
       info={t('exp.contrib.info')}
       empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.symbol'), 'THB'],
         rows: a.contribution.map((x) => [x.symbol, money(x.gain, locale)]),
@@ -384,7 +380,6 @@ export function HindsightChart({ a, theme, locale, phone }: InsightProps) {
       title={t('exp.hind.title')}
       info={t('exp.hind.info')}
       empty={rows.length === 0 ? t('dash.empty.noSells') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.symbol'), t('exp.hind.proceeds'), t('exp.hind.worth')],
         rows: a.hindsight.map((x) => [x.symbol, money(x.proceeds, locale), money(x.worthNow, locale)]),
@@ -450,7 +445,6 @@ export function TimingChart({ a, theme, locale, phone, colors }: InsightProps) {
       title={t('exp.timing.title')}
       info={t('exp.timing.info', { weeks: TIMING_WEEKS })}
       empty={pts.length === 0 ? t('exp.timing.empty') : null}
-      className="col-span-full"
       extra={
         share !== null && (
           <Badge tone={share >= 0.5 ? 'positive' : 'warn'}>
@@ -525,7 +519,6 @@ export function BetaChart({ a, theme, locale, phone }: InsightProps) {
       title={t('exp.beta.title')}
       info={t('exp.beta.info')}
       empty={beta === null ? t('exp.beta.empty') : null}
-      className="col-span-full lg:col-span-6"
       extra={beta !== null && <Badge>{t('exp.beta.badge', { beta: beta.toFixed(2), r2: (r2 ?? 0).toFixed(2) })}</Badge>}
       table={() => ({
         columns: ['QQQ', t('exp.portfolio')],

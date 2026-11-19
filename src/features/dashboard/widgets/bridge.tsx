@@ -144,7 +144,6 @@ export function BridgeWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.bridge.title')}
       info={t('dash.bridge.info', { fees: b ? `${sym}${money(b.fees, locale)}` : '–' })}
       empty={b ? null : t('dash.empty.noTrades')}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.name'), t('dash.col.amount', { ccy: m.currency })],
         rows: (b?.steps ?? []).map((s) => [t(`dash.bridge.${s.key}`), money(s.value, locale)]),

@@ -88,7 +88,6 @@ export function TickerPnlWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.tickers.title')}
       info={t('dash.pnl.tickers.info')}
       empty={all.length === 0 ? t('dash.empty.noHoldings') : null}
-      className="col-span-full lg:col-span-6"
       extra={<PriceBadge m={m} />}
       table={() => ({
         columns: [t('dash.col.symbol'), t('dash.pnl.realized'), t('dash.pnl.unrealized'), t('dash.pnl.total')],
@@ -160,7 +159,6 @@ export function ThemeReturnWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.themeReturn.title')}
       info={t('dash.pnl.themeReturn.info')}
       empty={rows.length === 0 ? t('dash.empty.noBuys') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.pnl.theme'), t('dash.pnl.bought'), t('dash.pnl.total'), t('dash.pnl.return')],
         rows: rows.map((r) => [
@@ -222,7 +220,6 @@ export function ThemeWeightWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.themeWeight.title')}
       info={t('dash.pnl.themeWeight.info')}
       empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
-      className="col-span-full lg:col-span-6"
       extra={<PriceBadge m={m} />}
       table={() => ({
         columns: [t('dash.pnl.theme'), t('dash.pnl.value'), t('dash.col.weight')],
@@ -278,7 +275,6 @@ export function HeldReturnWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.held.title')}
       info={t('dash.pnl.held.info')}
       empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
-      className="col-span-full lg:col-span-6"
       extra={<PriceBadge m={m} />}
       table={() => ({
         columns: [
@@ -342,7 +338,6 @@ export function MonthlyRealizedWidget({ m, theme, locale, phone }: WidgetProps) 
       title={t('dash.pnl.monthly.title', { ccy: m.currency })}
       info={t('dash.pnl.monthly.info')}
       empty={m.pnl.sells.length === 0 ? t('dash.empty.noSells') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.month'), t('dash.pnl.realized'), t('dash.pnl.sells')],
         rows: r.months.map((x, i) => [monthLabel(x, locale), money(r.gain[i]!, locale), r.count[i]!]),
@@ -422,7 +417,6 @@ export function SellScatterWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.scatter.title')}
       info={t('dash.pnl.scatter.info')}
       empty={sells.length === 0 ? t('dash.empty.noSells') : null}
-      className="col-span-full"
       table={() => ({
         columns: [
           t('dash.col.date'),
@@ -502,7 +496,6 @@ export function HoldPeriodWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.hold.title')}
       info={t('dash.pnl.hold.info')}
       empty={m.pnl.sells.length === 0 ? t('dash.empty.noSells') : null}
-      className="col-span-full lg:col-span-4"
       table={() => ({
         columns: [t('dash.pnl.period'), t('dash.pnl.sells'), t('dash.pnl.wins'), t('dash.pnl.realized')],
         rows: b.map((x) => [t(`dash.pnl.buckets.${x.key}`), x.count, x.wins, money(x.gain, locale)]),
@@ -546,7 +539,6 @@ export function ActivityWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.pnl.activity.title')}
       info={t('dash.pnl.activity.info')}
       empty={m.tradeCount === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.month'), t('dash.pnl.buys'), t('dash.pnl.sells')],
         rows: a.months.map((x, i) => [monthLabel(x, locale), a.buys[i]!, a.sells[i]!]),

@@ -106,7 +106,6 @@ export function DividendWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.div.title')}
       info={`${t('dash.div.info')}${d.estimated ? ` ${t('dash.div.estimated')}` : ''}`}
       empty={d.months.length === 0 ? t('dash.empty.noDividends') : null}
-      className="col-span-full"
       extra={
         d.months.length ? (
           <span className="text-xs text-muted-foreground" data-testid="div-summary">
@@ -206,7 +205,6 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.balance.title')}
       info={t('dash.balance.info')}
       empty={b.dates.length === 0 ? t('dash.empty.noStatements') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.date'), t('dash.balance.holdings'), t('dash.balance.cash'), t('dash.balance.capital')],
         rows: b.dates.map((x, i) => [
@@ -282,7 +280,6 @@ export function IdentityWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.identity.title')}
       info={t('dash.identity.info')}
       empty={id.sells === 0 ? t('dash.empty.noSells') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({ columns: [t('dash.col.name'), ''], rows: stats })}
     >
       {(ref) => (
@@ -342,7 +339,7 @@ export function TurnoverWidget({ m, theme, locale, phone }: WidgetProps) {
             position: 'top',
             color: theme.fg,
             fontSize: 10,
-            formatter: (p: { value: number | null }) => (p.value === null ? '' : `${ratio(p.value, locale)}×`),
+            formatter: (p: { value: unknown }) => (typeof p.value !== 'number' ? '' : `${ratio(p.value, locale)}×`),
           },
         },
       ],
@@ -355,7 +352,6 @@ export function TurnoverWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.turnover.title')}
       info={t('dash.turnover.info')}
       empty={tv.years.length === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [
           t('dash.turnover.year'),

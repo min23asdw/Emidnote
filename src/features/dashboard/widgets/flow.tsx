@@ -152,7 +152,6 @@ export function CapitalWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.capital.title')}
       info={t('dash.capital.info')}
       empty={m.capital.dates.length === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.date'), 'THB', ...(offshore ? ['USD'] : [])],
         rows: m.capital.dates.map((d, i) => [
@@ -239,7 +238,6 @@ export function FeesWidget({ m, theme, locale, phone }: WidgetProps) {
       title={t('dash.fees.title')}
       info={t('dash.fees.info')}
       empty={m.fees.months.length === 0 ? t('dash.empty.noTrades') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.month'), t('dash.fees.fee'), t('dash.fees.pct')],
         rows: m.fees.months.map((mo, i) => [
@@ -305,7 +303,6 @@ export function FxWidget({ m, theme, phone }: WidgetProps) {
       title={t('dash.fx.title')}
       info={t('dash.fx.info')}
       empty={m.fx.days.length === 0 ? t('dash.empty.noFx') : null}
-      className="col-span-full lg:col-span-6"
       table={() => ({
         columns: [t('dash.col.date'), t('dash.col.buys'), t('dash.fx.paid')],
         rows: m.fx.days.map(([d, v, n]) => [d, n, v.toFixed(4)]),
