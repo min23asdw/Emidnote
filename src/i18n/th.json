@@ -976,6 +976,7 @@
       "holdings": "หุ้น",
       "cash": "เงินสด",
       "capital": "เงินลงสุทธิ",
+      "total": "รวม",
       "live": "ปลายกราฟ: ราคา ณ {{date}} จาก API"
     },
     "identity": {

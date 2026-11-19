@@ -981,6 +981,7 @@
       "holdings": "Stocks",
       "cash": "Cash",
       "capital": "Net capital in",
+      "total": "Total",
       "live": "Last point: prices at {{date}} from API"
     },
     "identity": {

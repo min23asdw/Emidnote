@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Globe } from 'lucide-react';
@@ -10,7 +10,9 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { useChartTheme } from '@/features/dashboard/charts/theme';
 import { readColorStore } from '@/features/colors/colorStore';
 import { resolveColors } from '@/features/colors/tickerColors';
-import { TWELVE_DATA_ORIGIN } from './twelveData';
+import { readApiKey, readConsent, TWELVE_DATA_ORIGIN } from './twelveData';
+import { readMassiveKey } from './massive';
+import { shouldAutoUpdate } from './autoUpdate';
 import { usePerfLedger } from './usePerformance';
 import { cancelPerfJob, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
 import { FetchStage } from './FetchStage';
@@ -44,6 +46,18 @@ export function ExperimentalPage() {
       void startPerfJob(ledger, '', today, { storedOnly: true });
     }
   }, [ledger, today]);
+  // With a Massive key an update is a few grouped requests: start it by itself once the stored prices turn out stale
+  // (user feedback: they forget to press it). Once per visit, so cancelling it doesn't start it again.
+  const autoRan = useRef(false);
+  const maybeAutoUpdate = useCallback(() => {
+    const keys = { twelveKey: readApiKey(), massiveKey: readMassiveKey(), consent: readConsent() };
+    if (autoRan.current || !ledger?.trades.length || !shouldAutoUpdate(perfJobStatus(), keys)) return;
+    autoRan.current = true;
+    void startPerfJob(ledger, keys.twelveKey.trim(), today);
+  }, [ledger, today]);
+  useEffect(() => {
+    if (status.kind === 'ready') maybeAutoUpdate();
+  }, [status, maybeAutoUpdate]);
   // Every series is stored as it arrives: a cancelled update falls back to the charts drawn from the store (user
   // feedback: cancelling looked like it threw away everything fetched before).
   const cancel = () => {
@@ -73,7 +87,14 @@ export function ExperimentalPage() {
 
       {loading && <FetchStage status={status} onCancel={cancel} />}
 
-      <PriceSourceCard status={status} ledger={ledger} failed={failed} today={today} locale={locale} />
+      <PriceSourceCard
+        status={status}
+        ledger={ledger}
+        failed={failed}
+        today={today}
+        locale={locale}
+        onSettingsSaved={maybeAutoUpdate}
+      />
 
       {ledger && ledger.trades.length === 0 && (
         <Card className="text-center text-muted-foreground">{t('exp.noTrades')}</Card>

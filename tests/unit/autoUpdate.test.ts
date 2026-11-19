@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { shouldAutoUpdate } from '@/features/experimental/autoUpdate';
+import type { PerfStatus } from '@/features/experimental/perfJobStore';
+
+const ready = (over: Partial<Extract<PerfStatus, { kind: 'ready' }>> = {}): PerfStatus => ({
+  kind: 'ready',
+  result: null,
+  analytics: null,
+  requests: 0,
+  seen: true,
+  fromStore: true,
+  stale: true,
+  pending: 3,
+  etaMin: 1,
+  bulkError: null,
+  ...over,
+});
+const keys = { twelveKey: 'td', massiveKey: 'mk', consent: true };
+
+describe('auto update on arrival', () => {
+  it('updates stale stored prices when both keys are set and the user agreed', () => {
+    expect(shouldAutoUpdate(ready(), keys)).toBe(true);
+  });
+
+  it.each([
+    ['no Massive key', ready(), { ...keys, massiveKey: '  ' }],
+    ['no Twelve Data key', ready(), { ...keys, twelveKey: '' }],
+    ['no consent', ready(), { ...keys, consent: false }],
+    ['already up to date', ready({ stale: false }), keys],
+    ['just fetched (not from the store)', ready({ fromStore: false }), keys],
+    [
+      'a fetch running',
+      { kind: 'loading', done: 0, total: 1, current: '', waitUntil: null, trail: [] } as PerfStatus,
+      keys,
+    ],
+    ['after an error', { kind: 'error', error: 'LIMIT', message: '' } as PerfStatus, keys],
+  ])('stays put with %s', (_, status, k) => {
+    expect(shouldAutoUpdate(status, k)).toBe(false);
+  });
+});

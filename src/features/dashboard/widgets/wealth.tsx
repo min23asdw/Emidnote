@@ -174,15 +174,27 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
       xAxis: { type: 'category', data: labels, boundaryGap: false, ...axisStyle(theme) },
       yAxis: { type: 'value', ...axisStyle(theme), axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)) },
       series: [
+        // Cash at the bottom so its band reads from zero; stocks stacked on it. No edge lines on the bands, so the only
+        // line at the top is the total, not a cash line drawn at stocks + cash.
+        {
+          name: t('dash.balance.cash'),
+          type: 'line',
+          stack: 'bs',
+          areaStyle: { opacity: 0.6, color: theme.accent },
+          data: withLive(b.cash, live?.cash ?? 0),
+          showSymbol: false,
+          itemStyle: { color: theme.accent },
+          lineStyle: { width: 0 },
+        },
         {
           name: t('dash.balance.holdings'),
           type: 'line',
           stack: 'bs',
-          areaStyle: { opacity: 0.5 },
+          areaStyle: { opacity: 0.45, color: theme.primary },
           data: withLive(b.holdings, live?.holdings ?? 0),
           showSymbol: false,
           itemStyle: { color: theme.primary },
-          lineStyle: { color: theme.primary },
+          lineStyle: { width: 0 },
           ...(live && labels.length > 1
             ? {
                 markArea: {
@@ -195,14 +207,15 @@ export function BalanceWidget({ m, theme, locale, phone }: WidgetProps) {
             : {}),
         },
         {
-          name: t('dash.balance.cash'),
+          name: t('dash.balance.total'),
           type: 'line',
-          stack: 'bs',
-          areaStyle: { opacity: 0.5 },
-          data: withLive(b.cash, live?.cash ?? 0),
+          data: withLive(
+            b.holdings.map((h, i) => h + b.cash[i]!),
+            live ? live.holdings + live.cash : 0,
+          ),
           showSymbol: false,
-          itemStyle: { color: theme.accent },
-          lineStyle: { color: theme.accent },
+          itemStyle: { color: theme.primary },
+          lineStyle: { color: theme.primary, width: 2 },
         },
         {
           name: t('dash.balance.capital'),

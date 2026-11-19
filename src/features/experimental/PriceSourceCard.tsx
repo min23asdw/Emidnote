@@ -19,6 +19,8 @@ interface PriceSourceCardProps {
   failed: boolean;
   today: string;
   locale: 'th' | 'en';
+  /** A stored key or the consent changed outside a fetch: the page may now update by itself (autoUpdate.ts). */
+  onSettingsSaved(): void;
 }
 
 /**
@@ -28,7 +30,7 @@ interface PriceSourceCardProps {
  *   the key, consent and "clear stored prices" folded into a footer row.
  * A fetch folds the footer again, so when it finishes only the status and the update button show.
  */
-export function PriceSourceCard({ status, ledger, failed, today, locale }: PriceSourceCardProps) {
+export function PriceSourceCard({ status, ledger, failed, today, locale, onSettingsSaved }: PriceSourceCardProps) {
   const { t } = useTranslation();
   const [apiKey, setApiKey] = useState(readApiKey);
   const [massiveKey, setMassiveKey] = useState(readMassiveKey);
@@ -103,6 +105,12 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
         href="https://massive.com/pricing"
         value={massiveKey}
         onChange={setMassiveKey}
+        // Saved when the field is left, not per keystroke: a half-typed key must not start a fetch.
+        onBlur={() => {
+          if (massiveKey.trim() === readMassiveKey()) return;
+          writeMassiveKey(massiveKey);
+          onSettingsSaved();
+        }}
       />
       <label className="flex items-start gap-2 pt-1 text-sm">
         <input
@@ -112,6 +120,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale }: Price
           onChange={(e) => {
             setAgreed(e.target.checked);
             writeConsent(e.target.checked);
+            onSettingsSaved();
           }}
           data-testid="exp-consent"
         />
@@ -223,9 +232,10 @@ interface KeyFieldProps {
   href: string;
   value: string;
   onChange(v: string): void;
+  onBlur?(): void;
 }
 
-function KeyField({ id, label, help, href, value, onChange }: KeyFieldProps) {
+function KeyField({ id, label, help, href, value, onChange, onBlur }: KeyFieldProps) {
   const { t } = useTranslation();
   const [shown, setShown] = useState(false);
   return (
@@ -241,6 +251,7 @@ function KeyField({ id, label, help, href, value, onChange }: KeyFieldProps) {
           spellCheck={false}
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
           className="h-11 w-full rounded-xl border bg-background ps-3 pe-11"
           data-testid={id}
         />
