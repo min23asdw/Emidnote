@@ -1,15 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { ChevronUp } from 'lucide-react';
 import { prefetchRoute } from '@/app/routeLoaders';
-import { TOUR_STEPS } from './steps';
+import { useImportState } from '@/app/useHasDocuments';
+import { usePerfJob } from '@/features/experimental/perfJobStore';
+import { routeFor, TOUR_STEPS } from './steps';
 import { useTour } from './tourStore';
-import { useTarget, type Box } from './useTarget';
+import { useMediaQuery } from '@/lib/useMediaQuery';
+import { NARROW_QUERY, useTarget, type Box } from './useTarget';
 import { TourCard } from './TourCard';
 import { HandIcon } from './HandIcon';
 import './tour.css';
 
 /** Spotlight padding around the target. */
 const PAD = 8;
+/** Gap between the card and the screen edge (1rem, as in TourCard's PLACE). */
+const EDGE = 16;
+/** Below this much visible target, the spotlight and the hand step aside instead of showing a sliver. */
+const MIN_VISIBLE = 24;
+/** Phones: how long a new page is shown whole, its header tab lit, before the card comes back up. */
+const INTRO_MS = 1_400;
 /** The fingertip inside the 44 px hand (see HandIcon). */
 const TIP = { x: 14.7, y: 3.7 };
 
@@ -24,6 +35,61 @@ function aim(b: Box): Point {
   return small
     ? { x: b.left + b.width / 2, y: b.top + b.height / 2 }
     : { x: b.left + Math.min(b.width * 0.3, 160), y: b.top + Math.min(b.height * 0.35, 56) };
+}
+
+/** The part of the target inside [top, bottom] of the screen; null when too little of it is left. */
+function clip(b: Box, top: number, bottom: number): Box | null {
+  const t = Math.max(b.top, top);
+  const end = Math.min(b.top + b.height, bottom);
+  return end - t < MIN_VISIBLE ? null : { ...b, top: t, height: end - t };
+}
+
+/** Height of the card, kept live as its content changes (a preview opening makes it taller). */
+function useHeight(ref: React.RefObject<HTMLElement | null>): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return height;
+}
+
+/** Follows the header tab of the page at `path` while `on` (the page intro). */
+function useTabBox(on: boolean, path: string): Box | null {
+  const [box, setBox] = useState<Box | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let frame = 0;
+    let centred = false;
+    const follow = () => {
+      const tab = document.querySelector<HTMLElement>(`header nav a[href="${path}"]`);
+      const r = tab?.getBoundingClientRect();
+      if (tab && r && r.width > 0) {
+        // The tab bar scrolls sideways on a phone: bring the tab to its middle, once.
+        const nav = tab.closest('nav');
+        if (nav && !centred) {
+          const n = nav.getBoundingClientRect();
+          nav.scrollBy({ left: r.left + r.width / 2 - (n.left + n.width / 2), behavior: 'smooth' });
+          centred = true;
+        }
+        setBox((b) =>
+          b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height
+            ? b
+            : { top: r.top, left: r.left, width: r.width, height: r.height },
+        );
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => {
+      cancelAnimationFrame(frame);
+      setBox(null);
+    };
+  }, [on, path]);
+  return on ? box : null;
 }
 
 /** Enter or Space goes on (user feedback). A focused button in the card (Back, Close, a section) acts natively. */
@@ -44,19 +110,25 @@ function onKey(e: KeyboardEvent): void {
  * page around what it talks about, and a hand points or taps; taps on export buttons show what the file looks like.
  */
 export default function TourOverlay() {
+  const { t } = useTranslation();
   const index = useTour((s) => s.index);
   const step = TOUR_STEPS[index]!;
   const navigate = useNavigate();
   const target = useTarget(step);
+  const imports = useImportState();
+  const perfReady = usePerfJob().kind === 'ready';
+  const own = !!imports?.documents;
+  const route = routeFor(step, { documents: own, perf: perfReady });
 
   useEffect(() => {
+    // Until the import count is known, stay put: no trip to the sample and straight back.
+    if (imports === undefined) return;
     // A cross-fade between pages (View Transitions, where the browser has them) instead of a hard cut (user feedback).
-    if (window.location.pathname + window.location.search !== step.route)
-      navigate(step.route, { viewTransition: true });
+    if (window.location.pathname + window.location.search !== route) navigate(route, { viewTransition: true });
     // The next stop's page code, fetched while this one is read: the switch then has nothing to wait for.
     const after = TOUR_STEPS[index + 1];
     if (after) prefetchRoute(after.route.split('?')[0]!);
-  }, [step.route, navigate, index]);
+  }, [route, imports, navigate, index]);
 
   useEffect(() => {
     window.addEventListener('keydown', onKey);
@@ -67,27 +139,60 @@ export default function TourOverlay() {
   useEffect(() => {
     const parts = [document.querySelector('header'), document.getElementById('main')];
     for (const el of parts) el?.setAttribute('inert', '');
+    // Room to scroll the page's last buttons up past the phone's bottom sheet (see tour.css).
+    document.documentElement.setAttribute('data-touring', '');
     return () => {
       for (const el of parts) el?.removeAttribute('inert');
+      document.documentElement.removeAttribute('data-touring');
     };
   }, []);
 
-  const box = target.box;
+  // Phones (user feedback: on mobile the card covered what it talked about): the card is a bottom sheet, and only the
+  // part of the target above it is lit and pointed at.
+  const narrow = useMediaQuery(NARROW_QUERY);
+  const cardRef = useRef<HTMLElement>(null);
+  const cardHeight = useHeight(cardRef);
+
+  // Phones, on a page change (user feedback: "which page am I on?"): the card steps aside for a moment, the page is
+  // seen whole and its header tab is lit; then the card comes back up and the tour goes on.
+  const path = route.split('?')[0]!;
+  const [seenPath, setSeenPath] = useState(path);
+  const [intro, setIntro] = useState(false);
+  if (path !== seenPath) {
+    setSeenPath(path);
+    setIntro(narrow);
+  }
+  useEffect(() => {
+    if (!intro) return;
+    const timer = window.setTimeout(() => setIntro(false), INTRO_MS);
+    return () => clearTimeout(timer);
+  }, [intro, index]);
+  const tabBox = useTabBox(intro, path);
+
+  // The card can be tucked away by hand too, to look at the whole page; a new stop brings it back.
+  const [tucked, setTucked] = useState<number | null>(null);
+  const hidden = narrow && (intro || tucked === index);
+  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
+  const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
+  const sheetTop = hidden ? vh - PAD : vh - EDGE - cardHeight - PAD * 2;
+  const box = intro
+    ? tabBox
+    : target.box && narrow && step.target
+      ? clip(target.box, PAD, sheetTop)
+      : target.box;
   const point = box ? aim(box) : null;
   // Where the hand was last: while the next page loads it fades out in place and then glides on, instead of jumping.
   const [lastPoint, setLastPoint] = useState<Point | null>(point);
   if (point && (point.x !== lastPoint?.x || point.y !== lastPoint.y)) setLastPoint(point);
   const handAt = point ?? lastPoint;
 
-  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
-  const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
   // No target (yet): the spotlight shrinks to the middle, so the dim stays on and later grows onto the next target —
   // one continuous motion between pages (user feedback: the switch looked choppy).
   const spot = box
     ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }
     : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
-  // The card sits in the half the target is not in.
-  const place = !box ? 'center' : box.top + box.height / 2 > vh / 2 ? 'top' : 'bottom';
+  // The card sits in the half the target is not in; on a phone always at the bottom, so it never jumps.
+  const place = narrow && step.target ? 'bottom' : !box ? 'center' : box.top + box.height / 2 > vh / 2 ? 'top' : 'bottom';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]" data-testid="tour">
@@ -117,7 +222,21 @@ export default function TourOverlay() {
         <span className="tour-ripple" />
         <HandIcon />
       </div>
-      <TourCard step={step} index={index} target={target} place={place} />
+      {narrow && tucked === index && !intro && (
+        <button
+          type="button"
+          className="pointer-events-auto fixed bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-2xl"
+          onClick={() => setTucked(null)}
+          data-testid="tour-expand"
+        >
+          <ChevronUp className="size-4" aria-hidden /> {t('tour.expand')}
+        </button>
+      )}
+      <TourCard
+        ref={cardRef}
+        hidden={hidden}
+        onTuck={narrow ? () => setTucked(index) : undefined}
+        step={step} index={index} target={target} place={place} own={own} />
     </div>
   );
 }

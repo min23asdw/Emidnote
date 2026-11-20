@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { TOUR_STEPS } from '../../src/features/tour/steps';
-import { freshApp } from './helpers';
+import { routeFor, TOUR_STEPS } from '../../src/features/tour/steps';
+import { E2E_PASSWORD, fixture, freshApp, pdfFixtures, submitPassword } from './helpers';
 
 /** The demo database seeds on a first visit to a demo page: allow it time. */
 const SEEK = { timeout: 30_000 };
@@ -120,6 +120,28 @@ test('the empty dashboard and the sample banner both start the tour', async ({ p
   await atStep(page, 'welcome');
 });
 
+test("with the user's own documents in, the tour shows their data, not the sample", async ({ page }) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('Dime.mbox')]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await page.goto('/');
+
+  await page.getByTestId('tour-start').click();
+  await atStep(page, 'welcome');
+  await expect(page.getByTestId('tour-body')).not.toContainText('ข้อมูลสมมติ');
+  for (const [i, step] of TOUR_STEPS.entries()) {
+    await atStep(page, step.id);
+    // Own documents, no market prices fetched: every page on the user's data except Experimental's sample.
+    const want = routeFor(step, { documents: true, perf: false });
+    expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(want);
+    if (step.section === 'dashboard') expect(want).not.toContain('sample');
+    if (i < TOUR_STEPS.length - 1) await page.getByTestId('tour-next').click();
+  }
+  await expect(card(page)).toContainText('เพิ่มใบยืนยันใหม่ได้ที่นี่');
+  await expect(page.getByTestId('demo-banner')).toHaveCount(0);
+});
+
 test('@mobile the tour card fits the phone screen', async ({ page }) => {
   await page.getByTestId('tour-start').click();
   await page.getByTestId('tour-section-tax').click();
@@ -132,4 +154,52 @@ test('@mobile the tour card fits the phone screen', async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(vw);
   await expect(page.getByTestId('tour-next')).toBeInViewport();
+});
+
+test('@mobile on a phone the card is a bottom sheet below what it points at', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 640, 'phone layout only');
+  await page.getByTestId('tour-start').click();
+  await page.getByTestId('tour-section-transactions').click();
+  const spot = page.locator('.tour-spot');
+
+  // A page change first shows the page whole: the card steps aside and the page's header tab is lit.
+  const tab = page.locator('header nav a[href="/transactions"]');
+  await expect(card(page)).not.toBeInViewport();
+  await expect
+    .poll(async () => {
+      const [s, t] = [await spot.boundingBox(), await tab.boundingBox()];
+      return !!s && !!t && Math.abs(s.y + s.height / 2 - (t.y + t.height / 2)) < 4;
+    })
+    .toBe(true);
+
+  // Then the card comes back up, docked at the bottom, and the lit target sits above it.
+  await atStep(page, 'txExcel');
+  await expect(card(page).getByTestId('tour-xlsx')).toBeVisible({ timeout: 5_000 });
+  await expect(card(page)).toBeInViewport();
+  await expect(page.getByTestId('tour-next')).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const [s, c] = [await spot.boundingBox(), await card(page).boundingBox()];
+      return !!s && !!c && s.height > 0 && s.y + s.height <= c.y;
+    })
+    .toBe(true);
+
+  // The card can be tucked away to see the page, and brought back.
+  await page.getByTestId('tour-collapse').click();
+  await expect(card(page)).not.toBeInViewport();
+  await page.getByTestId('tour-expand').click();
+  await expect(card(page)).toBeInViewport();
+});
+
+test('a first visit opens the tour at step 1, once', async ({ page }) => {
+  await page.evaluate(() => localStorage.removeItem('emidnote.tourSeen'));
+  await page.reload();
+  await atStep(page, 'welcome');
+  await expect(card(page)).toContainText(`1 / ${TOUR_STEPS.length}`);
+
+  await page.getByTestId('tour-close').click();
+  await expect(page.getByTestId('tour')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId('tour-start')).toBeVisible();
+  await expect(page.getByTestId('tour')).toHaveCount(0);
 });

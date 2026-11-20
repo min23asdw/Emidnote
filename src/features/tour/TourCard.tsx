@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, Check, FileUp, Loader2, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, FileUp, Loader2, RotateCcw, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { TOUR_SECTIONS, TOUR_STEPS, type TourPreview, type TourStep } from './steps';
@@ -22,6 +22,13 @@ interface TourCardProps {
   index: number;
   target: TargetState;
   place: 'top' | 'bottom' | 'center';
+  /** The user has imported their own documents: the first and last stops speak to that. */
+  own: boolean;
+  ref?: React.Ref<HTMLElement>;
+  /** Slid below the screen (phones: the page intro, or tucked away by hand). */
+  hidden?: boolean;
+  /** Phones: tuck the card away to see the whole page. */
+  onTuck?: () => void;
 }
 
 /** As top + translate (not top/bottom classes) so the card glides between places instead of jumping. */
@@ -31,7 +38,10 @@ const PLACE = {
   center: { top: '50%', translate: '-50% -50%' },
 } as const;
 
-export function TourCard({ step, index, target, place }: TourCardProps) {
+/** Stops worded differently once the user's own data is in (no 'sample numbers', no 'import your files'). */
+const OWN_WORDING = new Set(['welcome', 'import']);
+
+export function TourCard({ step, index, target, place, own, ref, hidden, onTuck }: TourCardProps) {
   const { t } = useTranslation();
   const { next, prev, stop, goTo } = useTour();
   const nextRef = useRef<HTMLButtonElement>(null);
@@ -52,19 +62,23 @@ export function TourCard({ step, index, target, place }: TourCardProps) {
             count: target.sale.buyDates.length,
           })
         : t('tour.steps.saleLots.fallback')
-      : t(`tour.steps.${step.id}.body`);
+      : t(`tour.steps.${step.id}.${own && OWN_WORDING.has(step.id) ? 'bodyOwn' : 'body'}`);
+  const title = t(`tour.steps.${step.id}.${own && step.id === 'import' ? 'titleOwn' : 'title'}`);
 
   return (
     <section
+      ref={ref}
       role="dialog"
       aria-modal="false"
       aria-labelledby="tour-title"
       className={cn(
-        'tour-card pointer-events-auto fixed left-1/2 max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-card border bg-card p-4 text-card-foreground shadow-2xl',
+        'tour-card pointer-events-auto fixed left-1/2 max-h-[calc(100dvh-2rem)] max-sm:max-h-[55dvh] max-sm:p-3 overflow-y-auto rounded-card border bg-card p-4 text-card-foreground shadow-2xl',
         'w-[calc(100vw-2rem)]',
         wide ? 'max-w-2xl' : 'max-w-md',
       )}
-      style={PLACE[place]}
+      style={hidden ? { top: '100%', translate: '-50% 1rem' } : PLACE[place]}
+      inert={hidden}
+      aria-hidden={hidden || undefined}
       data-testid="tour-card"
       data-step={step.id}
     >
@@ -76,7 +90,7 @@ export function TourCard({ step, index, target, place }: TourCardProps) {
                 type="button"
                 onClick={() => goTo(TOUR_STEPS.findIndex((x) => x.section === s))}
                 className={cn(
-                  'rounded-full px-2 py-0.5 text-xs transition',
+                  'rounded-full px-2 py-0.5 text-xs transition max-sm:px-1.5',
                   s === step.section
                     ? 'bg-primary font-medium text-primary-foreground'
                     : 'bg-muted text-muted-foreground hover:bg-primary/15',
@@ -89,7 +103,12 @@ export function TourCard({ step, index, target, place }: TourCardProps) {
             </li>
           ))}
         </ol>
-        <Button variant="ghost" size="sm" onClick={stop} aria-label={t('tour.close')} data-testid="tour-close">
+        {onTuck && (
+          <Button variant="ghost" size="sm" className="px-2" onClick={onTuck} aria-label={t('tour.collapse')} data-testid="tour-collapse">
+            <ChevronDown className="size-4" aria-hidden />
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" className="px-2" onClick={stop} aria-label={t('tour.close')} data-testid="tour-close">
           <X className="size-4" aria-hidden />
         </Button>
       </div>
@@ -97,7 +116,7 @@ export function TourCard({ step, index, target, place }: TourCardProps) {
       {/* Keyed by stop: only the content fades in, the card stays (no blink between stops). */}
       <div key={index} className="tour-content">
         <h2 id="tour-title" className="mt-3 text-lg font-semibold">
-          {t(`tour.steps.${step.id}.title`)}
+          {title}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground" data-testid="tour-body">
           {body}
@@ -129,7 +148,8 @@ export function TourCard({ step, index, target, place }: TourCardProps) {
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* Stays at the card's bottom edge while a tall preview scrolls (phones): Next is always in reach. */}
+      <div className="sticky bottom-0 -mx-4 -mb-4 mt-1 flex flex-wrap items-center gap-2 bg-card px-4 pt-3 pb-4 max-sm:-mx-3 max-sm:-mb-3 max-sm:px-3 max-sm:pb-3">
         <span className="num text-xs text-muted-foreground" data-unmasked>
           {index + 1} / {TOUR_STEPS.length}
         </span>

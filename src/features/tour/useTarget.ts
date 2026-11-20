@@ -25,12 +25,32 @@ const POLL_MS = 150;
 /** Hand travel (800 ms) plus the press inside the first tap. */
 const TAP_AT_MS = 1_500;
 
+/** Phones: the tour card is a bottom sheet (see TourOverlay), so targets go to the top of the screen, not the middle. */
+export const NARROW_QUERY = '(max-width: 639px)';
+/** Room between the sticky header and the target on a phone. */
+const NARROW_GAP = 16;
+
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function visible(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
   const r = el.getBoundingClientRect();
   return r.width > 0 && r.height > 0;
+}
+
+/**
+ * Scrolls the target into view. Wide screens: the middle. Phones: just below the sticky header, so the bottom sheet
+ * covers as little of it as it can (user feedback: on mobile the card sat on top of what it talked about).
+ */
+function bring(el: HTMLElement, behavior: ScrollBehavior): void {
+  const narrow = typeof matchMedia === 'function' && matchMedia(NARROW_QUERY).matches;
+  if (!narrow) {
+    el.scrollIntoView({ block: 'center', behavior });
+    return;
+  }
+  const head = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
+  const top = window.scrollY + el.getBoundingClientRect().top - head - NARROW_GAP;
+  window.scrollTo({ top: Math.max(0, top), behavior });
 }
 
 const same = (a: Box | null, b: DOMRect) =>
@@ -83,7 +103,7 @@ export function useTarget(step: TourStep): TargetState {
     };
 
     const found = (el: HTMLElement, sale: PickedSale | null) => {
-      el.scrollIntoView({ block: 'center', behavior });
+      bring(el, behavior);
       setState((s) => ({ ...s, seek: 'found', sale }));
       frame = requestAnimationFrame(follow);
       if (!step.tap) return;
@@ -91,7 +111,7 @@ export function useTarget(step: TourStep): TargetState {
         if (sale) {
           openSale(sale);
           // The card grows downwards as it opens: bring the purchases into view too.
-          window.setTimeout(() => sale.el.scrollIntoView({ block: 'center', behavior }), 60);
+          window.setTimeout(() => bring(sale.el, behavior), 60);
         }
         setState((s) => ({ ...s, tapped: true }));
       }, TAP_AT_MS);

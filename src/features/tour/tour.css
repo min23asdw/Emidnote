@@ -15,6 +15,13 @@
   pointer-events: none;
 }
 
+/* Phones: the card is a bottom sheet; extra room at the page's end lets its last buttons scroll up above it. */
+@media (max-width: 639px) {
+  html[data-touring] body {
+    padding-bottom: 60dvh;
+  }
+}
+
 /* No target: shrunk to the middle, the dim stays and the ring fades. */
 .tour-spot[data-empty] {
   box-shadow:

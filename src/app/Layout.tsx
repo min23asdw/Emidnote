@@ -34,7 +34,7 @@ import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
 import { setDemoActive } from '@/db/dexie';
 import { prefetchRoute, prefetchWhenIdle } from './routeLoaders';
-import { startTour, useTour } from '@/features/tour/tourStore';
+import { startTour, startTourOnFirstVisit, useTour } from '@/features/tour/tourStore';
 
 // Loaded on first use: most visits never open the tour.
 const TourOverlay = lazy(() => import('@/features/tour/TourOverlay'));
@@ -76,6 +76,14 @@ export function Layout() {
   const onDemo = (key: string) => NEEDS_DOCUMENTS.has(key) && pageReady(key, imports) === false;
   const demo = !importing && onDemo(routeKey);
   setDemoActive(demo);
+  // Once the import count is known: a first-time visitor gets the tour straight away.
+  const known = imports !== undefined;
+  const hasDocuments = !!imports?.documents;
+  useEffect(() => {
+    if (known && !importing) startTourOnFirstVisit(hasDocuments, routeKey);
+    // Only on arrival: later page changes never start it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [known]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -86,7 +94,7 @@ export function Layout() {
         {t('app.skip')}
       </a>
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-3 px-4 py-2 max-sm:gap-2">
           {importing ? (
             <span
               className="flex cursor-not-allowed items-center gap-2 font-semibold opacity-60"
@@ -105,7 +113,8 @@ export function Layout() {
           <span className="hidden items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary sm:inline-flex">
             <Lock className="size-3" aria-hidden /> {t('app.localOnly')}
           </span>
-          <div className="ml-auto flex items-center gap-1">
+          {/* Phones (user feedback): the buttons sit tighter and flush right, leaving the app name its room. */}
+          <div className="ml-auto flex items-center gap-1 max-sm:-mr-2 max-sm:gap-0 max-sm:[&>*]:min-w-9 max-sm:[&>*]:px-2!">
             {!importing && (
               <Button
                 variant="ghost"
@@ -156,17 +165,22 @@ export function Layout() {
               variant="ghost"
               size="sm"
               // Shows both languages with the current one highlighted (user feedback: showing only the other language read
-              // as the wrong one). The accessible name starts with the visible text (WCAG 2.5.3).
+              // as the wrong one). The accessible name starts with the visible text (WCAG 2.5.3). Phones: only the current
+              // one, to leave the app name room in the header (user feedback).
               aria-label={`TH / EN · ${t('lang.label')}`}
               title={t('lang.label')}
               onClick={() => setLocale(locale === 'th' ? 'en' : 'th')}
               data-testid="lang-toggle"
             >
-              <span className={locale === 'th' ? 'font-semibold text-primary' : 'text-muted-foreground'}>TH</span>
-              <span className="text-muted-foreground" aria-hidden>
+              <span className={locale === 'th' ? 'font-semibold text-primary' : 'text-muted-foreground max-sm:hidden'}>
+                TH
+              </span>
+              <span className="text-muted-foreground max-sm:hidden" aria-hidden>
                 /
               </span>
-              <span className={locale === 'en' ? 'font-semibold text-primary' : 'text-muted-foreground'}>EN</span>
+              <span className={locale === 'en' ? 'font-semibold text-primary' : 'text-muted-foreground max-sm:hidden'}>
+                EN
+              </span>
             </Button>
             <a
               href={SOURCE_URL}

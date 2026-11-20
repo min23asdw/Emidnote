@@ -1444,6 +1444,8 @@
   "tour": {
     "start": "Tour",
     "close": "Close tour",
+    "collapse": "Hide the guide to see the page",
+    "expand": "Show the guide",
     "next": "Next",
     "prev": "Back",
     "again": "Watch again",
@@ -1469,7 +1471,8 @@
     "steps": {
       "welcome": {
         "title": "What is EmidNote?",
-        "body": "It turns Dime!'s trade confirmation PDFs into a portfolio, charts and tax figures ready to use. Everything runs on your device; nothing is uploaded. Here's a quick look at what it does (the tour's figures are made up)."
+        "body": "It turns Dime!'s trade confirmation PDFs into a portfolio, charts and tax figures ready to use. Everything runs on your device; nothing is uploaded. Here's a quick look at what it does (the tour's figures are made up).",
+        "bodyOwn": "A tool that turns Dime! trade confirmations (PDF) into a portfolio, charts and tax numbers. Everything runs on your device, nothing is uploaded. A quick look at what it does, with your own data."
       },
       "features": {
         "title": "What it does",
@@ -1523,7 +1526,9 @@
       },
       "import": {
         "title": "Ready for your own data",
-        "body": "Dime! emails a confirmation PDF after every trade. Download them and drop them here (or a whole .mbox mailbox); the app reads them and every page you just saw shows your own figures. Files never leave your device."
+        "body": "Dime! emails a confirmation PDF after every trade. Download them and drop them here (or a whole .mbox mailbox); the app reads them and every page you just saw shows your own figures. Files never leave your device.",
+        "titleOwn": "Add new confirmations here",
+        "bodyOwn": "Traded again? Download the new confirmations (PDF) from Dime! and drop them here (or a whole .mbox). Every page you just saw updates. Files never leave your device."
       }
     },
     "story": {

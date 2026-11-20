@@ -12,6 +12,8 @@ async function wipe(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: /พิมพ์คำว่า/ }).fill('DELETE');
   await page.getByRole('button', { name: 'ลบข้อมูลทั้งหมด' }).click();
   await page.waitForURL('/');
+  // A wiped app is a first visit again, so the tour opens; this test is about the data, so it is marked seen.
+  await page.evaluate(() => localStorage.setItem('emidnote.tourSeen', 'true'));
   await page.goto('/settings');
 }
 

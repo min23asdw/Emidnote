@@ -76,4 +76,20 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { id: 'import', section: 'import', route: '/import', target: '[data-tour="import-drop"]' },
 ];
 
+/** What the user has of their own: imported documents, and (Experimental) market prices already fetched. */
+export interface OwnData {
+  documents: boolean;
+  perf: boolean;
+}
+
+/**
+ * The page a step opens. With the user's own data the tour shows it, not the sample (user feedback: sample numbers
+ * next to their own were confusing). Experimental needs fetched prices too; without them it stays on the sample.
+ */
+export function routeFor(step: TourStep, own: OwnData): string {
+  if (!step.route.endsWith('?sample=1')) return step.route;
+  const mine = step.section === 'experimental' ? own.documents && own.perf : own.documents;
+  return mine ? step.route.slice(0, -'?sample=1'.length) : step.route;
+}
+
 export const TOUR_SECTIONS: readonly TourSection[] = ['dashboard', 'transactions', 'tax', 'experimental', 'import'];
