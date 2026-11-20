@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BarChart3, Download, Info, Table2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { prewarm } from '@/lib/prewarm';
 import { base64ToBytes } from '@/lib/base64';
 import { fileDate, saveFile } from '@/export/download';
 import type { EChartHandle } from './charts/EChart';
@@ -50,6 +51,8 @@ function useNearViewport(): [observe: (el: HTMLElement | null) => void, seen: bo
     observer.observe(el);
     io.current = observer;
   }, []);
+  // The guided tour draws the rest ahead, while a stop is being read (see prewarm): its next scroll then draws nothing.
+  useEffect(() => (seen ? undefined : prewarm(() => setSeen(true))), [seen]);
   return [observe, seen];
 }
 

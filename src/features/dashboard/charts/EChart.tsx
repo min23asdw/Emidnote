@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { echarts, type ChartOption, type ECharts } from './echarts';
 import type { ChartTheme } from './theme';
 import { usePrefs } from '@/app/prefs';
+import { prewarm } from '@/lib/prewarm';
 import { maskAxis, maskMoney, numbersMasked } from '@/lib/maskState';
 import { compactAxisTooltip, isTouchPointer, touchTooltipPosition } from './touchTooltip';
 import { tooltipValue } from '../fmt';
@@ -199,6 +200,8 @@ export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
         { notMerge: true },
       );
     if (onScreen.current) flush();
+    // Off screen: drawn ahead while the guided tour waits on a stop (see prewarm), else when it scrolls into view.
+    else return prewarm(flush);
   }, [option, theme, label, mask, blurWhenMasked]);
 
   // Stable handle (deps!): the card keeps it in state, so a new object per render would loop.

@@ -1,10 +1,10 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, ArrowRight, Check, FileUp, Loader2, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, FileUp, Loader2, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { TOUR_SECTIONS, TOUR_STEPS, type TourPreview, type TourStep } from './steps';
-import { useTour } from './tourStore';
+import { AUTO_NEXT_MS, useTour } from './tourStore';
 import type { TargetState } from './useTarget';
 import { SalesWorkbookPreview, TxWorkbookPreview } from './previews/SheetPreview';
 import { PdfPreview } from './previews/PdfPreview';
@@ -51,12 +51,20 @@ function bodyKey(id: string, own: boolean, narrow: boolean): string {
 
 function TourCardView({ step, index, target, place, own, ref, hidden }: TourCardProps) {
   const { t } = useTranslation();
-  const { next, prev, stop, goTo } = useTour();
+  const { next, prev, stop, goTo, auto, toggleAuto } = useTour();
+  const [hover, setHover] = useState(false);
   const nextRef = useRef<HTMLButtonElement>(null);
   const narrow = useMediaQuery(NARROW_QUERY);
   const last = index === TOUR_STEPS.length - 1;
   const wide = !!step.preview;
   const showPreview = step.preview && (!step.tap || target.tapped);
+  // Auto-advance counts from when the stop is fully shown (page open, target found, hand tapped) and holds while the
+  // pointer is on the card, so reading is never cut short. The first stop (language and theme, user feedback) and the
+  // last one wait for the user: the tour plays by itself only once they have pressed Next.
+  const plays = !last && step.id !== 'prefs';
+  const timed = auto && plays;
+  const running =
+    timed && !hidden && !hover && (!step.target || target.seek !== 'seeking') && (!step.tap || target.tapped);
 
   // Keyboard users land on "Next" at every stop.
   useEffect(() => nextRef.current?.focus({ preventScroll: true }), [index]);
@@ -90,6 +98,8 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
       style={hidden ? { top: '100%', translate: '-50% 1rem' } : PLACE[place]}
       inert={hidden}
       aria-hidden={hidden || undefined}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
+      onPointerLeave={() => setHover(false)}
       data-testid="tour-card"
       data-step={step.id}
     >
@@ -160,9 +170,34 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
       {/* Stays at the card's bottom edge while a tall preview scrolls (phones): Next is always in reach. The last stop's
           call to action gets a row of its own, full width (user feedback: three buttons wrapped untidily). */}
       <div className="sticky -bottom-4 -mx-4 -mb-4 mt-1 flex flex-wrap items-center gap-2 bg-card px-4 pt-3 pb-4 max-sm:-bottom-3 max-sm:-mx-3 max-sm:-mb-3 max-sm:px-3 max-sm:pb-3">
+        {timed && (
+          // The bar is the timer: when its fill animation ends, the tour moves on. Keyed by stop, so it restarts.
+          <span
+            key={index}
+            className="tour-timer"
+            style={{ animationDuration: `${AUTO_NEXT_MS}ms`, animationPlayState: running ? 'running' : 'paused' }}
+            onAnimationEnd={(e) => e.target === e.currentTarget && next()}
+            aria-hidden
+            data-testid="tour-timer"
+          />
+        )}
         <span className="num text-xs text-muted-foreground" data-unmasked>
           {index + 1} / {TOUR_STEPS.length}
         </span>
+        {plays && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="px-2"
+            onClick={toggleAuto}
+            aria-pressed={auto}
+            aria-label={t(auto ? 'tour.autoPause' : 'tour.autoPlay')}
+            title={t(auto ? 'tour.autoPause' : 'tour.autoPlay')}
+            data-testid="tour-auto"
+          >
+            {auto ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
+          </Button>
+        )}
         <span className="ml-auto flex gap-1">
           {index > 0 && (
             <Button variant="ghost" size="sm" onClick={prev} data-testid="tour-prev">

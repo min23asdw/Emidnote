@@ -13,7 +13,10 @@ export type Seek = 'seeking' | 'found' | 'missing';
 
 export interface TargetState {
   seek: Seek;
-  box: Box | null;
+  /** The element found; the spotlight follows its box every frame (see useSpotlight), React doesn't. */
+  el: HTMLElement | null;
+  /** Finds the element again if the page re-renders it (the old one leaves the DOM). */
+  selector: string | null;
   /** The hand has tapped: the preview (or the opened sale) shows. */
   tapped: boolean;
   sale: PickedSale | null;
@@ -50,23 +53,17 @@ function bring(el: HTMLElement, behavior: ScrollBehavior): void {
   window.scrollTo({ top: Math.max(0, top), behavior });
 }
 
-const same = (a: Box | null, b: DOMRect) =>
-  !!a &&
-  Math.abs(a.top - b.top) < 0.5 &&
-  Math.abs(a.left - b.left) < 0.5 &&
-  Math.abs(a.width - b.width) < 0.5 &&
-  Math.abs(a.height - b.height) < 0.5;
-
 const initial = (step: TourStep): TargetState => ({
   seek: step.target ? 'seeking' : 'found',
-  box: null,
+  el: null,
+  selector: null,
   tapped: false,
   sale: null,
 });
 
 /**
- * Finds the step's element once its page has rendered it, scrolls it into view, follows it on every frame (scroll,
- * resize, charts filling in) and runs the step's tap. The page is never changed except for opening one sale.
+ * Finds the step's element once its page has rendered it, scrolls it into view and runs the step's tap. Following its
+ * box (scroll, resize, charts filling in) is useSpotlight's: here nothing runs per frame once it is found. The page is never changed except for opening one sale.
  */
 export function useTarget(step: TourStep): TargetState {
   // Tagged with its step: a new step starts from a fresh state without a reset inside the effect.
@@ -82,7 +79,6 @@ export function useTarget(step: TourStep): TargetState {
         return next === prev && t.step === step ? t : { step, state: next };
       });
     let selector = step.target;
-    let frame = 0;
     let poll = 0;
     let tapTimer = 0;
     const started = Date.now();
@@ -90,24 +86,12 @@ export function useTarget(step: TourStep): TargetState {
     // took up to half a second. The page has just faded in, so a jump goes unseen; within a page it still glides.
     const glide: ScrollBehavior = reducedMotion() ? 'instant' : 'smooth';
 
-    const follow = () => {
-      const el = document.querySelector(selector);
-      if (visible(el)) {
-        const r = el.getBoundingClientRect();
-        setState((s) =>
-          same(s.box, r) ? s : { ...s, box: { top: r.top, left: r.left, width: r.width, height: r.height } },
-        );
-      }
-      frame = requestAnimationFrame(follow);
-    };
-
     const found = (el: HTMLElement, sale: PickedSale | null) => {
       // Read here, not when the step starts: the tour navigates to the new page only after that.
       const page = window.location.pathname;
       bring(el, page === lastPage ? glide : 'instant');
       lastPage = page;
-      setState((s) => ({ ...s, seek: 'found', sale }));
-      frame = requestAnimationFrame(follow);
+      setState((s) => ({ ...s, seek: 'found', el, selector, sale }));
       if (!step.tap) return;
       tapTimer = window.setTimeout(() => {
         if (sale) {
@@ -140,7 +124,6 @@ export function useTarget(step: TourStep): TargetState {
     look();
 
     return () => {
-      cancelAnimationFrame(frame);
       cancelAnimationFrame(poll);
       clearTimeout(tapTimer);
       if (step.action === 'openSale') clearPick();

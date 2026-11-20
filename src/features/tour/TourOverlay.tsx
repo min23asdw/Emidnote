@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { prefetchData, prefetchRoute } from '@/app/routeLoaders';
 import { useImportState } from '@/app/useHasDocuments';
@@ -6,90 +6,47 @@ import { usePerfJob } from '@/features/experimental/perfJobStore';
 import { routeFor, TOUR_STEPS } from './steps';
 import { useTour } from './tourStore';
 import { useMediaQuery } from '@/lib/useMediaQuery';
-import { NARROW_QUERY, useTarget, type Box } from './useTarget';
+import { setPrewarm } from '@/lib/prewarm';
+import { NARROW_QUERY, useTarget } from './useTarget';
+import { useSpotlight } from './useSpotlight';
 import { TourCard } from './TourCard';
 import { HandIcon } from './HandIcon';
 import './tour.css';
 
-/** Spotlight padding around the target. */
-const PAD = 8;
-/** Gap between the card and the screen edge (1rem, as in TourCard's PLACE). */
-const EDGE = 16;
-/** Below this much visible target, the spotlight and the hand step aside instead of showing a sliver. */
-const MIN_VISIBLE = 24;
-/** How long the spotlight and the hand glide to a new stop; in between they follow the target with no lag. */
-const GLIDE_MS = 800;
 /** Phones: how long a new page is shown whole, its header tab lit, before the card comes back up. */
 const INTRO_MS = 1_400;
-/** The fingertip inside the 44 px hand (see HandIcon). */
-const TIP = { x: 14.7, y: 3.7 };
+/** After this long on a stop the spotlight and the hand are still (a tap stop: its tap and preview are done too). */
+const SETTLE_MS = 1_000;
+const SETTLE_TAP_MS = 2_200;
 
-interface Point {
-  x: number;
-  y: number;
-}
-
-/** Small targets: the middle. Large ones (a card, a chart): a spot near the top left, where their title is. */
-function aim(b: Box): Point {
-  const small = b.width < 220 && b.height < 120;
-  return small
-    ? { x: b.left + b.width / 2, y: b.top + b.height / 2 }
-    : { x: b.left + Math.min(b.width * 0.3, 160), y: b.top + Math.min(b.height * 0.35, 56) };
-}
-
-/** The part of the target inside [top, bottom] of the screen; null when too little of it is left. */
-function clip(b: Box, top: number, bottom: number): Box | null {
-  const t = Math.max(b.top, top);
-  const end = Math.min(b.top + b.height, bottom);
-  return end - t < MIN_VISIBLE ? null : { ...b, top: t, height: end - t };
-}
-
-/** Height of the card, kept live as its content changes (a preview opening makes it taller). */
-function useHeight(ref: React.RefObject<HTMLElement | null>): number {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return height;
-}
-
-/** Follows the header tab of the page at `path` while `on` (the page intro). */
-function useTabBox(on: boolean, path: string): Box | null {
-  const [box, setBox] = useState<Box | null>(null);
+/** The header tab of the page at `path` while `on` (the page intro); the spotlight follows its box. */
+function useTabEl(on: boolean, path: string): HTMLElement | null {
+  const [tab, setTab] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!on) return;
     let frame = 0;
-    let centred = false;
-    const follow = () => {
-      const tab = document.querySelector<HTMLElement>(`header nav a[href="${path}"]`);
-      const r = tab?.getBoundingClientRect();
-      if (tab && r && r.width > 0) {
-        // The tab bar scrolls sideways on a phone: bring the tab to its middle, once.
-        const nav = tab.closest('nav');
-        if (nav && !centred) {
-          const n = nav.getBoundingClientRect();
-          nav.scrollBy({ left: r.left + r.width / 2 - (n.left + n.width / 2), behavior: 'smooth' });
-          centred = true;
-        }
-        setBox((b) =>
-          b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height
-            ? b
-            : { top: r.top, left: r.left, width: r.width, height: r.height },
-        );
+    const look = () => {
+      const el = document.querySelector<HTMLElement>(`header nav a[href="${path}"]`);
+      const r = el?.getBoundingClientRect();
+      if (!el || !r || r.width === 0) {
+        frame = requestAnimationFrame(look);
+        return;
       }
-      frame = requestAnimationFrame(follow);
+      // The tab bar scrolls sideways on a phone: bring the tab to its middle, once.
+      const nav = el.closest('nav');
+      if (nav) {
+        const n = nav.getBoundingClientRect();
+        nav.scrollBy({ left: r.left + r.width / 2 - (n.left + n.width / 2), behavior: 'smooth' });
+      }
+      setTab(el);
     };
-    follow();
+    look();
     return () => {
       cancelAnimationFrame(frame);
-      setBox(null);
+      setTab(null);
     };
   }, [on, path]);
-  return on ? box : null;
+  return on ? tab : null;
 }
 
 /** Enter or Space goes on (user feedback). A focused button in the card (Back, Close, a section) acts natively. */
@@ -160,7 +117,10 @@ export default function TourOverlay() {
   // part of the target above it is lit and pointed at.
   const narrow = useMediaQuery(NARROW_QUERY);
   const cardRef = useRef<HTMLElement>(null);
-  const cardHeight = useHeight(cardRef);
+  const spotRef = useRef<HTMLDivElement>(null);
+  const hitRef = useRef<HTMLDivElement>(null);
+  const handRef = useRef<HTMLDivElement>(null);
+  const refs = useMemo(() => ({ spot: spotRef, hit: hitRef, hand: handRef, card: cardRef }), []);
 
   // Phones, on a page change (user feedback: "which page am I on?"): the card steps aside for a moment, the page is
   // seen whole and its header tab is lit; then the card comes back up and the tour goes on.
@@ -176,68 +136,47 @@ export default function TourOverlay() {
     const timer = window.setTimeout(() => setIntro(false), INTRO_MS);
     return () => clearTimeout(timer);
   }, [intro, index]);
-  const tabBox = useTabBox(intro, path);
+  const tabEl = useTabEl(intro, path);
 
   const hidden = intro;
-  const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
-  const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
-  const sheetTop = hidden ? vh - PAD : vh - EDGE - cardHeight - PAD * 2;
-  const box = intro ? tabBox : target.box && step.target ? clip(target.box, PAD, sheetTop) : target.box;
-  const point = box ? aim(box) : null;
-  // Where the hand was last: while the next page loads it fades out in place and then glides on, instead of jumping.
-  const [lastPoint, setLastPoint] = useState<Point | null>(point);
-  if (point && (point.x !== lastPoint?.x || point.y !== lastPoint.y)) setLastPoint(point);
-  const handAt = point ?? lastPoint;
+  useSpotlight(refs, {
+    el: intro ? tabEl : target.el,
+    selector: intro ? null : target.selector,
+    clip: !intro && !!step.target,
+    hidden,
+    glideKey: `${index}:${intro}`,
+  });
+  // Once the stop is still, the page's charts further down are drawn ahead (see prewarm); never while anything moves.
+  const settling = intro || target.seek === 'seeking';
+  useEffect(() => {
+    if (settling) return;
+    const timer = window.setTimeout(() => setPrewarm(true), step.tap ? SETTLE_TAP_MS : SETTLE_MS);
+    return () => {
+      clearTimeout(timer);
+      setPrewarm(false);
+    };
+  }, [settling, step, index]);
 
-  // No target (yet): the spotlight shrinks to the middle, so the dim stays on and later grows onto the next target —
-  // one continuous motion between pages (user feedback: the switch looked choppy).
-  const spot = box
-    ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }
-    : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
   // Docked at the bottom whenever it points at something, on PC as on a phone (user feedback: it jumped between the
   // top and the bottom); only a stop with nothing to point at sits in the middle.
   const place = step.target ? 'bottom' : 'center';
-
-  // The spotlight and the hand glide only when the stop (or the intro) changes. While the page scrolls they follow
-  // at once: a transition restarted every frame made them trail behind and stutter (user feedback: laggy on PC).
-  const [glideKey, setGlideKey] = useState(`${index}:${intro}`);
-  const [glide, setGlide] = useState(false);
-  if (glideKey !== `${index}:${intro}`) {
-    setGlideKey(`${index}:${intro}`);
-    setGlide(true);
-  }
-  useEffect(() => {
-    if (!glide) return;
-    const timer = window.setTimeout(() => setGlide(false), GLIDE_MS);
-    return () => clearTimeout(timer);
-  }, [glide, glideKey]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]" data-testid="tour">
       {/* Invisible shield (user feedback: a stray click on Excel really downloaded the file). It catches every click
           and tap on the page; wheel and touch scrolling still reach the page underneath. */}
       <div className="pointer-events-auto absolute inset-0" aria-hidden data-testid="tour-shield" />
-      <div className="tour-spot" data-empty={box ? undefined : ''} data-glide={glide || undefined} style={spot} />
-      {box && (
-        // Where the hand points goes on too (user feedback): a tap there is the same as Next.
-        <div
-          className="pointer-events-auto fixed cursor-pointer rounded-[14px]"
-          style={spot}
-          onClick={() => useTour.getState().next()}
-          aria-hidden
-          data-testid="tour-hit"
-        />
-      )}
+      {/* Moved by useSpotlight, straight in the DOM, every frame. */}
+      <div ref={spotRef} className="tour-spot" data-empty="" />
+      {/* Where the hand points goes on too (user feedback): a tap there is the same as Next. */}
       <div
-        className="tour-hand"
-        data-mode={step.tap ? 'tap' : 'point'}
-        data-glide={glide || undefined}
-        style={{
-          opacity: point ? 1 : 0,
-          transform: handAt ? `translate(${handAt.x - TIP.x}px, ${handAt.y - TIP.y}px)` : undefined,
-        }}
-        data-testid="tour-hand"
-      >
+        ref={hitRef}
+        className="tour-hit pointer-events-auto fixed cursor-pointer rounded-[14px]"
+        onClick={() => useTour.getState().next()}
+        aria-hidden
+        data-testid="tour-hit"
+      />
+      <div ref={handRef} className="tour-hand" data-mode={step.tap ? 'tap' : 'point'} data-testid="tour-hand">
         <span className="tour-ripple" />
         <HandIcon />
       </div>

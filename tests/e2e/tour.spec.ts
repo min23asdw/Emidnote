@@ -83,7 +83,13 @@ test('while the tour runs, a click on the page never reaches it (no real downloa
   // A real mouse click right on the spotlit Excel button only goes on to the next stop: no file is made.
   const box = await page.getByTestId('export-xlsx').boundingBox();
   expect(box).not.toBeNull();
-  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+  const [x, y] = [box!.x + box!.width / 2, box!.y + box!.height / 2];
+  // The tour's click area is over it (and the page cross-fade is over: during it every click goes to <html>).
+  await page.waitForFunction(
+    ([px, py]) => (document.elementFromPoint(px!, py!) as HTMLElement | null)?.dataset['testid'] === 'tour-hit',
+    [x, y],
+  );
+  await page.mouse.click(x, y);
   await atStep(page, 'salesTab');
   await page.waitForTimeout(1_500);
   expect(downloads).toBe(0);
@@ -92,6 +98,39 @@ test('while the tour runs, a click on the page never reaches it (no real downloa
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tour')).toHaveCount(0);
   await expect(page.locator('#main')).not.toHaveAttribute('inert');
+});
+
+test('auto-advance: the first stop waits, then it moves on by itself, holds while hovered, and the button turns it off', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('emidnote.tourAuto', 'true'));
+  await page.reload();
+  await page.getByTestId('tour-start').click();
+  // The first stop (language and theme) waits for the user: no timer, no button.
+  await atStep(page, 'prefs');
+  await expect(page.getByTestId('tour-timer')).toHaveCount(0);
+  await expect(page.getByTestId('tour-auto')).toHaveCount(0);
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(6_000);
+  await expect(card(page)).toHaveAttribute('data-step', 'prefs');
+
+  // From the next stop on it plays by itself.
+  await page.keyboard.press('ArrowRight');
+  await atStep(page, 'welcome');
+  await expect(page.getByTestId('tour-auto')).toHaveAttribute('aria-pressed', 'true');
+  await atStep(page, 'features');
+
+  // Hovered: it stays put past the 5 s.
+  await card(page).hover();
+  await page.waitForTimeout(6_000);
+  await expect(card(page)).toHaveAttribute('data-step', 'features');
+
+  // Turned off: no timer, it stays put after the mouse leaves too; the choice is kept.
+  await page.getByTestId('tour-auto').click();
+  await expect(page.getByTestId('tour-auto')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('tour-timer')).toHaveCount(0);
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(6_000);
+  await expect(card(page)).toHaveAttribute('data-step', 'features');
+  expect(await page.evaluate(() => localStorage.getItem('emidnote.tourAuto'))).toBe('false');
 });
 
 test('keyboard: arrows move between stops and section chips jump', async ({ page }) => {

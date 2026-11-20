@@ -1453,6 +1453,8 @@
     "next": "Next",
     "prev": "Back",
     "again": "Watch again",
+    "autoPlay": "Play automatically",
+    "autoPause": "Pause",
     "finish": "Import my documents",
     "loading": "Opening the page…",
     "missing": "This part isn't on screen right now (it may be hidden). Just press Next.",

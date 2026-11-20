@@ -29,6 +29,8 @@ export async function freshApp(page: Page): Promise<void> {
     localStorage.clear();
     // The tour opens by itself on a first visit; tests start it themselves when they need it.
     localStorage.setItem('emidnote.tourSeen', 'true');
+    // Auto-advance off: tests move through the tour at their own pace (one test turns it back on).
+    localStorage.setItem('emidnote.tourAuto', 'false');
   });
   await page.reload();
 }
