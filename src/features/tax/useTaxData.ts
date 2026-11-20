@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getDb } from '@/db/dexie';
+import { getDb, type EmidDB } from '@/db/dexie';
 import { vaultKeys } from '@/db/vault';
 import type { DecStr, ISODate } from '@/domain/types';
 import { todayBangkok } from '@/domain/tax/w8ben';
@@ -73,6 +73,54 @@ function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
   });
 }
 
+interface RawRead {
+  raw: TaxRaw;
+  db: string;
+  version: string;
+}
+
+async function readRaw(db: EmidDB): Promise<RawRead> {
+  const [records, settings, fx, counts] = await Promise.all([
+    readTaxRecords(db),
+    readTaxSettings(db),
+    readFxByDate(db),
+    // Every import, Review decision and edit changes one of these.
+    Promise.all([
+      db.transactions.count(),
+      db.documents.count(),
+      db.audit.count(),
+      db.cancellations.count(),
+      readDataRev(db),
+    ]),
+  ]);
+  // The database's name is part of the version: demo and real data never pass for each other (tour).
+  return {
+    raw: { ...records, settings, fx } satisfies TaxRaw,
+    db: db.name,
+    version: `${db.name}|${counts.join(':')}`,
+  };
+}
+
+function sourceOf(raw: RawRead, draftTwoYear: boolean, today: ISODate): TaxData['source'] {
+  const { movements, dividends, taxYears, settings, fx } = raw.raw;
+  return {
+    db: raw.db,
+    version: raw.version,
+    input: { movements, dividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
+  };
+}
+
+/**
+ * Runs the engine ahead of time (the tour, before its Sales and Tax stops: user feedback, the switch lagged) and keeps
+ * the model as the last one shown, so the page draws it at once. The page's own reading still replaces it.
+ */
+export async function prefetchTaxModel(db: EmidDB): Promise<void> {
+  const raw = await readRaw(db);
+  const source = sourceOf(raw, useTaxSession.getState().draftTwoYear, todayBangkok());
+  const r = await ask(source);
+  if (r.type === 'model') lastShown = { raw: raw.raw, model: r.model, source };
+}
+
 /**
  * Everything the Tax page needs. The engine runs in a worker (performance audit): the page reads its small records
  * plus a cheap signature of the ledger tables, and the worker re-reads transactions only when that signature changes.
@@ -83,28 +131,7 @@ function ask(req: Omit<TaxToWorker, 'id'>): Promise<TaxFromWorker> {
  * the Tax page decides which steps start folded from its first model, so it waits for one that is known current.
  */
 export function useTaxData({ reuseLast = false }: { reuseLast?: boolean } = {}): TaxData | undefined {
-  const raw = useLiveQuery(async () => {
-    const db = getDb();
-    const [records, settings, fx, counts] = await Promise.all([
-      readTaxRecords(db),
-      readTaxSettings(db),
-      readFxByDate(db),
-      // Every import, Review decision and edit changes one of these.
-      Promise.all([
-        db.transactions.count(),
-        db.documents.count(),
-        db.audit.count(),
-        db.cancellations.count(),
-        readDataRev(db),
-      ]),
-    ]);
-    // The database's name is part of the version: demo and real data never pass for each other (tour).
-    return {
-      raw: { ...records, settings, fx } satisfies TaxRaw,
-      db: db.name,
-      version: `${db.name}|${counts.join(':')}`,
-    };
-  });
+  const raw = useLiveQuery(() => readRaw(getDb()));
   const draftTwoYear = useTaxSession((s) => s.draftTwoYear);
   const today = todayBangkok();
   const [state, setState] = useState<Shown | null>(null);
@@ -113,12 +140,7 @@ export function useTaxData({ reuseLast = false }: { reuseLast?: boolean } = {}):
   useEffect(() => {
     if (!raw) return;
     let current = true;
-    const { movements, dividends, taxYears, settings, fx } = raw.raw;
-    const source: TaxData['source'] = {
-      db: raw.db,
-      version: raw.version,
-      input: { movements, dividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
-    };
+    const source = sourceOf(raw, draftTwoYear, today);
     void ask(source).then((r) => {
       if (!current) return;
       if (r.type === 'model') {

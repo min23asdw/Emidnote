@@ -9,6 +9,11 @@ const EDGE = 16;
 const MIN_VISIBLE = 24;
 /** How long the spotlight glides to a new stop. */
 const SPOT_MS = 450;
+/**
+ * A new stop whose target isn't on screen yet: the spotlight and the hand hold where they were this long before
+ * shrinking away (user feedback: shrinking at once and turning back when the target showed a moment later jerked).
+ */
+const HOLD_MS = 700;
 /** How long the hand glides to a new stop. */
 const HAND_MS = 800;
 /** The fingertip inside the 44 px hand (see HandIcon). */
@@ -105,6 +110,9 @@ export function useSpotlight(refs: SpotlightRefs, input: SpotlightInput): void {
     const handGlide: Glide<Point> = { from: null, shown: null, t0: 0 };
     let key = live.current.glideKey;
     let had = false;
+    /** When the target went missing (a new stop still seeking): the spotlight holds until HOLD_MS after this. */
+    let lostAt = 0;
+    let held = false;
     let lastPoint: Point | null = null;
     let frame = 0;
     let found: HTMLElement | null = null;
@@ -131,9 +139,14 @@ export function useSpotlight(refs: SpotlightRefs, input: SpotlightInput): void {
         box = clipBox(box, PAD, sheetTop);
       }
 
-      // A new stop, or the target showing up (after a page change): glide from wherever it is shown now.
+      // No target yet: hold the last place for a moment, as the next one usually shows up within it.
+      if (box) lostAt = 0;
+      else if (!lostAt || glideKey !== key) lostAt = now;
+      const hold = !box && !!spotGlide.shown && spotGlide.shown.width > 0 && now - lostAt < HOLD_MS;
+
+      // A new stop, the target showing up (after a page change) or the hold running out: glide from where it is shown.
       const motion = !reducedMotion();
-      if (glideKey !== key || !!box !== had) {
+      if (glideKey !== key || !!box !== had || hold !== held) {
         key = glideKey;
         spotGlide.from = spotGlide.shown;
         spotGlide.t0 = now;
@@ -141,11 +154,14 @@ export function useSpotlight(refs: SpotlightRefs, input: SpotlightInput): void {
         handGlide.t0 = now;
       }
       had = !!box;
+      held = hold;
 
       // No target (yet): the spotlight shrinks to the middle, so the dim stays on and later grows onto the next one.
       const goal = box
         ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }
-        : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
+        : hold
+          ? spotGlide.shown!
+          : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
       const st = motion && spotGlide.from ? Math.min(1, (now - spotGlide.t0) / SPOT_MS) : 1;
       const shown = st < 1 && spotGlide.from ? mixBox(spotGlide.from, goal, easeOut(st)) : goal;
       spotGlide.shown = shown;
@@ -171,7 +187,7 @@ export function useSpotlight(refs: SpotlightRefs, input: SpotlightInput): void {
       put(spot, caches.spot, 'transform', move);
       put(spot, caches.spot, 'width', w);
       put(spot, caches.spot, 'height', h);
-      if (box) {
+      if (box || hold) {
         if (spot.hasAttribute('data-empty')) spot.removeAttribute('data-empty');
       } else if (!spot.hasAttribute('data-empty')) spot.setAttribute('data-empty', '');
       // The click area is where the target is, at once: a click there mid-glide still goes on.
@@ -179,7 +195,7 @@ export function useSpotlight(refs: SpotlightRefs, input: SpotlightInput): void {
       put(hit, caches.hit, 'transform', `translate3d(${goal.left.toFixed(1)}px, ${goal.top.toFixed(1)}px, 0)`);
       put(hit, caches.hit, 'width', `${goal.width.toFixed(1)}px`);
       put(hit, caches.hit, 'height', `${goal.height.toFixed(1)}px`);
-      put(hand, caches.hand, 'opacity', point ? '1' : '0');
+      put(hand, caches.hand, 'opacity', point || hold ? '1' : '0');
       if (handAt) {
         const hx = (handAt.x - TIP.x).toFixed(1);
         const hy = (handAt.y - TIP.y).toFixed(1);

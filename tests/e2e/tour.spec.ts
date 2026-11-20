@@ -100,6 +100,24 @@ test('while the tour runs, a click on the page never reaches it (no real downloa
   await expect(page.locator('#main')).not.toHaveAttribute('inert');
 });
 
+test('auto-advance: some stops are shorter than the default (user feedback, per stop)', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('emidnote.tourAuto', 'true'));
+  await page.reload();
+  await page.getByTestId('tour-start').click();
+  // The step data drives the timer: each stop's bar runs for its own time, as set in the step list.
+  for (const step of TOUR_STEPS.slice(0, 6)) {
+    await atStep(page, step.id);
+    await card(page).hover(); // holds the timer, so a short stop can't move on before it is read
+    const timer = page.getByTestId('tour-timer');
+    if (step.id === 'prefs') {
+      await expect(timer).toHaveCount(0);
+    } else {
+      await expect(timer).toHaveCSS('animation-duration', `${step.autoMs / 1000}s`);
+    }
+    await page.getByTestId('tour-next').click();
+  }
+});
+
 test('auto-advance: the first stop waits, then it moves on by itself, holds while hovered, and the button turns it off', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('emidnote.tourAuto', 'true'));
   await page.reload();
@@ -112,9 +130,11 @@ test('auto-advance: the first stop waits, then it moves on by itself, holds whil
   await page.waitForTimeout(6_000);
   await expect(card(page)).toHaveAttribute('data-step', 'prefs');
 
-  // From the next stop on it plays by itself.
-  await page.keyboard.press('ArrowRight');
+  // From the next stop on it plays by itself, also with the mouse left where Next was clicked (user feedback: that
+  // counted as a hover and held the tour for good).
+  await page.getByTestId('tour-next').click();
   await atStep(page, 'welcome');
+  await expect(page.getByTestId('tour-timer')).toHaveCSS('animation-play-state', 'running');
   await expect(page.getByTestId('tour-auto')).toHaveAttribute('aria-pressed', 'true');
   await atStep(page, 'features');
 
@@ -205,6 +225,22 @@ test('@mobile the tour card fits the phone screen', async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(vw);
   await expect(page.getByTestId('tour-next')).toBeInViewport();
+});
+
+test('@mobile the demo band hides while the tour runs, and X closes the tour on a phone', async ({ page }) => {
+  test.skip(page.viewportSize()!.width >= 640, 'phone layout only');
+  await page.goto('/transactions?sample=1');
+  await expect(page.getByTestId('demo-banner')).toBeVisible(SEEK);
+  await page.getByTestId('tour-start').click();
+  await atStep(page, 'prefs');
+  // User feedback: the band covered what the tour points at.
+  await expect(page.getByTestId('demo-banner')).toHaveCount(0);
+  // User feedback: on a phone the title sat over X and swallowed the tap. A real tap, not a forced click.
+  await page.getByTestId('tour-close').tap();
+  await expect(page.getByTestId('tour')).toHaveCount(0);
+  // The tour's first stop is the Dashboard (no band there); back on a demo page the band shows again.
+  await page.locator('header nav a[href="/transactions"]').click();
+  await expect(page.getByTestId('demo-banner')).toBeVisible(SEEK);
 });
 
 test('@mobile on a phone the card is a bottom sheet below what it points at', async ({ page }) => {

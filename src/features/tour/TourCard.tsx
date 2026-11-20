@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, FileUp, Loader2, Pause, Play, RotateCcw, 
 import { cn } from '@/lib/cn';
 import { Button } from '@/components/ui/button';
 import { TOUR_SECTIONS, TOUR_STEPS, type TourPreview, type TourStep } from './steps';
-import { AUTO_NEXT_MS, useTour } from './tourStore';
+import { useTour } from './tourStore';
 import type { TargetState } from './useTarget';
 import { SalesWorkbookPreview, TxWorkbookPreview } from './previews/SheetPreview';
 import { PdfPreview } from './previews/PdfPreview';
@@ -39,6 +39,9 @@ const PLACE = {
   center: { top: '50%', translate: '-50% -50%' },
 } as const;
 
+/** A mouse that moved less than this since the stop changed has not moved (it is where Next was clicked). */
+const STILL_PX = 4;
+
 /** Stops worded differently once the user's own data is in (no 'sample numbers', no 'import your files'). */
 const OWN_WORDING = new Set(['welcome', 'import']);
 /** Phones (user feedback): a shorter text, so the story picture shows whole and the last stop needs no scrolling. */
@@ -52,7 +55,19 @@ function bodyKey(id: string, own: boolean, narrow: boolean): string {
 function TourCardView({ step, index, target, place, own, ref, hidden }: TourCardProps) {
   const { t } = useTranslation();
   const { next, prev, stop, goTo, auto, toggleAuto } = useTour();
-  const [hover, setHover] = useState(false);
+  // Held while the mouse is on the card, so reading is never cut short. Per stop, and only once the mouse moves (user
+  // feedback): a mouse left where Next was clicked is not someone reading the new stop, and must not hold the tour.
+  const [hoverAt, setHoverAt] = useState<number | null>(null);
+  const hover = hoverAt === index;
+  const lastPointer = useRef<{ index: number; x: number; y: number } | null>(null);
+  const onPointer = (e: React.PointerEvent) => {
+    if (e.pointerType !== 'mouse') return;
+    const p = lastPointer.current;
+    // Browsers send a move when the card slides under a still mouse: same spot, so not a move.
+    if (p && p.index !== index && Math.hypot(e.clientX - p.x, e.clientY - p.y) < STILL_PX) return;
+    lastPointer.current = { index, x: e.clientX, y: e.clientY };
+    setHoverAt(index);
+  };
   const nextRef = useRef<HTMLButtonElement>(null);
   const narrow = useMediaQuery(NARROW_QUERY);
   const last = index === TOUR_STEPS.length - 1;
@@ -63,8 +78,11 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
   // last one wait for the user: the tour plays by itself only once they have pressed Next.
   const plays = !last && step.id !== 'prefs';
   const timed = auto && plays;
+  // A tap with nothing to read after it (a tab, user feedback): the hand's tap counts inside the stop's time, so autoMs
+  // is what the user sees. Keep it above the hand's 1.5 s, or the tour moves on before the tap.
+  const waitsForTap = !!step.tap && (!!step.preview || !!step.action);
   const running =
-    timed && !hidden && !hover && (!step.target || target.seek !== 'seeking') && (!step.tap || target.tapped);
+    timed && !hidden && !hover && (!step.target || target.seek !== 'seeking') && (!waitsForTap || target.tapped);
 
   // Keyboard users land on "Next" at every stop.
   useEffect(() => nextRef.current?.focus({ preventScroll: true }), [index]);
@@ -98,8 +116,9 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
       style={hidden ? { top: '100%', translate: '-50% 1rem' } : PLACE[place]}
       inert={hidden}
       aria-hidden={hidden || undefined}
-      onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      onPointerMove={onPointer}
+      onPointerDown={onPointer}
+      onPointerLeave={() => setHoverAt(null)}
       data-testid="tour-card"
       data-step={step.id}
     >
@@ -125,7 +144,8 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
             </li>
           ))}
         </ol>
-        <Button variant="ghost" size="sm" className="ml-auto px-2" onClick={stop} aria-label={t('tour.close')} data-testid="tour-close">
+        {/* Above the title: on phones the title is pulled up into this row, and its box swallowed the tap on X. */}
+        <Button variant="ghost" size="sm" className="relative z-10 ml-auto px-2" onClick={stop} aria-label={t('tour.close')} data-testid="tour-close">
           <X className="size-4" aria-hidden />
         </Button>
       </div>
@@ -175,7 +195,7 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
           <span
             key={index}
             className="tour-timer"
-            style={{ animationDuration: `${AUTO_NEXT_MS}ms`, animationPlayState: running ? 'running' : 'paused' }}
+            style={{ animationDuration: `${step.autoMs}ms`, animationPlayState: running ? 'running' : 'paused' }}
             onAnimationEnd={(e) => e.target === e.currentTarget && next()}
             aria-hidden
             data-testid="tour-timer"

@@ -1,3 +1,5 @@
+import { lazy, type ComponentType } from 'react';
+
 /**
  * The lazy pages' imports, shared by the router (App.tsx) and prefetching, so a page fetched ahead of time is the one
  * the router renders. The browser keeps each module after its first import, so calling a loader twice costs nothing.
@@ -7,6 +9,20 @@ export interface PageLoader<M> {
   (): Promise<M>;
   /** The module, once fetched (ahead of time or by a visit); undefined before. */
   loaded: () => M | undefined;
+}
+
+/**
+ * A lazy page that shows at once when its code was already fetched (ahead of time, or by an earlier visit). React reads
+ * a thenable that resolves on the spot without suspending; a real promise always suspended the first render, and React
+ * held that page back for about 300 ms (user feedback: the tour's switch to Experimental lagged).
+ */
+export function lazyPage<M>(loader: PageLoader<M>, pick: (m: M) => ComponentType) {
+  return lazy(() => {
+    const m = loader.loaded();
+    if (!m) return loader().then((mod) => ({ default: pick(mod) }));
+    const ready = { default: pick(m) };
+    return { then: (ok: (v: typeof ready) => unknown) => ok(ready) } as unknown as Promise<typeof ready>;
+  });
 }
 
 function keep<M>(fetch: () => Promise<M>): PageLoader<M> {
@@ -28,6 +44,8 @@ export const loadOutlookGuide = keep(() => import('@/features/import/guide/Outlo
 export const loadExperimental = keep(() => import('@/features/experimental/ExperimentalPage'));
 export const loadLegal = keep(() => import('@/features/legal/LegalPage'));
 export const loadSettings = keep(() => import('@/features/settings/SettingsPage'));
+/** Sales and cost, a view inside Transactions: its own chunk, since it runs the tax engine the table never needs. */
+export const loadSalesView = keep(() => import('@/features/transactions/SalesView'));
 
 const BY_PATH: Readonly<Record<string, () => Promise<unknown>>> = {
   '/import': loadImport,
@@ -55,6 +73,18 @@ export function prefetchData(route: string, demo: boolean): void {
   if (startedData.has(key)) return;
   startedData.add(key);
   const done = (p: Promise<unknown>) => void p.catch(() => undefined).finally(() => startedData.delete(key));
+  // Sales and cost, and the Tax page: the tax engine's model too (user feedback: the switch to Sales lagged).
+  const sales = path === '/transactions' && new URLSearchParams(query).get('view') === 'sales';
+  if (sales) void loadSalesView().catch(() => undefined);
+  if (path === '/tax' || sales) {
+    void Promise.all([
+      import('@/features/tax/useTaxData'),
+      import('@/db/dexie'),
+      demo ? import('@/features/demo/demoSeed').then((m) => m.ensureDemo()) : undefined,
+    ])
+      .then(([t, d]) => t.prefetchTaxModel(demo ? d.getDemoDb() : d.getRealDb()))
+      .catch(() => undefined);
+  }
   if (path === '/transactions') {
     done(
       Promise.all([

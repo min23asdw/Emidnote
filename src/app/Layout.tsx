@@ -253,7 +253,8 @@ export function Layout() {
             ),
           )}
         </nav>
-        {demo && <DemoStrip />}
+        {/* Hidden while the tour runs (user feedback: the band covered what the tour points at); back once it ends. */}
+        {demo && !touring && <DemoStrip />}
       </header>
       {/* At least a screen tall: the footer starts below the fold, so the Dashboard filling in after its first
           paint doesn't push a visible footer down (Lighthouse CLS). */}

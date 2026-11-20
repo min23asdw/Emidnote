@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
 import { NeedsDocuments } from './NeedsDocuments';
@@ -7,27 +7,13 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
 import { ChartLoader } from '@/components/ChartLoader';
 import * as load from './routeLoaders';
-import type { PageLoader } from './routeLoaders';
 
 /**
  * Routes other than the Dashboard load on first visit, so the first paint doesn't parse the table, review, import
  * and backup code (TanStack Table, zod, …). They are also fetched ahead of time (routeLoaders.ts: when idle, and on
  * hover or touch of a nav link), and everything is precached by the service worker, so it works offline.
  */
-/**
- * A lazy page that shows at once when its code was already fetched (ahead of time, or by an earlier visit). React reads
- * a thenable that resolves on the spot without suspending; a real promise always suspended the first render, and React
- * held that page back for about 300 ms (user feedback: the tour's switch to Experimental lagged).
- */
-function lazyPage<M>(loader: PageLoader<M>, pick: (m: M) => ComponentType) {
-  return lazy(() => {
-    const m = loader.loaded();
-    if (!m) return loader().then((mod) => ({ default: pick(mod) }));
-    const ready = { default: pick(m) };
-    return { then: (ok: (v: typeof ready) => unknown) => ok(ready) } as unknown as Promise<typeof ready>;
-  });
-}
-
+const { lazyPage } = load;
 const ImportPage = lazyPage(load.loadImport, (m) => m.ImportPage);
 const TransactionsPage = lazyPage(load.loadTransactions, (m) => m.TransactionsPage);
 const ReviewPage = lazyPage(load.loadReview, (m) => m.ReviewPage);

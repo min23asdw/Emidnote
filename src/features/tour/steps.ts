@@ -21,19 +21,22 @@ export interface TourStep {
   preview?: TourPreview;
   /** Opens one sale's purchases and words the caption from it. */
   action?: 'openSale';
+  /** Auto-advance: how long this stop stays before the tour moves on by itself (user feedback, per stop; 5 s by default).
+   *  The first stop and the last one wait for the user, so theirs is not used. */
+  autoMs: number;
 }
 
 const DASH = '/?sample=1';
 const EXP = '/experimental?sample=1';
 
 export const TOUR_STEPS: readonly TourStep[] = [
-  { id: 'prefs', section: 'setup', route: DASH },
+  { id: 'prefs', section: 'setup', route: DASH, autoMs: 5_000 },
   // Opens on the whole idea in one picture (user feedback: the import story first, not last), then what it does.
-  { id: 'welcome', section: 'dashboard', route: DASH, preview: 'story' },
-  { id: 'features', section: 'dashboard', route: DASH },
-  { id: 'kpi', section: 'dashboard', route: DASH, target: '[data-testid="kpi-strip"]' },
-  { id: 'insights', section: 'dashboard', route: DASH, target: '[data-testid="insights"]' },
-  { id: 'charts', section: 'dashboard', route: DASH, target: '[data-testid="widgets"] [data-tile]' },
+  { id: 'welcome', section: 'dashboard', route: DASH, preview: 'story', autoMs: 6_000 },
+  { id: 'features', section: 'dashboard', route: DASH, autoMs: 5_000 },
+  { id: 'kpi', section: 'dashboard', route: DASH, target: '[data-testid="kpi-strip"]', autoMs: 5_000 },
+  { id: 'insights', section: 'dashboard', route: DASH, target: '[data-testid="insights"]', autoMs: 4_000 },
+  { id: 'charts', section: 'dashboard', route: DASH, target: '[data-testid="widgets"] [data-tile]', autoMs: 4_000 },
   {
     id: 'txExcel',
     section: 'transactions',
@@ -41,6 +44,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     target: '[data-testid="export-xlsx"]',
     tap: true,
     preview: 'xlsx',
+    autoMs: 5_000,
   },
   {
     id: 'salesTab',
@@ -48,6 +52,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     route: '/transactions',
     target: '[data-testid="tx-view-sales"]',
     tap: true,
+    autoMs: 2_000,
   },
   {
     id: 'salesExcel',
@@ -56,6 +61,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     target: '[data-testid="sales-xlsx"]',
     tap: true,
     preview: 'salesXlsx',
+    autoMs: 5_000,
   },
   {
     id: 'saleLots',
@@ -64,8 +70,9 @@ export const TOUR_STEPS: readonly TourStep[] = [
     target: '[data-testid="sales-rows"] li[data-testid^="sale-"]',
     tap: true,
     action: 'openSale',
+    autoMs: 4_000,
   },
-  { id: 'taxSummary', section: 'tax', route: '/tax', target: '[data-testid="tax-summary"]' },
+  { id: 'taxSummary', section: 'tax', route: '/tax', target: '[data-testid="tax-summary"]', autoMs: 4_000 },
   {
     id: 'taxReport',
     section: 'tax',
@@ -73,10 +80,11 @@ export const TOUR_STEPS: readonly TourStep[] = [
     target: '[data-testid="tax-tool-report"]',
     tap: true,
     preview: 'pdf',
+    autoMs: 5_000,
   },
-  { id: 'expEquity', section: 'experimental', route: EXP, target: '[data-tile="exp-equity"]' },
-  { id: 'expHindsight', section: 'experimental', route: EXP, target: '[data-tile="exp-hindsight"]' },
-  { id: 'import', section: 'import', route: '/import', target: '[data-tour="import-drop"]' },
+  { id: 'expEquity', section: 'experimental', route: EXP, target: '[data-tile="exp-equity"]', autoMs: 4_000 },
+  { id: 'expHindsight', section: 'experimental', route: EXP, target: '[data-tile="exp-hindsight"]', autoMs: 4_000 },
+  { id: 'import', section: 'import', route: '/import', target: '[data-tour="import-drop"]', autoMs: 5_000 },
 ];
 
 /** What the user has of their own: imported documents, and (Experimental) market prices already fetched. */

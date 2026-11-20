@@ -6,8 +6,6 @@ import { TOUR_STEPS } from './steps';
 export const TOUR_SEEN_KEY = 'emidnote.tourSeen';
 /** Auto-advance on or off, kept between tours. */
 export const TOUR_AUTO_KEY = 'emidnote.tourAuto';
-/** Auto-advance: how long each stop stays before the tour moves on by itself. */
-export const AUTO_NEXT_MS = 5_000;
 
 /**
  * The guided tour (user feedback: "พาชม" what the app does, with a hand that taps). Kept tiny and in the main bundle so
@@ -16,7 +14,7 @@ export const AUTO_NEXT_MS = 5_000;
 interface TourState {
   active: boolean;
   index: number;
-  /** Moves to the next stop by itself every AUTO_NEXT_MS (user feedback); the play/pause button turns it off. */
+  /** Moves to the next stop by itself after each stop's autoMs (user feedback); the play/pause button turns it off. */
   auto: boolean;
   toggleAuto(): void;
   start(): void;

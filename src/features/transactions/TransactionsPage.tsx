@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState } from 'react';
+import { lazyPage, loadSalesView } from '@/app/routeLoaders';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Columns3, Filter, Rows3, Rows4, Search, X } from 'lucide-react';
@@ -26,8 +27,9 @@ import { ExportMenu } from './ExportMenu';
 const GROUPS: GroupBy[] = ['none', 'symbol', 'month', 'type', 'fileName'];
 const select = 'h-11 rounded-xl border bg-background px-3 text-sm';
 
-// Opened on demand: it runs the tax engine (worker), which the table never needs.
-const SalesView = lazy(() => import('./SalesView').then((m) => ({ default: m.SalesView })));
+// Opened on demand: it runs the tax engine (worker), which the table never needs. Shown at once when fetched ahead
+// (the tour, user feedback: the switch to Sales lagged).
+const SalesView = lazyPage(loadSalesView, (m) => m.SalesView);
 
 const VIEWS = ['list', 'sales'] as const;
 type View = (typeof VIEWS)[number];
