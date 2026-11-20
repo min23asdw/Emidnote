@@ -30,6 +30,8 @@ interface TourCardProps {
   ref?: React.Ref<HTMLElement>;
   /** Slid below the screen (the page intro, after a page change). */
   hidden?: boolean;
+  /** The page intro runs (the header tab is tapped): auto-advance waits. */
+  paused?: boolean;
 }
 
 /** As top + translate (not top/bottom classes) so the card glides between places instead of jumping. */
@@ -52,7 +54,7 @@ function bodyKey(id: string, own: boolean, narrow: boolean): string {
   return narrow && SHORT_ON_PHONE.has(id) ? `${key}Short` : key;
 }
 
-function TourCardView({ step, index, target, place, own, ref, hidden }: TourCardProps) {
+function TourCardView({ step, index, target, place, own, ref, hidden, paused }: TourCardProps) {
   const { t } = useTranslation();
   const { next, prev, stop, goTo, auto, toggleAuto } = useTour();
   // Held while the mouse is on the card, so reading is never cut short. Per stop, and only once the mouse moves (user
@@ -82,7 +84,7 @@ function TourCardView({ step, index, target, place, own, ref, hidden }: TourCard
   // is what the user sees. Keep it above the hand's 1.5 s, or the tour moves on before the tap.
   const waitsForTap = !!step.tap && (!!step.preview || !!step.action);
   const running =
-    timed && !hidden && !hover && (!step.target || target.seek !== 'seeking') && (!waitsForTap || target.tapped);
+    timed && !hidden && !paused && !hover && (!step.target || target.seek !== 'seeking') && (!waitsForTap || target.tapped);
 
   // Keyboard users land on "Next" at every stop.
   useEffect(() => nextRef.current?.focus({ preventScroll: true }), [index]);
@@ -258,5 +260,6 @@ export const TourCard = memo(
     a.own === b.own &&
     a.ref === b.ref &&
     a.hidden === b.hidden &&
+    a.paused === b.paused &&
     sameTarget(a.target, b.target),
 );

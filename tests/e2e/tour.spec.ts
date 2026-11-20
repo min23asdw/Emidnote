@@ -325,7 +325,7 @@ test('step 0 picks the language and the colour mode', async ({ page }) => {
   await expect(card(page).locator('#tour-title')).toHaveText('What is EmidNote?');
 });
 
-test('@mobile a page change: a phone slides the card away and lights the tab, a PC keeps it docked', async ({ page }) => {
+test('@mobile a page change: the hand taps the header tab; a phone slides the card away, a PC keeps it docked', async ({ page }) => {
   await page.getByTestId('tour-start').click();
   await jumpTo(page, 'charts');
   const narrow = (page.viewportSize()?.width ?? 1280) < 640;
@@ -335,15 +335,17 @@ test('@mobile a page change: a phone slides the card away and lights the tab, a 
   };
   if (!narrow) await expect.poll(docked).toBe(true);
   await page.keyboard.press('ArrowRight');
+  // On a PC as on a phone (user feedback): the page's header tab is lit and the hand taps it.
+  const [spot, tab] = [page.locator('.tour-spot'), page.locator('header nav a[href="/transactions"]')];
+  await expect
+    .poll(async () => {
+      const [s, t] = [await spot.boundingBox(), await tab.boundingBox()];
+      return !!s && !!t && Math.abs(s.y + s.height / 2 - (t.y + t.height / 2)) < 4;
+    })
+    .toBe(true);
+  await expect(page.getByTestId('tour-hand')).toHaveAttribute('data-mode', 'tap');
   if (narrow) {
-    const [spot, tab] = [page.locator('.tour-spot'), page.locator('header nav a[href="/transactions"]')];
     await expect(card(page)).not.toBeInViewport();
-    await expect
-      .poll(async () => {
-        const [s, t] = [await spot.boundingBox(), await tab.boundingBox()];
-        return !!s && !!t && Math.abs(s.y + s.height / 2 - (t.y + t.height / 2)) < 4;
-      })
-      .toBe(true);
   } else {
     // No slide on PC (user feedback): the card never leaves its place at the bottom.
     await expect(card(page)).not.toHaveAttribute('inert');
@@ -352,4 +354,32 @@ test('@mobile a page change: a phone slides the card away and lights the tab, a 
   await atStep(page, 'txExcel');
   await expect(card(page)).toBeInViewport();
   if (!narrow) await expect.poll(docked).toBe(true);
+});
+
+test('@mobile the target stays below the header when the page shifts after it is brought in', async ({ page }) => {
+  await page.getByTestId('tour-start').click();
+  await jumpTo(page, 'txExcel');
+  const below = async () =>
+    page.evaluate(() => {
+      const head = document.querySelector('header')!.getBoundingClientRect().bottom;
+      const top = document.querySelector('[data-testid="export-xlsx"]')!.getBoundingClientRect().top;
+      return top >= head;
+    });
+  await expect.poll(below).toBe(true);
+  // A late shift (user feedback: on a real phone the button ended up under the header): the page scrolls on by itself.
+  await page.evaluate(() => window.scrollBy({ top: 60, behavior: 'instant' }));
+  await expect.poll(below).toBe(true);
+});
+
+test('auto-advance goes on after a page change on PC (the tab intro ends, the timer runs)', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('emidnote.tourAuto', 'true'));
+  await page.reload();
+  await page.getByTestId('tour-start').click();
+  await page.getByTestId('tour-next').click();
+  await page.mouse.move(1, 1);
+  await page.getByTestId('tour-section-tax').click();
+  await page.mouse.move(1, 1);
+  await expect(card(page)).toHaveAttribute('data-step', 'taxSummary', SEEK);
+  // taxSummary: 1.4 s intro + 4 s on the stop.
+  await expect(card(page)).toHaveAttribute('data-step', 'taxReport', { timeout: 10_000 });
 });

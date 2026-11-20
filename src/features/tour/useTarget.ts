@@ -31,6 +31,10 @@ const TAP_AT_MS = 1_500;
 export const NARROW_QUERY = '(max-width: 639px)';
 /** Room between the sticky header and the target. */
 const NARROW_GAP = 16;
+/** The page has not scrolled for this many frames: a glide is over (or never started), so a drift is the page's own. */
+const STILL_FRAMES = 6;
+/** A target further than this from where bring put it has drifted. */
+const DRIFT_PX = 4;
 
 /** The page the last target was found on: a target on a new page is jumped to, not scrolled to. */
 let lastPage = '';
@@ -48,9 +52,69 @@ function visible(el: Element | null): el is HTMLElement {
  * can (user feedback: the card sat on top of what it talked about).
  */
 function bring(el: HTMLElement, behavior: ScrollBehavior): void {
+  window.scrollTo({ top: placeFor(el), behavior });
+}
+
+/** The scroll that puts the target just below the sticky header, within what the page can scroll. */
+function placeFor(el: HTMLElement): number {
   const head = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
   const top = window.scrollY + el.getBoundingClientRect().top - head - NARROW_GAP;
-  window.scrollTo({ top: Math.max(0, top), behavior });
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  return Math.min(Math.max(0, top), Math.max(0, max));
+}
+
+/**
+ * Keeps the target where bring put it for the rest of the stop (user feedback: on a phone it ended up under the header,
+ * the page still moving after it was brought in). Idle while the page is still: it wakes only on a scroll, a resize or
+ * the page changing height, checks once the page has stopped, then sleeps again. Off for good once the user scrolls.
+ */
+function pin(get: () => HTMLElement | null): () => void {
+  let frame = 0;
+  let lastY = window.scrollY;
+  let still = 0;
+  let user = false;
+  const tick = () => {
+    frame = 0;
+    if (user) return;
+    const y = window.scrollY;
+    if (y !== lastY) {
+      lastY = y;
+      still = 0;
+    } else if (++still >= STILL_FRAMES) {
+      // Still: one check, then sleep until the next wake.
+      const el = get();
+      if (!el?.isConnected) return;
+      const goal = placeFor(el);
+      if (Math.abs(goal - y) <= DRIFT_PX) return;
+      window.scrollTo({ top: goal, behavior: 'instant' });
+      still = 0;
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const wake = () => {
+    still = 0;
+    if (!frame && !user) frame = requestAnimationFrame(tick);
+  };
+  // A swipe inside the card scrolls the card, not the page.
+  const onUser = (e: Event) => {
+    if (!(e.target instanceof Element && e.target.closest('.tour-card'))) user = true;
+  };
+  const opts = { passive: true } as const;
+  window.addEventListener('wheel', onUser, opts);
+  window.addEventListener('touchmove', onUser, opts);
+  window.addEventListener('scroll', wake, opts);
+  window.addEventListener('resize', wake, opts);
+  const grow = new ResizeObserver(wake);
+  grow.observe(document.body);
+  wake();
+  return () => {
+    cancelAnimationFrame(frame);
+    grow.disconnect();
+    window.removeEventListener('wheel', onUser);
+    window.removeEventListener('touchmove', onUser);
+    window.removeEventListener('scroll', wake);
+    window.removeEventListener('resize', wake);
+  };
 }
 
 const initial = (step: TourStep): TargetState => ({
@@ -63,9 +127,10 @@ const initial = (step: TourStep): TargetState => ({
 
 /**
  * Finds the step's element once its page has rendered it, scrolls it into view and runs the step's tap. Following its
- * box (scroll, resize, charts filling in) is useSpotlight's: here nothing runs per frame once it is found. The page is never changed except for opening one sale.
+ * box (scroll, resize, charts filling in) is useSpotlight's; here a light check keeps it in view (see pin). The page is
+ * never changed except for opening one sale. While `paused` (the page intro lights the header tab) the tap waits.
  */
-export function useTarget(step: TourStep): TargetState {
+export function useTarget(step: TourStep, paused = false): TargetState {
   // Tagged with its step: a new step starts from a fresh state without a reset inside the effect.
   const [tagged, setTagged] = useState<{ step: TourStep; state: TargetState }>(() => ({ step, state: initial(step) }));
   const state = tagged.step === step ? tagged.state : initial(step);
@@ -80,7 +145,7 @@ export function useTarget(step: TourStep): TargetState {
       });
     let selector = step.target;
     let poll = 0;
-    let tapTimer = 0;
+    let unpin = () => {};
     const started = Date.now();
     // A new page (user feedback: page changes lagged): it keeps the old page's scroll, so a smooth scroll from there
     // took up to half a second. The page has just faded in, so a jump goes unseen; within a page it still glides.
@@ -91,16 +156,8 @@ export function useTarget(step: TourStep): TargetState {
       const page = window.location.pathname;
       bring(el, page === lastPage ? glide : 'instant');
       lastPage = page;
+      unpin = pin(() => (el.isConnected ? el : document.querySelector<HTMLElement>(selector)));
       setState((s) => ({ ...s, seek: 'found', el, selector, sale }));
-      if (!step.tap) return;
-      tapTimer = window.setTimeout(() => {
-        if (sale) {
-          openSale(sale);
-          // The card grows downwards as it opens: bring the purchases into view too.
-          window.setTimeout(() => bring(sale.el, glide), 60);
-        }
-        setState((s) => ({ ...s, tapped: true }));
-      }, TAP_AT_MS);
     };
 
     const look = () => {
@@ -125,10 +182,31 @@ export function useTarget(step: TourStep): TargetState {
 
     return () => {
       cancelAnimationFrame(poll);
-      clearTimeout(tapTimer);
+      unpin();
       if (step.action === 'openSale') clearPick();
     };
   }, [step]);
+
+  // The tap, once the target is found and the page intro is over (user feedback: the PC intro taps the header tab first).
+  const ready = state.seek === 'found' && !!state.el;
+  const sale = state.sale;
+  useEffect(() => {
+    if (!step.tap || !ready || paused) return;
+    const glide: ScrollBehavior = reducedMotion() ? 'instant' : 'smooth';
+    let follow = 0;
+    const timer = window.setTimeout(() => {
+      if (sale) {
+        openSale(sale);
+        // The card grows downwards as it opens: bring the purchases into view too.
+        follow = window.setTimeout(() => bring(sale.el, glide), 60);
+      }
+      setTagged((t) => (t.step === step ? { step, state: { ...t.state, tapped: true } } : t));
+    }, TAP_AT_MS);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(follow);
+    };
+  }, [step, ready, paused, sale]);
 
   return state;
 }

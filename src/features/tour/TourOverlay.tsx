@@ -13,7 +13,7 @@ import { TourCard } from './TourCard';
 import { HandIcon } from './HandIcon';
 import './tour.css';
 
-/** Phones: how long a new page is shown whole, its header tab lit, before the card comes back up. */
+/** How long a new page's header tab is lit and tapped (on a phone the card steps aside meanwhile). */
 const INTRO_MS = 1_400;
 /** After this long on a stop the spotlight and the hand are still (a tap stop: its tap and preview are done too). */
 const SETTLE_MS = 1_000;
@@ -70,7 +70,6 @@ export default function TourOverlay() {
   const index = useTour((s) => s.index);
   const step = TOUR_STEPS[index]!;
   const navigate = useNavigate();
-  const target = useTarget(step);
   const imports = useImportState();
   const perfReady = usePerfJob().kind === 'ready';
   const own = !!imports?.documents;
@@ -122,14 +121,15 @@ export default function TourOverlay() {
   const handRef = useRef<HTMLDivElement>(null);
   const refs = useMemo(() => ({ spot: spotRef, hit: hitRef, hand: handRef, card: cardRef }), []);
 
-  // Phones, on a page change (user feedback: "which page am I on?"): the card steps aside for a moment, the page is
-  // seen whole and its header tab is lit; then the card comes back up and the tour goes on.
+  // A page change (user feedback: "which page am I on?"): the hand taps the page's header tab first. On a phone the
+  // card steps aside meanwhile, so the page is seen whole; on a PC it stays docked (user feedback: on PC the tour
+  // never tapped the navbar, as the phone does).
   const path = route.split('?')[0]!;
   const [seenPath, setSeenPath] = useState(path);
   const [intro, setIntro] = useState(false);
   if (path !== seenPath) {
     setSeenPath(path);
-    setIntro(narrow);
+    setIntro(true);
   }
   useEffect(() => {
     if (!intro) return;
@@ -137,8 +137,9 @@ export default function TourOverlay() {
     return () => clearTimeout(timer);
   }, [intro, index]);
   const tabEl = useTabEl(intro, path);
+  const target = useTarget(step, intro);
 
-  const hidden = intro;
+  const hidden = intro && narrow;
   useSpotlight(refs, {
     el: intro ? tabEl : target.el,
     selector: intro ? null : target.selector,
@@ -176,11 +177,11 @@ export default function TourOverlay() {
         aria-hidden
         data-testid="tour-hit"
       />
-      <div ref={handRef} className="tour-hand" data-mode={step.tap ? 'tap' : 'point'} data-testid="tour-hand">
+      <div ref={handRef} className="tour-hand" data-mode={step.tap || intro ? 'tap' : 'point'} data-testid="tour-hand">
         <span className="tour-ripple" />
         <HandIcon />
       </div>
-      <TourCard ref={cardRef} hidden={hidden} step={step} index={index} target={target} place={place} own={own} />
+      <TourCard ref={cardRef} hidden={hidden} paused={intro} step={step} index={index} target={target} place={place} own={own} />
     </div>
   );
 }
