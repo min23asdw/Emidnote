@@ -6,6 +6,8 @@ import { maskCount } from '@/lib/maskState';
 import type { DashboardModel } from './model';
 import { buildKpiSummary } from './kpiSummaryModel';
 import { PriceNote } from './PriceSource';
+import { DividendTile } from './DividendTile';
+import { UnrealizedTile } from './UnrealizedTile';
 
 type Locale = 'th' | 'en';
 
@@ -189,19 +191,24 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: Locale }) {
           }
           testId="kpi-realized"
         />
-        <Tile
-          label={t('dash.kpi.unrealized')}
-          value={signed(s.unrealized, sym, locale)}
-          className={tone(s.unrealized)}
-          sub={s.unrealizedPct === null ? undefined : t('dash.kpi.onCost', { pct: signedPct(s.unrealizedPct, locale) })}
-          testId="kpi-unrealized"
-        />
-        <Tile
-          label={t('dash.kpi.div')}
+        <DividendTile
+          dividends={m.dividends}
           value={signed(s.divNet, sym, locale)}
-          className={tone(s.divNet)}
+          valueClass={tone(s.divNet)}
           sub={s.hasDividends ? t('dash.kpi.wht', { amount: cash(s.divWht) }) : t('dash.kpi.noDiv')}
-          testId="kpi-div"
+          cash={cash}
+          locale={locale}
+          className={CARD}
+        />
+        <UnrealizedTile
+          held={m.pnl.held}
+          value={signed(s.unrealized, sym, locale)}
+          valueClass={tone(s.unrealized)}
+          sub={s.unrealizedPct === null ? undefined : t('dash.kpi.onCost', { pct: signedPct(s.unrealizedPct, locale) })}
+          signedCash={(v) => signed(v, sym, locale)}
+          signedPct={(v) => signedPct(v, locale)}
+          tone={tone}
+          className={CARD}
         />
       </dl>
 
