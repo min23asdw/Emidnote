@@ -7,6 +7,7 @@ import { tickersOf } from '@/features/colors/colorStore';
 import { assignColors, EMPTY_STORE, resolveColors } from '@/features/colors/tickerColors';
 import { BENCHMARKS, draw, FX_SYMBOL } from './perfJob';
 import { perfTradesOf } from './perfTrades';
+import { keepSamplePerf, peekSamplePerf } from './samplePerfCache';
 
 export interface SamplePerf {
   result: PerfResult | null;
@@ -29,4 +30,13 @@ export function samplePerformance(today: ISODate): SamplePerf {
     ...draw(ledger, symbols, got, today),
     colors: resolveColors(assignColors(EMPTY_STORE, tickersOf(txs))),
   };
+}
+
+/** The same, computed once per date (the tour builds it ahead of the page). */
+export function cachedSamplePerformance(today: ISODate): SamplePerf {
+  const kept = peekSamplePerf(today);
+  if (kept) return kept;
+  const perf = samplePerformance(today);
+  keepSamplePerf(today, perf);
+  return perf;
 }

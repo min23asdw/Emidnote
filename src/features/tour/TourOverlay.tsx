@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useTranslation } from 'react-i18next';
-import { ChevronUp } from 'lucide-react';
-import { prefetchRoute } from '@/app/routeLoaders';
+import { prefetchData, prefetchRoute } from '@/app/routeLoaders';
 import { useImportState } from '@/app/useHasDocuments';
 import { usePerfJob } from '@/features/experimental/perfJobStore';
 import { routeFor, TOUR_STEPS } from './steps';
@@ -19,6 +17,8 @@ const PAD = 8;
 const EDGE = 16;
 /** Below this much visible target, the spotlight and the hand step aside instead of showing a sliver. */
 const MIN_VISIBLE = 24;
+/** How long the spotlight and the hand glide to a new stop; in between they follow the target with no lag. */
+const GLIDE_MS = 800;
 /** Phones: how long a new page is shown whole, its header tab lit, before the card comes back up. */
 const INTRO_MS = 1_400;
 /** The fingertip inside the 44 px hand (see HandIcon). */
@@ -110,7 +110,6 @@ function onKey(e: KeyboardEvent): void {
  * page around what it talks about, and a hand points or taps; taps on export buttons show what the file looks like.
  */
 export default function TourOverlay() {
-  const { t } = useTranslation();
   const index = useTour((s) => s.index);
   const step = TOUR_STEPS[index]!;
   const navigate = useNavigate();
@@ -127,8 +126,18 @@ export default function TourOverlay() {
     if (window.location.pathname + window.location.search !== route) navigate(route, { viewTransition: true });
     // The next stop's page code, fetched while this one is read: the switch then has nothing to wait for.
     const after = TOUR_STEPS[index + 1];
-    if (after) prefetchRoute(after.route.split('?')[0]!);
-  }, [route, imports, navigate, index]);
+    if (after) {
+      prefetchRoute(after.route.split('?')[0]!);
+      // Its data too, read now and kept in memory; on the demo database while there is no import of the user's own.
+      prefetchData(after.route, !own);
+    }
+  }, [route, imports, navigate, index, own]);
+
+  // No import of the user's own: the demo database is built (a few hundred ms of import) as the tour starts, not when
+  // its first page opens (user feedback: the switch to Transactions lagged).
+  useEffect(() => {
+    if (imports !== undefined && !own) prefetchData('/transactions', true);
+  }, [imports, own]);
 
   useEffect(() => {
     window.addEventListener('keydown', onKey);
@@ -169,17 +178,11 @@ export default function TourOverlay() {
   }, [intro, index]);
   const tabBox = useTabBox(intro, path);
 
-  // The card can be tucked away by hand too, to look at the whole page; a new stop brings it back.
-  const [tucked, setTucked] = useState<number | null>(null);
-  const hidden = narrow && (intro || tucked === index);
+  const hidden = intro;
   const vh = typeof window === 'undefined' ? 800 : window.innerHeight;
   const vw = typeof window === 'undefined' ? 1200 : window.innerWidth;
   const sheetTop = hidden ? vh - PAD : vh - EDGE - cardHeight - PAD * 2;
-  const box = intro
-    ? tabBox
-    : target.box && narrow && step.target
-      ? clip(target.box, PAD, sheetTop)
-      : target.box;
+  const box = intro ? tabBox : target.box && step.target ? clip(target.box, PAD, sheetTop) : target.box;
   const point = box ? aim(box) : null;
   // Where the hand was last: while the next page loads it fades out in place and then glides on, instead of jumping.
   const [lastPoint, setLastPoint] = useState<Point | null>(point);
@@ -191,15 +194,30 @@ export default function TourOverlay() {
   const spot = box
     ? { top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2 }
     : { top: vh / 2, left: vw / 2, width: 0, height: 0 };
-  // The card sits in the half the target is not in; on a phone always at the bottom, so it never jumps.
-  const place = narrow && step.target ? 'bottom' : !box ? 'center' : box.top + box.height / 2 > vh / 2 ? 'top' : 'bottom';
+  // Docked at the bottom whenever it points at something, on PC as on a phone (user feedback: it jumped between the
+  // top and the bottom); only a stop with nothing to point at sits in the middle.
+  const place = step.target ? 'bottom' : 'center';
+
+  // The spotlight and the hand glide only when the stop (or the intro) changes. While the page scrolls they follow
+  // at once: a transition restarted every frame made them trail behind and stutter (user feedback: laggy on PC).
+  const [glideKey, setGlideKey] = useState(`${index}:${intro}`);
+  const [glide, setGlide] = useState(false);
+  if (glideKey !== `${index}:${intro}`) {
+    setGlideKey(`${index}:${intro}`);
+    setGlide(true);
+  }
+  useEffect(() => {
+    if (!glide) return;
+    const timer = window.setTimeout(() => setGlide(false), GLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [glide, glideKey]);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-[60]" data-testid="tour">
       {/* Invisible shield (user feedback: a stray click on Excel really downloaded the file). It catches every click
           and tap on the page; wheel and touch scrolling still reach the page underneath. */}
       <div className="pointer-events-auto absolute inset-0" aria-hidden data-testid="tour-shield" />
-      <div className="tour-spot" data-empty={box ? undefined : ''} style={spot} />
+      <div className="tour-spot" data-empty={box ? undefined : ''} data-glide={glide || undefined} style={spot} />
       {box && (
         // Where the hand points goes on too (user feedback): a tap there is the same as Next.
         <div
@@ -213,6 +231,7 @@ export default function TourOverlay() {
       <div
         className="tour-hand"
         data-mode={step.tap ? 'tap' : 'point'}
+        data-glide={glide || undefined}
         style={{
           opacity: point ? 1 : 0,
           transform: handAt ? `translate(${handAt.x - TIP.x}px, ${handAt.y - TIP.y}px)` : undefined,
@@ -222,21 +241,7 @@ export default function TourOverlay() {
         <span className="tour-ripple" />
         <HandIcon />
       </div>
-      {narrow && tucked === index && !intro && (
-        <button
-          type="button"
-          className="pointer-events-auto fixed bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-2xl"
-          onClick={() => setTucked(null)}
-          data-testid="tour-expand"
-        >
-          <ChevronUp className="size-4" aria-hidden /> {t('tour.expand')}
-        </button>
-      )}
-      <TourCard
-        ref={cardRef}
-        hidden={hidden}
-        onTuck={narrow ? () => setTucked(index) : undefined}
-        step={step} index={index} target={target} place={place} own={own} />
+      <TourCard ref={cardRef} hidden={hidden} step={step} index={index} target={target} place={place} own={own} />
     </div>
   );
 }

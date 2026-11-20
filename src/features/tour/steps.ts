@@ -1,8 +1,10 @@
 /**
- * The tour's stops, in order: Dashboard → Transactions → Tax → Experimental → Import (user feedback). Text lives in
+ * The tour's stops, in order: language and theme first (user feedback: a new visitor is sent through the tour, so they
+ * pick these before reading it), then Dashboard → Transactions → Tax → Experimental → Import (user feedback). Text lives in
  * i18n under `tour.steps.<id>`; a step names the page it needs and the element it points at.
  */
-export type TourSection = 'dashboard' | 'transactions' | 'tax' | 'experimental' | 'import';
+/** 'setup' (language and theme) has no chip of its own. */
+export type TourSection = 'setup' | 'dashboard' | 'transactions' | 'tax' | 'experimental' | 'import';
 
 /** What the tour shows after the hand taps: a picture of the file that button makes, or the import story. */
 export type TourPreview = 'xlsx' | 'salesXlsx' | 'pdf' | 'story';
@@ -25,6 +27,7 @@ const DASH = '/?sample=1';
 const EXP = '/experimental?sample=1';
 
 export const TOUR_STEPS: readonly TourStep[] = [
+  { id: 'prefs', section: 'setup', route: DASH },
   // Opens on the whole idea in one picture (user feedback: the import story first, not last), then what it does.
   { id: 'welcome', section: 'dashboard', route: DASH, preview: 'story' },
   { id: 'features', section: 'dashboard', route: DASH },
@@ -92,4 +95,4 @@ export function routeFor(step: TourStep, own: OwnData): string {
   return mine ? step.route.slice(0, -'?sample=1'.length) : step.route;
 }
 
-export const TOUR_SECTIONS: readonly TourSection[] = ['dashboard', 'transactions', 'tax', 'experimental', 'import'];
+export const TOUR_SECTIONS: readonly Exclude<TourSection, 'setup'>[] = ['dashboard', 'transactions', 'tax', 'experimental', 'import'];

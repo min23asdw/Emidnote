@@ -2,15 +2,32 @@
  * The lazy pages' imports, shared by the router (App.tsx) and prefetching, so a page fetched ahead of time is the one
  * the router renders. The browser keeps each module after its first import, so calling a loader twice costs nothing.
  */
-export const loadImport = () => import('@/features/import/ImportPage');
-export const loadTransactions = () => import('@/features/transactions/TransactionsPage');
-export const loadReview = () => import('@/features/review/ReviewPage');
-export const loadTax = () => import('@/features/tax/TaxPage');
-export const loadGmailGuide = () => import('@/features/import/guide/GmailGuidePage');
-export const loadOutlookGuide = () => import('@/features/import/guide/OutlookGuidePage');
-export const loadExperimental = () => import('@/features/experimental/ExperimentalPage');
-export const loadLegal = () => import('@/features/legal/LegalPage');
-export const loadSettings = () => import('@/features/settings/SettingsPage');
+/** A page's import that keeps the module once it has arrived, so the router can render a fetched page at once. */
+export interface PageLoader<M> {
+  (): Promise<M>;
+  /** The module, once fetched (ahead of time or by a visit); undefined before. */
+  loaded: () => M | undefined;
+}
+
+function keep<M>(fetch: () => Promise<M>): PageLoader<M> {
+  let mod: M | undefined;
+  const load = () =>
+    fetch().then((m) => {
+      mod = m;
+      return m;
+    });
+  return Object.assign(load, { loaded: () => mod });
+}
+
+export const loadImport = keep(() => import('@/features/import/ImportPage'));
+export const loadTransactions = keep(() => import('@/features/transactions/TransactionsPage'));
+export const loadReview = keep(() => import('@/features/review/ReviewPage'));
+export const loadTax = keep(() => import('@/features/tax/TaxPage'));
+export const loadGmailGuide = keep(() => import('@/features/import/guide/GmailGuidePage'));
+export const loadOutlookGuide = keep(() => import('@/features/import/guide/OutlookGuidePage'));
+export const loadExperimental = keep(() => import('@/features/experimental/ExperimentalPage'));
+export const loadLegal = keep(() => import('@/features/legal/LegalPage'));
+export const loadSettings = keep(() => import('@/features/settings/SettingsPage'));
 
 const BY_PATH: Readonly<Record<string, () => Promise<unknown>>> = {
   '/import': loadImport,
@@ -24,6 +41,40 @@ const BY_PATH: Readonly<Record<string, () => Promise<unknown>>> = {
 
 /** The pages most visits go to next, fetched in this order once the first page has settled. */
 const IDLE_PREFETCH = ['/transactions', '/import', '/review', '/tax', '/settings'] as const;
+
+const startedData = new Set<string>();
+
+/**
+ * Reads a page's data ahead of time (the tour does this for the next stop). Fills the same in-memory caches the pages
+ * start from; the pages' live queries still refresh them, so nothing shown can be stale. `demo`: the page will run on
+ * the tour's demo database.
+ */
+export function prefetchData(route: string, demo: boolean): void {
+  const [path, query] = route.split('?') as [string, string | undefined];
+  const key = `${path}|${query ?? ''}|${demo}`;
+  if (startedData.has(key)) return;
+  startedData.add(key);
+  const done = (p: Promise<unknown>) => void p.catch(() => undefined).finally(() => startedData.delete(key));
+  if (path === '/transactions') {
+    done(
+      Promise.all([
+        import('@/features/transactions/txCache'),
+        import('@/db/dexie'),
+        // The demo database is filled on first use: read it once it is, or the read finds it empty.
+        demo ? import('@/features/demo/demoSeed').then((m) => m.ensureDemo()) : undefined,
+      ]).then(([c, d]) => {
+        const db = demo ? d.getDemoDb() : d.getRealDb();
+        return c.cachedTx(db.name) ? undefined : c.loadTx(db);
+      }),
+    );
+  } else if (path === '/experimental' && new URLSearchParams(query).get('sample') === '1') {
+    done(
+      Promise.all([import('@/features/experimental/samplePerf'), import('@/export/download')]).then(([m, f]) =>
+        m.cachedSamplePerformance(f.fileDate()),
+      ),
+    );
+  } else startedData.delete(key);
+}
 
 const started = new Set<string>();
 

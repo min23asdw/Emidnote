@@ -1450,8 +1450,6 @@
   "tour": {
     "start": "Tour",
     "close": "Close tour",
-    "collapse": "Hide the guide to see the page",
-    "expand": "Show the guide",
     "next": "Next",
     "prev": "Back",
     "again": "Watch again",
@@ -1475,10 +1473,16 @@
       "Your returns compared with the market"
     ],
     "steps": {
+      "prefs": {
+        "title": "Welcome to EmidNote",
+        "body": "Pick your language and look. You can change them any time in Settings."
+      },
       "welcome": {
         "title": "What is EmidNote?",
         "body": "It turns Dime!'s trade confirmation PDFs into a portfolio, charts and tax figures ready to use. Everything runs on your device; nothing is uploaded. Here's a quick look at what it does (the tour's figures are made up).",
-        "bodyOwn": "A tool that turns Dime! trade confirmations (PDF) into a portfolio, charts and tax numbers. Everything runs on your device, nothing is uploaded. A quick look at what it does, with your own data."
+        "bodyOwn": "A tool that turns Dime! trade confirmations (PDF) into a portfolio, charts and tax numbers. Everything runs on your device, nothing is uploaded. A quick look at what it does, with your own data.",
+        "bodyShort": "Turns Dime! confirmation PDFs into a portfolio, charts and tax figures. Runs on your device, nothing uploaded (the tour's figures are made up).",
+        "bodyOwnShort": "Turns Dime! confirmation PDFs into a portfolio, charts and tax figures. Runs on your device, nothing uploaded. A look with your own data."
       },
       "features": {
         "title": "What it does",
@@ -1534,7 +1538,9 @@
         "title": "Ready for your own data",
         "body": "Dime! emails a confirmation PDF after every trade. Download them and drop them here (or a whole .mbox mailbox); the app reads them and every page you just saw shows your own figures. Files never leave your device.",
         "titleOwn": "Add new confirmations here",
-        "bodyOwn": "Traded again? Download the new confirmations (PDF) from Dime! and drop them here (or a whole .mbox). Every page you just saw updates. Files never leave your device."
+        "bodyOwn": "Traded again? Download the new confirmations (PDF) from Dime! and drop them here (or a whole .mbox). Every page you just saw updates. Files never leave your device.",
+        "bodyShort": "Pick the confirmation PDFs from Dime!'s emails, or a whole .mbox mailbox. Every page then shows your figures. Files never leave your device.",
+        "bodyOwnShort": "Traded again? Pick the new confirmation PDFs from Dime! here and every page updates. Files never leave your device."
       }
     },
     "story": {

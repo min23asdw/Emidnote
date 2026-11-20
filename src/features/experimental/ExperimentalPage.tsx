@@ -19,6 +19,7 @@ import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
 import { ExperimentalTiles } from './ExperimentalTiles';
 import type { SamplePerf } from './samplePerf';
+import { peekSamplePerf } from './samplePerfCache';
 
 const NO_COLORS: Record<string, string> = {};
 
@@ -143,12 +144,15 @@ export function ExperimentalPage() {
 
 /** The sample's performance, built off the main bundle once sample mode is on. */
 function useSamplePerf(on: boolean, today: string): { perf: SamplePerf | null; failed: boolean } {
-  const [state, setState] = useState<{ perf: SamplePerf | null; failed: boolean }>({ perf: null, failed: false });
+  const [state, setState] = useState<{ perf: SamplePerf | null; failed: boolean }>(() => ({
+    perf: peekSamplePerf(today),
+    failed: false,
+  }));
   useEffect(() => {
     if (!on) return;
     let current = true;
     import('./samplePerf')
-      .then((m) => m.samplePerformance(today))
+      .then((m) => m.cachedSamplePerformance(today))
       .then(
         (perf) => {
           if (current) setState({ perf, failed: false });

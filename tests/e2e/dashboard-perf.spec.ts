@@ -26,7 +26,8 @@ test(`dashboard with ${ROWS} rows: load and filter timings`, async ({ page }) =>
   await expect(page.getByTestId('kpi-invested')).toBeVisible({ timeout: 60_000 });
   const kpi = Date.now() - t0;
   // charts mount as they come near the viewport: first the ones on screen, then the rest while scrolling
-  await expect(page.locator('[data-testid=chart-heatmap] canvas').first()).toBeVisible({ timeout: 60_000 });
+  // Any chart, not a named one: which cards fit above the fold depends on the layout (the heatmap now sits below it).
+  await expect(page.locator('[data-testid^=chart-] canvas').first()).toBeVisible({ timeout: 60_000 });
   const firstChart = Date.now() - t0;
   for (let y = 0; y < 12; y++) {
     await page.mouse.wheel(0, 700);

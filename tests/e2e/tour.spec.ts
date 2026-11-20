@@ -9,11 +9,24 @@ test.beforeEach(async ({ page }) => freshApp(page));
 
 const card = (page: Page) => page.getByTestId('tour-card');
 
-/** Waits until the step is on screen with its target found (no spinner, no "missing" note). */
+/** Waits until the step is on screen with its target found (no spinner, no "missing" note), past any page intro. */
 async function atStep(page: Page, id: string): Promise<void> {
   await expect(card(page)).toHaveAttribute('data-step', id, SEEK);
+  await expect(card(page)).not.toHaveAttribute('inert');
   await expect(card(page).getByText('กำลังเปิดหน้า…')).toHaveCount(0, SEEK);
   await expect(card(page).getByText(/ยังไม่แสดงบนหน้าจอ/)).toHaveCount(0);
+}
+
+/** Phones have no section chips: steps forward with the arrow key until the stop is on screen. */
+async function jumpTo(page: Page, id: string): Promise<void> {
+  const at = TOUR_STEPS.findIndex((s) => s.id === id);
+  const now = await card(page).getAttribute('data-step');
+  const from = TOUR_STEPS.findIndex((s) => s.id === now);
+  for (let i = from; i < at; i++) {
+    await expect(card(page)).toHaveAttribute('data-step', TOUR_STEPS[i]!.id, SEEK);
+    await page.keyboard.press('ArrowRight');
+  }
+  await atStep(page, id);
 }
 
 test('the tour walks Dashboard → Transactions → Tax → Experimental → Import and ends at Import', async ({ page }) => {
@@ -34,6 +47,7 @@ test('the tour walks Dashboard → Transactions → Tax → Experimental → Imp
     const preview = previews[step.id];
     // Previews behind a tap show once the hand has tapped.
     if (preview) await expect(card(page).getByTestId(preview)).toBeVisible({ timeout: 5_000 });
+    if (step.id === 'prefs') await expect(card(page).getByTestId('tour-lang-th')).toHaveAttribute('aria-checked', 'true');
     if (step.id === 'features') await expect(card(page).locator('.tour-row')).toHaveCount(5);
     if (step.id === 'saleLots') {
       // Worded from the sale it opened: symbol, sell date and the purchase dates its cost came from.
@@ -82,11 +96,11 @@ test('while the tour runs, a click on the page never reaches it (no real downloa
 
 test('keyboard: arrows move between stops and section chips jump', async ({ page }) => {
   await page.getByTestId('tour-start').click();
-  await atStep(page, 'welcome');
+  await atStep(page, 'prefs');
   await page.keyboard.press('ArrowRight');
-  await atStep(page, 'features');
-  await page.keyboard.press('ArrowLeft');
   await atStep(page, 'welcome');
+  await page.keyboard.press('ArrowLeft');
+  await atStep(page, 'prefs');
   await page.getByTestId('tour-section-tax').click();
   await atStep(page, 'taxSummary');
   await expect(page).toHaveURL(/\/tax$/);
@@ -94,12 +108,14 @@ test('keyboard: arrows move between stops and section chips jump', async ({ page
 
 test('Enter, Space and a tap where the hand points all go on', async ({ page }) => {
   await page.getByTestId('tour-start').click();
+  await atStep(page, 'prefs');
+  await page.keyboard.press('Enter');
   await atStep(page, 'welcome');
   // Focus off the Next button too: the keys still go on (the page itself is inert).
-  await page.keyboard.press('Enter');
-  await atStep(page, 'features');
   await page.locator('body').evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press(' ');
+  await atStep(page, 'features');
+  await page.keyboard.press('ArrowRight');
   await atStep(page, 'kpi');
   // A click on the spotlit part of the page, where the hand is, is the same as Next.
   await page.getByTestId('tour-hit').click();
@@ -112,12 +128,12 @@ test('Enter, Space and a tap where the hand points all go on', async ({ page }) 
 
 test('the empty dashboard and the sample banner both start the tour', async ({ page }) => {
   await page.getByTestId('empty-tour').click();
-  await atStep(page, 'welcome');
+  await atStep(page, 'prefs');
   await page.keyboard.press('Escape');
 
   await page.goto('/?sample=1');
   await page.getByTestId('sample-tour').click();
-  await atStep(page, 'welcome');
+  await atStep(page, 'prefs');
 });
 
 test("with the user's own documents in, the tour shows their data, not the sample", async ({ page }) => {
@@ -128,10 +144,9 @@ test("with the user's own documents in, the tour shows their data, not the sampl
   await page.goto('/');
 
   await page.getByTestId('tour-start').click();
-  await atStep(page, 'welcome');
-  await expect(page.getByTestId('tour-body')).not.toContainText('ข้อมูลสมมติ');
   for (const [i, step] of TOUR_STEPS.entries()) {
     await atStep(page, step.id);
+    if (step.id === 'welcome') await expect(page.getByTestId('tour-body')).not.toContainText('ข้อมูลสมมติ');
     // Own documents, no market prices fetched: every page on the user's data except Experimental's sample.
     const want = routeFor(step, { documents: true, perf: false });
     expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(want);
@@ -144,10 +159,7 @@ test("with the user's own documents in, the tour shows their data, not the sampl
 
 test('@mobile the tour card fits the phone screen', async ({ page }) => {
   await page.getByTestId('tour-start').click();
-  await page.getByTestId('tour-section-tax').click();
-  await atStep(page, 'taxSummary');
-  await page.getByTestId('tour-next').click();
-  await atStep(page, 'taxReport');
+  await jumpTo(page, 'taxReport');
   await expect(card(page).getByTestId('tour-pdf')).toBeVisible({ timeout: 5_000 });
   const vw = page.viewportSize()!.width;
   const box = (await card(page).boundingBox())!;
@@ -159,7 +171,11 @@ test('@mobile the tour card fits the phone screen', async ({ page }) => {
 test('@mobile on a phone the card is a bottom sheet below what it points at', async ({ page }) => {
   test.skip(page.viewportSize()!.width >= 640, 'phone layout only');
   await page.getByTestId('tour-start').click();
-  await page.getByTestId('tour-section-transactions').click();
+  // No section chips and no tuck button on a phone (user feedback: they wrapped and took room).
+  await expect(page.getByTestId('tour-section-tax')).toBeHidden();
+  await expect(page.getByTestId('tour-collapse')).toHaveCount(0);
+  await jumpTo(page, 'charts');
+  await page.keyboard.press('ArrowRight');
   const spot = page.locator('.tour-spot');
 
   // A page change first shows the page whole: the card steps aside and the page's header tab is lit.
@@ -183,18 +199,34 @@ test('@mobile on a phone the card is a bottom sheet below what it points at', as
       return !!s && !!c && s.height > 0 && s.y + s.height <= c.y;
     })
     .toBe(true);
+});
 
-  // The card can be tucked away to see the page, and brought back.
-  await page.getByTestId('tour-collapse').click();
-  await expect(card(page)).not.toBeInViewport();
-  await page.getByTestId('tour-expand').click();
-  await expect(card(page)).toBeInViewport();
+test('@mobile the opening story shows whole, and the last stop ends on one full-width button', async ({ page }) => {
+  await page.getByTestId('tour-start').click();
+  await atStep(page, 'prefs');
+  await page.getByTestId('tour-next').click();
+  await atStep(page, 'welcome');
+  await expect(card(page).getByTestId('tour-story')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('tour-next')).toBeInViewport();
+
+  await jumpTo(page, 'import');
+  const [finish, footer] = [page.getByTestId('tour-finish'), page.getByTestId('tour-again')];
+  await expect(finish).toBeInViewport();
+  await expect(footer).toBeInViewport();
+  const [f, c] = [(await finish.boundingBox())!, (await card(page).boundingBox())!];
+  expect(f.width).toBeGreaterThan(c.width * 0.8);
 });
 
 test('a first visit opens the tour at step 1, once', async ({ page }) => {
-  await page.evaluate(() => localStorage.removeItem('emidnote.tourSeen'));
+  // Cleared as the next document starts, not in the open page: its import count may still be loading, and a late
+  // first-visit check there would start the tour on the old page and mark it seen.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('tourFirstVisit')) return;
+    sessionStorage.setItem('tourFirstVisit', '1');
+    localStorage.removeItem('emidnote.tourSeen');
+  });
   await page.reload();
-  await atStep(page, 'welcome');
+  await atStep(page, 'prefs');
   await expect(card(page)).toContainText(`1 / ${TOUR_STEPS.length}`);
 
   await page.getByTestId('tour-close').click();
@@ -202,4 +234,47 @@ test('a first visit opens the tour at step 1, once', async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId('tour-start')).toBeVisible();
   await expect(page.getByTestId('tour')).toHaveCount(0);
+});
+
+test('step 0 picks the language and the colour mode', async ({ page }) => {
+  await page.getByTestId('tour-start').click();
+  await atStep(page, 'prefs');
+  await page.getByTestId('tour-theme-dark').click();
+  await expect(page.locator('html')).toHaveClass(/(^| )dark( |$)/);
+  await page.getByTestId('tour-theme-light').click();
+  await expect(page.locator('html')).not.toHaveClass(/(^| )dark( |$)/);
+  await page.getByTestId('tour-lang-en').click();
+  await expect(card(page).locator('#tour-title')).toHaveText('Welcome to EmidNote');
+  await expect(page.getByTestId('tour-lang-en')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('tour-next').click();
+  await expect(card(page).locator('#tour-title')).toHaveText('What is EmidNote?');
+});
+
+test('@mobile a page change: a phone slides the card away and lights the tab, a PC keeps it docked', async ({ page }) => {
+  await page.getByTestId('tour-start').click();
+  await jumpTo(page, 'charts');
+  const narrow = (page.viewportSize()?.width ?? 1280) < 640;
+  const docked = async () => {
+    const [b, vh] = [await card(page).boundingBox(), page.viewportSize()!.height];
+    return !!b && Math.abs(b.y + b.height - (vh - 16)) < 4;
+  };
+  if (!narrow) await expect.poll(docked).toBe(true);
+  await page.keyboard.press('ArrowRight');
+  if (narrow) {
+    const [spot, tab] = [page.locator('.tour-spot'), page.locator('header nav a[href="/transactions"]')];
+    await expect(card(page)).not.toBeInViewport();
+    await expect
+      .poll(async () => {
+        const [s, t] = [await spot.boundingBox(), await tab.boundingBox()];
+        return !!s && !!t && Math.abs(s.y + s.height / 2 - (t.y + t.height / 2)) < 4;
+      })
+      .toBe(true);
+  } else {
+    // No slide on PC (user feedback): the card never leaves its place at the bottom.
+    await expect(card(page)).not.toHaveAttribute('inert');
+    await expect(card(page)).toBeInViewport();
+  }
+  await atStep(page, 'txExcel');
+  await expect(card(page)).toBeInViewport();
+  if (!narrow) await expect.poll(docked).toBe(true);
 });

@@ -21,14 +21,16 @@ export interface TargetState {
 
 /** Long enough for the demo database to seed on a first visit (a few seconds) and the charts to load. */
 const SEEK_MS = 20_000;
-const POLL_MS = 150;
 /** Hand travel (800 ms) plus the press inside the first tap. */
 const TAP_AT_MS = 1_500;
 
-/** Phones: the tour card is a bottom sheet (see TourOverlay), so targets go to the top of the screen, not the middle. */
+/** Phones: narrower layout of the card (see TourOverlay); targets go just below the header on every screen. */
 export const NARROW_QUERY = '(max-width: 639px)';
-/** Room between the sticky header and the target on a phone. */
+/** Room between the sticky header and the target. */
 const NARROW_GAP = 16;
+
+/** The page the last target was found on: a target on a new page is jumped to, not scrolled to. */
+let lastPage = '';
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -39,15 +41,10 @@ function visible(el: Element | null): el is HTMLElement {
 }
 
 /**
- * Scrolls the target into view. Wide screens: the middle. Phones: just below the sticky header, so the bottom sheet
- * covers as little of it as it can (user feedback: on mobile the card sat on top of what it talked about).
+ * Scrolls the target to just below the sticky header, so the card docked at the bottom covers as little of it as it
+ * can (user feedback: the card sat on top of what it talked about).
  */
 function bring(el: HTMLElement, behavior: ScrollBehavior): void {
-  const narrow = typeof matchMedia === 'function' && matchMedia(NARROW_QUERY).matches;
-  if (!narrow) {
-    el.scrollIntoView({ block: 'center', behavior });
-    return;
-  }
   const head = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
   const top = window.scrollY + el.getBoundingClientRect().top - head - NARROW_GAP;
   window.scrollTo({ top: Math.max(0, top), behavior });
@@ -89,7 +86,9 @@ export function useTarget(step: TourStep): TargetState {
     let poll = 0;
     let tapTimer = 0;
     const started = Date.now();
-    const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth';
+    // A new page (user feedback: page changes lagged): it keeps the old page's scroll, so a smooth scroll from there
+    // took up to half a second. The page has just faded in, so a jump goes unseen; within a page it still glides.
+    const glide: ScrollBehavior = reducedMotion() ? 'instant' : 'smooth';
 
     const follow = () => {
       const el = document.querySelector(selector);
@@ -103,7 +102,10 @@ export function useTarget(step: TourStep): TargetState {
     };
 
     const found = (el: HTMLElement, sale: PickedSale | null) => {
-      bring(el, behavior);
+      // Read here, not when the step starts: the tour navigates to the new page only after that.
+      const page = window.location.pathname;
+      bring(el, page === lastPage ? glide : 'instant');
+      lastPage = page;
       setState((s) => ({ ...s, seek: 'found', sale }));
       frame = requestAnimationFrame(follow);
       if (!step.tap) return;
@@ -111,7 +113,7 @@ export function useTarget(step: TourStep): TargetState {
         if (sale) {
           openSale(sale);
           // The card grows downwards as it opens: bring the purchases into view too.
-          window.setTimeout(() => bring(sale.el, behavior), 60);
+          window.setTimeout(() => bring(sale.el, glide), 60);
         }
         setState((s) => ({ ...s, tapped: true }));
       }, TAP_AT_MS);
@@ -132,13 +134,14 @@ export function useTarget(step: TourStep): TargetState {
         setState((s) => ({ ...s, seek: 'missing' }));
         return;
       }
-      poll = window.setTimeout(look, POLL_MS);
+      // Checked every frame, so the target is lit the moment the page draws it.
+      poll = requestAnimationFrame(look);
     };
     look();
 
     return () => {
       cancelAnimationFrame(frame);
-      clearTimeout(poll);
+      cancelAnimationFrame(poll);
       clearTimeout(tapTimer);
       if (step.action === 'openSale') clearPick();
     };

@@ -6,20 +6,23 @@
   box-shadow:
     0 0 0 3px var(--color-primary),
     0 0 0 9999px rgb(0 0 0 / 0.5);
+  transition: box-shadow 300ms;
+  pointer-events: none;
+}
+
+/* Only while moving to a new stop: following a scrolling page has no transition, so it never trails behind. */
+.tour-spot[data-glide] {
   transition:
     top 450ms cubic-bezier(0.22, 1, 0.36, 1),
     left 450ms cubic-bezier(0.22, 1, 0.36, 1),
     width 450ms cubic-bezier(0.22, 1, 0.36, 1),
     height 450ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 300ms;
-  pointer-events: none;
 }
 
-/* Phones: the card is a bottom sheet; extra room at the page's end lets its last buttons scroll up above it. */
-@media (max-width: 639px) {
-  html[data-touring] body {
-    padding-bottom: 60dvh;
-  }
+/* The card is docked at the bottom: extra room at the page's end lets its last buttons scroll up above it. */
+html[data-touring] body {
+  padding-bottom: 60dvh;
 }
 
 /* No target: shrunk to the middle, the dim stays and the ring fades. */
@@ -36,10 +39,15 @@
   width: 44px;
   height: 44px;
   pointer-events: none;
+  transition: opacity 300ms;
+  will-change: transform;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
+}
+
+.tour-hand[data-glide] {
   transition:
     transform 800ms cubic-bezier(0.45, 0, 0.2, 1),
     opacity 300ms;
-  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
 }
 
 .tour-hand svg {

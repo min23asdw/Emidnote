@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
 import { NeedsDocuments } from './NeedsDocuments';
@@ -7,21 +7,36 @@ import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
 import { ChartLoader } from '@/components/ChartLoader';
 import * as load from './routeLoaders';
+import type { PageLoader } from './routeLoaders';
 
 /**
  * Routes other than the Dashboard load on first visit, so the first paint doesn't parse the table, review, import
  * and backup code (TanStack Table, zod, …). They are also fetched ahead of time (routeLoaders.ts: when idle, and on
  * hover or touch of a nav link), and everything is precached by the service worker, so it works offline.
  */
-const ImportPage = lazy(() => load.loadImport().then((m) => ({ default: m.ImportPage })));
-const TransactionsPage = lazy(() => load.loadTransactions().then((m) => ({ default: m.TransactionsPage })));
-const ReviewPage = lazy(() => load.loadReview().then((m) => ({ default: m.ReviewPage })));
-const TaxPage = lazy(() => load.loadTax().then((m) => ({ default: m.TaxPage })));
-const GmailGuidePage = lazy(() => load.loadGmailGuide().then((m) => ({ default: m.GmailGuidePage })));
-const OutlookGuidePage = lazy(() => load.loadOutlookGuide().then((m) => ({ default: m.OutlookGuidePage })));
-const ExperimentalPage = lazy(() => load.loadExperimental().then((m) => ({ default: m.ExperimentalPage })));
-const LegalPage = lazy(() => load.loadLegal().then((m) => ({ default: m.LegalPage })));
-const SettingsPage = lazy(() => load.loadSettings().then((m) => ({ default: m.SettingsPage })));
+/**
+ * A lazy page that shows at once when its code was already fetched (ahead of time, or by an earlier visit). React reads
+ * a thenable that resolves on the spot without suspending; a real promise always suspended the first render, and React
+ * held that page back for about 300 ms (user feedback: the tour's switch to Experimental lagged).
+ */
+function lazyPage<M>(loader: PageLoader<M>, pick: (m: M) => ComponentType) {
+  return lazy(() => {
+    const m = loader.loaded();
+    if (!m) return loader().then((mod) => ({ default: pick(mod) }));
+    const ready = { default: pick(m) };
+    return { then: (ok: (v: typeof ready) => unknown) => ok(ready) } as unknown as Promise<typeof ready>;
+  });
+}
+
+const ImportPage = lazyPage(load.loadImport, (m) => m.ImportPage);
+const TransactionsPage = lazyPage(load.loadTransactions, (m) => m.TransactionsPage);
+const ReviewPage = lazyPage(load.loadReview, (m) => m.ReviewPage);
+const TaxPage = lazyPage(load.loadTax, (m) => m.TaxPage);
+const GmailGuidePage = lazyPage(load.loadGmailGuide, (m) => m.GmailGuidePage);
+const OutlookGuidePage = lazyPage(load.loadOutlookGuide, (m) => m.OutlookGuidePage);
+const ExperimentalPage = lazyPage(load.loadExperimental, (m) => m.ExperimentalPage);
+const LegalPage = lazyPage(load.loadLegal, (m) => m.LegalPage);
+const SettingsPage = lazyPage(load.loadSettings, (m) => m.SettingsPage);
 
 const page = (node: ReactNode) => <Suspense fallback={<ChartLoader />}>{node}</Suspense>;
 
