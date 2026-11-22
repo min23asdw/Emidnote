@@ -24,6 +24,9 @@ export type PerfStatus =
       /** Epoch ms when the per-minute quota frees a slot; null while not waiting. */
       waitUntil: number | null;
       trail: TrailItem[];
+      /** Drawn from the series in hand so far (prices still to come are valued at own trade prices); null until
+       * the first draw. No analytics: risk figures over flat placeholder prices would read too calm. */
+      preview: PerfResult | null;
     }
   | {
       kind: 'ready';
@@ -50,6 +53,9 @@ export type PerfStatus =
 type PerfErrorKind = 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'UNKNOWN';
 
 let status: PerfStatus = { kind: 'idle' };
+/** What the page last drew, kept through a cancel or an error so the charts stay up. */
+let shownResult: PerfResult | null = null;
+let shownReady: { result: PerfResult; analytics: PerfAnalytics } | null = null;
 let controller: AbortController | null = null;
 const listeners = new Set<() => void>();
 
@@ -60,6 +66,10 @@ export const setController = (c: AbortController | null): void => {
 
 export function setPerfStatus(next: PerfStatus): void {
   status = next;
+  if (next.kind === 'ready') {
+    shownResult = next.result;
+    shownReady = next.result && next.analytics ? { result: next.result, analytics: next.analytics } : null;
+  } else if (next.kind === 'loading' && next.preview) shownResult = next.preview;
   for (const l of listeners) l();
 }
 
@@ -78,6 +88,16 @@ export function onPerfStatus(listener: (s: PerfStatus) => void): () => void {
 export const usePerfJob = (): PerfStatus => useSyncExternalStore(subscribe, () => status);
 export const perfJobStatus = (): PerfStatus => status;
 
+export interface LastDrawn {
+  /** The latest performance drawn: the finished one, or a preview while a fetch runs. */
+  result: PerfResult | null;
+  /** The latest finished run's result with its analytics (they belong together: drawn from the same series). */
+  ready: { result: PerfResult; analytics: PerfAnalytics } | null;
+}
+
+/** What was last drawn; it changes only together with the status, so reading it while rendering is safe. */
+export const lastDrawn = (): LastDrawn => ({ result: shownResult, ready: shownReady });
+
 /** The Experimental page has shown the result (the layout pill stops offering it). */
 export function markPerfSeen(): void {
   if (status.kind === 'ready' && !status.seen) setPerfStatus({ ...status, seen: true });
@@ -87,4 +107,16 @@ export function cancelPerfJob(): void {
   controller?.abort();
   controller = null;
   setPerfStatus({ kind: 'idle' });
+}
+
+/** Forget what was drawn (the status is left to the caller). */
+export function forgetDrawn(): void {
+  shownResult = null;
+  shownReady = null;
+}
+
+/** Stop and forget what was drawn: the prices it came from were deleted. */
+export function resetPerfJob(): void {
+  forgetDrawn();
+  cancelPerfJob();
 }

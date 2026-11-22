@@ -23,9 +23,18 @@ import {
   type BulkWant,
 } from './massive';
 import { chooseBulkFirsts } from './bulkPlan';
-import { getController, setController, setPerfStatus as set, type TrailItem } from './perfJobStore';
+import { forgetDrawn, getController, setController, setPerfStatus as set, type TrailItem } from './perfJobStore';
 
-export { cancelPerfJob, markPerfSeen, onPerfStatus, perfJobStatus, usePerfJob, type PerfStatus } from './perfJobStore';
+export {
+  cancelPerfJob,
+  lastDrawn,
+  markPerfSeen,
+  onPerfStatus,
+  perfJobStatus,
+  resetPerfJob,
+  usePerfJob,
+  type PerfStatus,
+} from './perfJobStore';
 
 /**
  * The price fetch as one app-wide job: it lives in this module, not in the page, so it keeps going while the user
@@ -37,6 +46,8 @@ export const BENCHMARKS = ['QQQ', 'SPY', 'GLD'] as const;
 export const FX_SYMBOL = 'USD/THB';
 /** How many finished symbols the progress view keeps for its chip trail. */
 const TRAIL = 14;
+/** Fewest ms between preview redraws: a grouped Massive week lands many tickers at once. */
+export const PREVIEW_EVERY_MS = 1500;
 
 export interface PerfLedger {
   trades: PerfTrade[];
@@ -116,6 +127,26 @@ function firstWeeks(ledger: PerfLedger): Map<string, ISODate> {
   return new Map([...first].map(([s, d]) => [s, mondayOf(d)]));
 }
 
+/**
+ * Fetch order of the holdings: those still held today first (they make up the value now, the charts' right edge),
+ * then the ones sold out; each group by USD spent buying it, most first (ties by name).
+ */
+function fetchOrder(
+  ledger: PerfLedger,
+  symbols: readonly string[],
+  until: ReadonlyMap<string, ISODate>,
+  today: ISODate,
+) {
+  const spent = new Map<string, number>();
+  for (const t of ledger.trades) {
+    if (t.type === 'BUY') spent.set(t.symbol, (spent.get(t.symbol) ?? 0) + Math.abs(t.flowUSD));
+  }
+  const sold = (s: string) => (until.get(s) === today ? 0 : 1);
+  return [...symbols].sort(
+    (x, y) => sold(x) - sold(y) || (spent.get(y) ?? 0) - (spent.get(x) ?? 0) || x.localeCompare(y),
+  );
+}
+
 const earlier = (a: ISODate, b: ISODate): ISODate => (a < b ? a : b);
 
 /** Every series the result needs, each with what the store still lacks. */
@@ -124,10 +155,12 @@ async function planJobs(ledger: PerfLedger, symbols: string[], today: ISODate): 
   const own = firstWeeks(ledger);
   const until = heldUntil(ledger, today);
   const exchanges = exchangesOf(ledger.trades);
+  // Fetch order shapes the preview: QQQ for the comparison line, then what is held today, biggest first. A held benchmark comes
+  // twice; its raw series (the holding's, after) is the one kept in hand.
   const wanted: Omit<PriceJob, 'pending'>[] = [
     { symbol: FX_SYMBOL, adjust: 'none', from, needUntil: today, primary: true },
     ...BENCHMARKS.map((symbol) => ({ symbol, adjust: 'splits' as const, from, needUntil: today, primary: true })),
-    ...symbols.flatMap((symbol) =>
+    ...fetchOrder(ledger, symbols, until, today).flatMap((symbol) =>
       (exchanges.get(symbol) ?? [undefined]).map((exchange, i) => ({
         symbol,
         adjust: 'none' as const,
@@ -206,13 +239,26 @@ function progressView(visible: () => boolean, initialTotal: number) {
   let total = initialTotal;
   let done = 0;
   let trail: TrailItem[] = [];
+  let current = '';
+  let waitUntil: number | null = null;
+  let preview: PerfResult | null = null;
+  const emit = () => {
+    if (visible()) set({ kind: 'loading', done, total, current, waitUntil, trail, preview });
+  };
   return {
     done: () => done,
     addTotal(n: number) {
       total += n;
     },
-    show(current: string, waitUntil: number | null = null) {
-      if (visible()) set({ kind: 'loading', done, total, current, waitUntil, trail });
+    show(symbol: string, until: number | null = null) {
+      current = symbol;
+      waitUntil = until;
+      emit();
+    },
+    /** A new draw of the series in hand, shown with the current progress. */
+    preview(result: PerfResult | null) {
+      preview = result;
+      emit();
     },
     finish(item: TrailItem) {
       done++;
@@ -222,6 +268,32 @@ function progressView(visible: () => boolean, initialTotal: number) {
 }
 
 type Progress = ReturnType<typeof progressView>;
+
+/**
+ * Calls `run` at most once per `everyMs`, the last call always landing (trailing): series arrive one by one from
+ * Twelve Data and in a burst from Massive. `stop` drops a redraw still waiting.
+ */
+function throttled(run: () => void, everyMs: number): { request: () => void; stop: () => void } {
+  let last = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return {
+    request() {
+      if (timer) return;
+      timer = setTimeout(
+        () => {
+          timer = null;
+          last = Date.now();
+          run();
+        },
+        Math.max(0, last + everyMs - Date.now()),
+      );
+    },
+    stop() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+    },
+  };
+}
 
 interface BulkOutcome {
   rows: Map<string, WeeklyRows>;
@@ -309,6 +381,7 @@ export async function startPerfJob(
   let ahead: { pending: number; eta: number } | undefined;
   let requests = 0;
   let bulkError: BulkErrorKind | null = null;
+  let redraw: ReturnType<typeof throttled> | null = null;
   const closes = (job: PriceJob, view?: Progress) =>
     weeklyCloses(job.symbol, {
       apiKey,
@@ -339,10 +412,16 @@ export async function startPerfJob(
       const bulked = (j: PriceJob) => j.primary && inBulk.has(j.symbol);
       const twelveOnly = pending.filter((j) => !bulked(j));
       const view = progressView(mine, bulkCalls + twelveOnly.length);
+      // Charts from the first click: what the store holds (or own trade prices alone), redrawn as series arrive.
+      view.preview(performanceOf(ledger, symbols, got, today));
+      redraw = throttled(() => {
+        if (mine()) view.preview(performanceOf(ledger, symbols, got, today));
+      }, PREVIEW_EVERY_MS);
       const twelve = async (list: readonly PriceJob[]) => {
         for (const job of list) {
           view.show(job.symbol);
           view.finish({ symbol: job.symbol, source: await read(job, () => closes(job, view), got, tickerOnly) });
+          redraw?.request();
         }
       };
       const [bulk] = await Promise.all([
@@ -354,12 +433,14 @@ export async function startPerfJob(
       requests += bulk.requests;
       bulkError = bulk.error;
       for (const [symbol, rows] of bulk.rows) got.set(symbol, rows);
+      if (bulk.rows.size) redraw?.request();
       const rest = pending.filter((j) => bulked(j) && !bulk.rows.has(j.symbol));
       // The grouped estimate becomes the requests actually sent, plus the tickers left over.
       view.addTotal(bulk.requests - bulkCalls + rest.length);
       await twelve(rest);
     }
   } catch (e) {
+    redraw?.stop();
     if (ctl.signal.aborted || !mine()) return;
     setController(null);
     // Stop the other provider's requests still in flight.
@@ -371,9 +452,15 @@ export async function startPerfJob(
     );
     return;
   }
+  redraw?.stop();
   if (!mine()) return;
   setController(null);
-  if (storedOnly && got.size === 0) return;
+  if (storedOnly && got.size === 0) {
+    // Nothing stored for these trades: an older ledger's charts must not stay up.
+    forgetDrawn();
+    set({ kind: 'idle' });
+    return;
+  }
   const left = storedOnly ? (ahead?.pending ?? 0) : 0;
   set({
     kind: 'ready',
@@ -396,8 +483,20 @@ export function draw(
   got: ReadonlyMap<string, WeeklyRows>,
   today: ISODate,
 ): { result: PerfResult | null; analytics: PerfAnalytics | null } {
+  const result = performanceOf(ledger, symbols, got, today);
+  const analytics = result ? perfAnalytics({ trades: ledger.trades, splits: ledger.splits, result }) : null;
+  return { result, analytics };
+}
+
+/** Weekly performance alone (the preview while fetching); a series not in hand is valued at own trade prices. */
+function performanceOf(
+  ledger: PerfLedger,
+  symbols: string[],
+  got: ReadonlyMap<string, WeeklyRows>,
+  today: ISODate,
+): PerfResult | null {
   const fx = got.get(FX_SYMBOL);
-  const result = weeklyPerformance({
+  return weeklyPerformance({
     trades: ledger.trades,
     splits: ledger.splits,
     prices: new Map(symbols.filter((s) => got.has(s)).map((s) => [s, toMap(got.get(s)!)])),
@@ -405,6 +504,4 @@ export function draw(
     benchmarks: new Map(BENCHMARKS.filter((s) => got.has(s)).map((s) => [s, toMap(got.get(s)!)])),
     until: mondayOf(today),
   });
-  const analytics = result ? perfAnalytics({ trades: ledger.trades, splits: ledger.splits, result }) : null;
-  return { result, analytics };
 }

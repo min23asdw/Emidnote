@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useSearchParams } from 'react-router';
@@ -14,7 +14,7 @@ import { readApiKey, readConsent, TWELVE_DATA_ORIGIN } from './twelveData';
 import { readMassiveKey } from './massive';
 import { shouldAutoUpdate } from './autoUpdate';
 import { usePerfLedger } from './usePerformance';
-import { cancelPerfJob, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
+import { cancelPerfJob, lastDrawn, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
 import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
 import { ExperimentalTiles } from './ExperimentalTiles';
@@ -74,14 +74,35 @@ export function ExperimentalPage() {
   };
   const colors = useLiveQuery(async () => resolveColors(await readColorStore(getRealDb()))) ?? NO_COLORS;
   const loading = status.kind === 'loading';
-  const chart = sample
-    ? samplePerf?.result
-      ? { r: samplePerf.result, theme, locale, phone, colors: samplePerf.colors }
-      : null
-    : status.kind === 'ready' && status.result
-      ? { r: status.result, theme, locale, phone, colors }
-      : null;
-  const analytics = sample ? (samplePerf?.analytics ?? null) : status.kind === 'ready' ? status.analytics : null;
+  // Outside a finished run (fetching, cancelled, failed) the charts keep what was last drawn: the live preview while
+  // fetching. Analytics stay with the run they came from, recomputed only once every price is in.
+  const drawn = status.kind === 'ready' ? null : lastDrawn();
+  const shown = sample
+    ? samplePerf?.result && samplePerf.analytics
+      ? { result: samplePerf.result, ready: { result: samplePerf.result, analytics: samplePerf.analytics } }
+      : { result: samplePerf?.result ?? null, ready: null }
+    : status.kind === 'ready'
+      ? {
+          result: status.result,
+          ready: status.result && status.analytics ? { result: status.result, analytics: status.analytics } : null,
+        }
+      : drawn!;
+  const lookColors = sample ? (samplePerf?.colors ?? NO_COLORS) : colors;
+  const shownResult = shown.result;
+  const readyResult = shown.ready?.result ?? null;
+  const readyAnalytics = shown.ready?.analytics ?? null;
+  // Stable between renders that only changed the progress: a new object would redraw every chart on each emission.
+  const chart = useMemo(
+    () => (shownResult ? { r: shownResult, theme, locale, phone, colors: lookColors } : null),
+    [shownResult, theme, locale, phone, lookColors],
+  );
+  const analytics = useMemo(
+    () =>
+      readyResult && readyAnalytics
+        ? { a: readyAnalytics, chart: { r: readyResult, theme, locale, phone, colors: lookColors } }
+        : null,
+    [readyResult, readyAnalytics, theme, locale, phone, lookColors],
+  );
 
   return (
     <div className="space-y-4" data-mask-text>
@@ -126,7 +147,7 @@ export function ExperimentalPage() {
 
       {chart && (
         <>
-          {!sample && chart.r.ownPriceOnly.length > 0 && (
+          {!sample && !loading && chart.r.ownPriceOnly.length > 0 && (
             // Folded: with many tickers unpriced the list was a wall of text above the charts on a phone.
             <details className="text-sm text-muted-foreground" data-testid="exp-own-price">
               <summary className="cursor-pointer">
@@ -135,7 +156,12 @@ export function ExperimentalPage() {
               <p className="mt-1">{t('exp.ownPrice', { symbols: chart.r.ownPriceOnly.join(', ') })}</p>
             </details>
           )}
-          <ExperimentalTiles chart={chart} analytics={analytics} />
+          {loading && (
+            <p className="text-sm text-muted-foreground" role="status" data-testid="exp-preview-note">
+              {t(analytics ? 'exp.preview.stale' : 'exp.preview.wait', { done: status.done, total: status.total })}
+            </p>
+          )}
+          <ExperimentalTiles chart={chart} analytics={analytics} waiting={loading && !analytics} />
         </>
       )}
     </div>

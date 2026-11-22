@@ -31,7 +31,7 @@ describe('auto update on arrival', () => {
     ['just fetched (not from the store)', ready({ fromStore: false }), keys],
     [
       'a fetch running',
-      { kind: 'loading', done: 0, total: 1, current: '', waitUntil: null, trail: [] } as PerfStatus,
+      { kind: 'loading', done: 0, total: 1, current: '', waitUntil: null, trail: [], preview: null } as PerfStatus,
       keys,
     ],
     ['after an error', { kind: 'error', error: 'LIMIT', message: '' } as PerfStatus, keys],

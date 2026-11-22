@@ -131,6 +131,14 @@ describe('startPerfJob update run', () => {
     expect(done.kind === 'ready' && done.requests).toBe(5);
   });
 
+  it('a first fetch asks for tickers still held before the ones sold out', async () => {
+    const m = await load();
+    await m.startPerfJob(ledger, 'k', TODAY);
+    // Same amount spent on both: by name GONE would come first.
+    expect(asked.indexOf('HELD')).toBeLessThan(asked.indexOf('GONE'));
+    expect(asked.indexOf('QQQ')).toBeLessThan(asked.indexOf('HELD'));
+  });
+
   it('drawing from the store reports how many tickers an update would ask for', async () => {
     const m = await load();
     await m.startPerfJob(ledger, 'k', '2026-11-06');
@@ -140,6 +148,77 @@ describe('startPerfJob update run', () => {
     expect(asked).toHaveLength(0);
     const s = n.perfJobStatus();
     expect(s.kind === 'ready' && s.pending).toBe(5);
+  });
+});
+
+describe('storedOnly with nothing stored', () => {
+  it('drops the charts of an older ledger instead of leaving them up', async () => {
+    const m = await load();
+    await m.clearPrices();
+    m.setPerfStatus({ kind: 'idle' });
+    // An earlier run drew something (as a ready status would).
+    const drawn = { weeks: ['2026-01-05'] } as unknown as import('@/domain/performance').PerfResult;
+    m.setPerfStatus({ kind: 'loading', done: 0, total: 1, current: '', waitUntil: null, trail: [], preview: drawn });
+    expect(m.lastDrawn().result).toBe(drawn);
+    const ledger: PerfLedger = { trades: [trade('2026-01-05', 'NEWT', 'BUY', 5)], splits: [] };
+    await m.startPerfJob(ledger, '', TODAY, { storedOnly: true });
+    expect(m.perfJobStatus().kind).toBe('idle');
+    expect(m.lastDrawn().result).toBeNull();
+  });
+});
+
+describe('startPerfJob preview while fetching', () => {
+  const asked: string[] = [];
+  const ledger: PerfLedger = { trades: [trade('2026-01-05', 'HELD', 'BUY', 5)], splits: [] };
+
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    const { clearPrices } = await load();
+    await clearPrices();
+  });
+
+  it('draws before the first request, redraws as series arrive, and ends with every price in', async () => {
+    asked.length = 0;
+    const inner = fakeFetch(asked);
+    let previews = 0;
+    let release!: () => void;
+    const redrawn = new Promise<void>((r) => (release = r));
+    let askedAtFirstPreview = -1;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: URL) => {
+        // HELD waits until a redraw has shown the series before it: the chart grows while the fetch runs.
+        if (url.searchParams.get('symbol') === 'HELD') await redrawn;
+        return inner(url);
+      }),
+    );
+    const m = await load();
+    const stalePreviews: boolean[] = [];
+    const stop = m.onPerfStatus((s) => {
+      if (s.kind !== 'loading' || !s.preview) return;
+      if (askedAtFirstPreview < 0) askedAtFirstPreview = asked.length;
+      if (++previews >= 2) release();
+      stalePreviews.push(s.preview.ownPriceOnly.includes('HELD'));
+    });
+    await m.startPerfJob(ledger, 'k', TODAY);
+    stop();
+    expect(askedAtFirstPreview).toBe(0);
+    expect(previews).toBeGreaterThanOrEqual(2);
+    // Every preview drawn before HELD came valued it at its own trade price.
+    expect(stalePreviews.every(Boolean)).toBe(true);
+    const done = m.perfJobStatus();
+    expect(done.kind === 'ready' && done.result?.ownPriceOnly).toEqual([]);
+  });
+
+  it('a cancel keeps the last drawn charts', async () => {
+    vi.stubGlobal('fetch', fakeFetch(asked));
+    const m = await load();
+    await m.startPerfJob(ledger, 'k', TODAY);
+    const before = m.lastDrawn();
+    expect(before.ready).not.toBeNull();
+    m.cancelPerfJob();
+    expect(m.perfJobStatus().kind).toBe('idle');
+    expect(m.lastDrawn()).toEqual(before);
   });
 });
 

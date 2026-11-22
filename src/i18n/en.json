@@ -1296,6 +1296,11 @@
     "progress": "{{done}}/{{total}} fetched · fetching {{symbol}}",
     "waiting": "waiting {{s}} s for the rate limit",
     "noTrades": "No offshore trades yet",
+    "preview": {
+      "wait": "Fetching prices {{done}}/{{total}}: the charts fill in as prices arrive; tickers not in yet use your last trade price. Analytics appear once every price is in.",
+      "stale": "Fetching prices {{done}}/{{total}}: the charts fill in as prices arrive. Analytics are from the last finished run until every price is in.",
+      "tile": "Waiting for prices"
+    },
     "ownPriceSummary": "{{count}} tickers have no market price; valued at your last trade price",
     "ownPrice": "No market price for {{symbols}} (delisted, renamed or paid plan only), so they use your last trade price",
     "error": {

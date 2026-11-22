@@ -37,7 +37,7 @@ export const timeAxis = (theme: ChartTheme) => ({ type: 'time', ...axisStyle(the
 /** TWR of the portfolio vs the price return (in THB) of QQQ, SPY and gold. */
 export function TwrChart({ r, theme, locale, phone }: ChartProps) {
   const { t } = useTranslation();
-  const bench = BENCH_COLOR(theme);
+  const bench = useMemo(() => BENCH_COLOR(theme), [theme]);
   const option = useMemo(
     () => ({
       tooltip: {
@@ -93,7 +93,7 @@ export function TwrChart({ r, theme, locale, phone }: ChartProps) {
 /** Money put in vs portfolio value vs the same flows put into each benchmark (shadow portfolios). */
 export function EquityChart({ r, theme, locale, phone }: ChartProps) {
   const { t } = useTranslation();
-  const bench = BENCH_COLOR(theme);
+  const bench = useMemo(() => BENCH_COLOR(theme), [theme]);
   const option = useMemo(
     () => ({
       tooltip: {

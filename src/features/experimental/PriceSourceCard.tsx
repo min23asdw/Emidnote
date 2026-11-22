@@ -10,7 +10,7 @@ import { formatDate } from '@/lib/formatDate';
 import { clearPriceCache, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
 import { readMassiveKey, writeMassiveKey } from './massive';
 import { countPrices } from './priceStore';
-import { cancelPerfJob, startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
+import { resetPerfJob, startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
 
 interface PriceSourceCardProps {
   status: PerfStatus;
@@ -60,7 +60,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale, onSetti
   const clear = async () => {
     setConfirmClear(false);
     await clearPriceCache();
-    cancelPerfJob();
+    resetPerfJob();
   };
   // The prices took many minutes of rate-limited requests to fetch: deleting them asks first.
   const clearButton = (
