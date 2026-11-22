@@ -1,3 +1,4 @@
+import { ThaiDividendSection } from './ThaiDividends';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -285,6 +286,7 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
       >
         <DividendList data={data} />
         <CreditCard result={result} />
+        <ThaiDividendSection data={data} result={result} />
       </Step>
     </section>
   );

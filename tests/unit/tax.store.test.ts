@@ -10,6 +10,8 @@ import {
   saveMovement,
   saveTaxSettings,
   saveTaxYear,
+  saveThaiDividend,
+  deleteThaiDividend,
   TAX_SETTINGS_KEY,
   TaxInputError,
   updateTaxSettings,
@@ -240,5 +242,29 @@ describe('tax store', () => {
       value: { manual: { ok: { GAIN: '5' }, bad: { GAIN: 'x' } }, unmatchedCostUSD: { u: '3', v: '-1' } },
     });
     expect(await readTaxSettings(db)).toMatchObject({ manual: { ok: { GAIN: '5' } }, unmatchedCostUSD: { u: '3' } });
+  });
+
+  it('Thai dividends: symbol upper-cased, positive gross, WHT within gross, valid date and rate', async () => {
+    const ok = {
+      id: 't1',
+      symbol: 'ptt',
+      payDate: '2025-05-10',
+      grossTHB: '10000',
+      whtTHB: '1000',
+      creditRate: '20' as const,
+    };
+    await saveThaiDividend(db, { ...ok, source: 'MANUAL' });
+    expect(await db.thaiDividends.get('t1')).toMatchObject({ symbol: 'PTT', grossTHB: '10000', creditRate: '20' });
+    const bad = (over: object) => saveThaiDividend(db, { ...ok, source: 'MANUAL', ...over });
+    await expect(bad({ grossTHB: '0' })).rejects.toThrow(TaxInputError);
+    await expect(bad({ grossTHB: '-5' })).rejects.toThrow(TaxInputError);
+    await expect(bad({ whtTHB: '10001' })).rejects.toThrow(/whtTHB/);
+    await expect(bad({ payDate: '2025-13-40' })).rejects.toThrow(/payDate/);
+    await expect(bad({ creditRate: '99' })).rejects.toThrow(TaxInputError);
+    expect((await readTaxRecords(db)).thaiDividends).toHaveLength(1);
+    await saveTaxYear(db, { year: 2025, otherIncome: [], deductions: [], thaiDividendOption: 'INCLUDE' });
+    expect((await readTaxRecords(db)).taxYears[0]?.thaiDividendOption).toBe('INCLUDE');
+    await deleteThaiDividend(db, 't1');
+    expect(await db.thaiDividends.count()).toBe(0);
   });
 });

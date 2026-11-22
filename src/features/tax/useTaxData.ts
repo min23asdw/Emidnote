@@ -4,7 +4,7 @@ import { getDb, type EmidDB } from '@/db/dexie';
 import { vaultKeys } from '@/db/vault';
 import type { DecStr, ISODate } from '@/domain/types';
 import { todayBangkok } from '@/domain/tax/w8ben';
-import type { CashMovement, Dividend, TaxSettings, TaxYear } from '@/domain/tax/types';
+import type { CashMovement, Dividend, TaxSettings, TaxYear, ThaiDividend } from '@/domain/tax/types';
 import type { TaxFromWorker, TaxPackRequest, TaxToWorker, TaxView } from '@/workers/taxProtocol';
 import { readFxByDate, readTaxRecords, readTaxSettings } from './taxStore';
 import { readDataRev } from '@/db/dataRev';
@@ -14,6 +14,7 @@ import { useTaxSession } from './taxSession';
 export interface TaxRaw {
   movements: CashMovement[];
   dividends: Dividend[];
+  thaiDividends: ThaiDividend[];
   taxYears: TaxYear[];
   settings: TaxSettings;
   fx: Map<ISODate, DecStr>;
@@ -102,11 +103,11 @@ async function readRaw(db: EmidDB): Promise<RawRead> {
 }
 
 function sourceOf(raw: RawRead, draftTwoYear: boolean, today: ISODate): TaxData['source'] {
-  const { movements, dividends, taxYears, settings, fx } = raw.raw;
+  const { movements, dividends, thaiDividends, taxYears, settings, fx } = raw.raw;
   return {
     db: raw.db,
     version: raw.version,
-    input: { movements, dividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
+    input: { movements, dividends, thaiDividends, taxYears, settings, fxByDate: fx, draftTwoYear, today },
   };
 }
 

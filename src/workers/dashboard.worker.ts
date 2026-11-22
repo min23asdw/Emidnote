@@ -8,6 +8,7 @@ import type { Dividend } from '@/domain/tax/types';
 import { cachedTaxDigest, dashboardTaxDigest, type TaxRecordsInput } from './dashboardTax';
 import { buildDashboard, type DashboardModel } from '@/features/dashboard/model';
 import type { MarketPrices, MarketSeries } from '@/features/dashboard/pnlModel';
+import { exchangeParam, seriesKey } from '@/features/experimental/priceKey';
 import { readSeriesMany } from '@/features/experimental/priceStore';
 import { sampleDividends, sampleMarket, sampleTransactions } from '@/features/dashboard/sample';
 import { sampleStatements, type SampleStatement } from '@/features/dashboard/sampleStatements';
@@ -69,6 +70,7 @@ async function readTax(): Promise<TaxRecordsInput> {
   return {
     movements: records.movements,
     dividends: records.dividends,
+    thaiDividends: records.thaiDividends,
     taxYears: records.taxYears,
     settings,
     fxByDate,
@@ -160,7 +162,7 @@ function extraOf(snap: Snapshot, market: Transaction['market'], today: string) {
 }
 
 // Keys as the Experimental page saves them (twelveData's seriesKey, perfJob's FX_SYMBOL): raw closes, no adjustment.
-const rawKey = (symbol: string) => `${symbol}|none`;
+const rawKey = (symbol: string) => seriesKey(symbol, 'none');
 const FX_KEY = rawKey('USD/THB');
 
 /**
@@ -170,20 +172,28 @@ const FX_KEY = rawKey('USD/THB');
  */
 async function marketPrices(snap: Snapshot): Promise<MarketPrices | undefined> {
   const symbols = new Set<string>();
-  for (const t of snap.transactions) if (t.market === 'OFFSHORE' && t.symbol) symbols.add(t.symbol);
+  // The exchange of a ticker's newest trade: its series was fetched under that exchange (else ticker alone).
+  const exchange = new Map<string, { date: string; ex: string }>();
+  for (const t of snap.transactions) {
+    if (t.market !== 'OFFSHORE' || !t.symbol) continue;
+    symbols.add(t.symbol);
+    const ex = exchangeParam(t.exchangeMic);
+    if (ex && t.tradeDate >= (exchange.get(t.symbol)?.date ?? '')) exchange.set(t.symbol, { date: t.tradeDate, ex });
+  }
   for (const d of snap.docs) for (const h of d.statement?.holdings ?? []) symbols.add(h.symbol);
   if (symbols.size === 0) return undefined;
   const list = [...symbols];
-  const rows = await readSeriesMany([...list.map(rawKey), FX_KEY]);
+  const exKey = (s: string) => seriesKey(s, 'none', exchange.get(s)?.ex);
+  const rows = await readSeriesMany([...list.map(exKey), ...list.map(rawKey), FX_KEY]);
   const usable = (r: (typeof rows)[number]): MarketSeries | undefined =>
     r && !r.missing && r.rows.length > 0 ? { rows: r.rows, fetchedOn: r.fetchedOn } : undefined;
   const stocks: Record<string, MarketSeries> = {};
   list.forEach((s, i) => {
-    const u = usable(rows[i]);
+    const u = usable(rows[i]) ?? usable(rows[list.length + i]);
     if (u) stocks[s] = u;
   });
   if (Object.keys(stocks).length === 0) return undefined;
-  const fx = usable(rows[list.length]);
+  const fx = usable(rows[list.length * 2]);
   return fx ? { stocks, fx } : { stocks };
 }
 

@@ -5,7 +5,7 @@ import { yieldToUi } from '@/lib/yieldToUi';
 import { VAULT_KEY } from './encryption';
 import { sha256Hex } from '@/lib/hash';
 import { decryptBytes, encryptBytes, isEncrypted, isReadableHeader, PassphraseError } from './crypto';
-import { DB_VERSION, SCHEMA_V2, type EmidDB } from './dexie';
+import { DB_VERSION, SCHEMA_V3, type EmidDB } from './dexie';
 import { reconcileLedger } from './repository';
 
 /**
@@ -15,7 +15,7 @@ import { reconcileLedger } from './repository';
  */
 
 const BACKUP_FORMAT = 'emidnote-backup';
-export const TABLES = Object.keys(SCHEMA_V2) as (keyof typeof SCHEMA_V2)[];
+export const TABLES = Object.keys(SCHEMA_V3) as (keyof typeof SCHEMA_V3)[];
 export type TableName = (typeof TABLES)[number];
 type Row = Record<string, unknown>;
 
@@ -180,6 +180,7 @@ const KEYS: Partial<Record<TableName, [string, 'string' | 'number'][]>> = {
     ['symbol', 'string'],
   ],
   dividends: [['id', 'string']],
+  thaiDividends: [['id', 'string']],
   cash: [['id', 'string']],
   fx: [
     ['pair', 'string'],
@@ -205,6 +206,7 @@ const backupSchema = z.object({
     kv: z.array(z.looseObject({ key: z.string() })).default([]),
     holdingsSnapshots: keyedRows.default([]),
     dividends: keyedRows.default([]),
+    thaiDividends: keyedRows.default([]),
     cash: keyedRows.default([]),
     fx: keyedRows.default([]),
     lots: keyedRows.default([]),

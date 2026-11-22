@@ -11,7 +11,14 @@ import { dividendsFromStatements, type StatementDividends, type StatementPoint }
 import { allocate, comparePolicies, RESIDENT_DAYS, type AllocatorResult, type YearForeign } from './allocator';
 import { taxTable } from './brackets';
 import { baseNetUnfloored, computeTax, NO_FOREIGN, type TaxComputation } from './income';
-import type { CashMovement, Dividend, PoolKind, TaxSettings, TaxYear } from './types';
+import type { CashMovement, Dividend, PoolKind, TaxSettings, TaxYear, ThaiDividend } from './types';
+import {
+  compareThaiOptions,
+  thaiYearResult,
+  thaiYearTotals,
+  withThaiIncome,
+  type ThaiYearResult,
+} from './thaiDividends';
 
 /** Everything the Tax page shows, from stored records, in one pure call (spec §7). */
 
@@ -20,6 +27,8 @@ export interface TaxModelInput {
   movements: readonly CashMovement[];
   /** Dividends entered by hand. */
   dividends: readonly Dividend[];
+  /** Dividends from Thai companies, entered by hand (taxed in the year paid, never through the allocator). */
+  thaiDividends?: readonly ThaiDividend[];
   /** M6: monthly statement summaries; their running dividend total fills in what was not entered by hand. */
   statements?: readonly StatementPoint[];
   /** M9: KKP deposit statements (Dime! Save / FCD); their cash movements are derived here. */
@@ -37,6 +46,8 @@ export interface TaxYearResult {
   /** The bracket table is borrowed from another year (spec §7.2: check every year). */
   tableAssumed: boolean;
   record: TaxYear;
+  /** Thai (SET) dividends of the year, the option chosen and both options compared. */
+  thai: ThaiYearResult;
   /** null = days not entered (treated as resident). */
   resident: boolean | null;
   foreign: YearForeign | null;
@@ -84,6 +95,8 @@ export interface TaxModel {
   recentIncomeUSD: Record<number, DecStr>;
   /** THB per USD of the latest offshore trade: the planner's default rate when nothing has been sent home. */
   lastTradeFx: DecStr | null;
+  /** Year of the first counted Thai-market trade; null = none. Drives the "no Thai dividends entered" notice. */
+  firstThaiTradeYear: number | null;
   /** Offshore option sales: income class to check (spec §7.1). */
   hasOptionGains: boolean;
   /** Sold shares that were free rewards (spec §7.3). */
@@ -120,6 +133,11 @@ function summariseRecorded(inflows: readonly CashMovement[]): Omit<PrincipalEsti
   };
 }
 
+function firstThaiYear(transactions: readonly Transaction[]): number | null {
+  const dates = transactions.filter((t) => !t.excludedReason && t.market === 'TH').map((t) => t.tradeDate);
+  return dates.length ? Number(dates.reduce((a, b) => (a < b ? a : b)).slice(0, 4)) : null;
+}
+
 export const emptyTaxYear = (year: number): TaxYear => ({ year, otherIncome: [], deductions: [] });
 
 function yearsOf(input: TaxModelInput, allocation: AllocatorResult, saleDates: readonly string[]): number[] {
@@ -128,6 +146,7 @@ function yearsOf(input: TaxModelInput, allocation: AllocatorResult, saleDates: r
   // Years with a sale too, so their sales and gains can be looked at even before anything came home.
   for (const d of saleDates) ys.add(Number(d.slice(0, 4)));
   for (const r of input.taxYears) ys.add(r.year);
+  for (const d of input.thaiDividends ?? []) ys.add(Number(d.payDate.slice(0, 4)));
   return [...ys].filter((y) => y >= 2024).sort((a, b) => a - b);
 }
 
@@ -206,10 +225,26 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     const { table, assumed } = taxTable(year);
     const record = input.taxYears.find((r) => r.year === year) ?? emptyTaxYear(year);
     const foreign = allocation.byYear.find((y) => y.year === year) ?? null;
-    const base = { table, otherIncome: record.otherIncome, deductions: record.deductions };
     const f = foreign ?? { ...NO_FOREIGN, refGainTHB: '0' };
+    // Thai dividends: INCLUDE adds gross + credit as 40(4) with credit + WHT withheld; FINAL leaves them out.
+    const totals = thaiYearTotals(input.thaiDividends ?? [], year);
+    const option = record.thaiDividendOption ?? 'FINAL';
+    const thai = thaiYearResult(
+      option,
+      totals,
+      compareThaiOptions({
+        table,
+        otherIncome: record.otherIncome,
+        deductions: record.deductions,
+        foreign: f,
+        gainSection: input.settings.gainSection,
+        totals,
+      }),
+    );
+    const otherIncome = option === 'INCLUDE' ? withThaiIncome(record.otherIncome, totals) : record.otherIncome;
+    const base = { table, otherIncome, deductions: record.deductions };
     const main = computeTax({ ...base, gainSection: input.settings.gainSection, foreign: f });
-    const baseNet = baseNetUnfloored(table, record.otherIncome, record.deductions);
+    const baseNet = baseNetUnfloored(table, otherIncome, record.deductions);
     const reference = computeTax({
       ...base,
       gainSection: input.settings.gainSection,
@@ -219,6 +254,7 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
       year,
       tableAssumed: assumed,
       record,
+      thai,
       resident: record.residentDays === undefined ? null : record.residentDays >= RESIDENT_DAYS,
       foreign,
       main,
@@ -284,6 +320,7 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
     balances: Object.fromEntries(Object.entries(balances).map(([k, v]) => [k, str(v)])) as Record<PoolKind, DecStr>,
     recentIncomeUSD,
     lastTradeFx: lastTrade?.impliedFx ?? null,
+    firstThaiTradeYear: firstThaiYear(input.transactions),
     hasOptionGains: offshore.some((t) => t.instrument === 'OPTION' && (t.type === 'SEL' || t.type === 'EXP')),
     hasZeroCostRewardSales: ledger.lots.some((l) => l.zeroCostReward && sold.has(l.id)),
   };

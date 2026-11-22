@@ -49,6 +49,25 @@ export interface Dividend {
   periodFrom?: ISODate | null;
 }
 
+/** Corporate income tax rate (%) the Thai company paid on the profit it distributes; '0' = no credit (BOI, REIT, funds). */
+export type ThaiCreditRate = '30' | '25' | '23' | '20' | '0';
+
+/** Per tax year, for ALL Thai dividends of that year: FINAL = 10% WHT is the final tax (ม.48(3)); INCLUDE = in ภ.ง.ด.90. */
+export type ThaiDividendOption = 'FINAL' | 'INCLUDE';
+
+/** Dividend from a Thai (SET) company, entered by hand; THB, taxed in the year it is paid (no remittance logic). */
+export interface ThaiDividend {
+  id: string;
+  symbol: string;
+  payDate: ISODate;
+  grossTHB: DecStr;
+  /** Tax withheld at source (10%, ม.50(2)); editable because a fund or a company may withhold differently. */
+  whtTHB: DecStr;
+  creditRate: ThaiCreditRate;
+  note?: string;
+  source: 'MANUAL';
+}
+
 export type IncomeSection = '40(1)' | '40(2)' | '40(4)' | '40(5)' | '40(6)' | '40(7)' | '40(8)';
 
 export interface OtherIncome {
@@ -80,6 +99,8 @@ export interface TaxYear {
   otherIncome: OtherIncome[];
   deductions: Deduction[];
   notes?: string;
+  /** Thai dividends of this year: absent = FINAL (nothing to file). */
+  thaiDividendOption?: ThaiDividendOption;
 }
 
 /** Pool kinds of the remittance allocator (spec §7.3). */

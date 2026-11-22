@@ -11,6 +11,7 @@ import {
   type Dividend,
   type TaxSettings,
   type TaxYear,
+  type ThaiDividend,
 } from '@/domain/tax/types';
 
 /** Reads and validated writes for the Tax page's own records (cash, dividends, tax years, settings). */
@@ -101,6 +102,23 @@ const dividendSchema = z
     path: ['whtUSD'],
   });
 
+/** Thai dividends: gross > 0, 0 <= WHT <= gross, a credit rate from the fixed list. */
+const thaiDividendSchema = z
+  .object({
+    id: z.string().min(1),
+    symbol: z.string().trim().min(1).max(24),
+    payDate: date,
+    grossTHB: money.refine((v) => !isNum(v) || new Decimal(v).gt(0), 'positive'),
+    whtTHB: money,
+    creditRate: z.enum(['30', '25', '23', '20', '0']),
+    note: z.string().max(500).optional(),
+    source: z.literal('MANUAL'),
+  })
+  .refine((d) => !isNum(d.whtTHB) || !isNum(d.grossTHB) || new Decimal(d.whtTHB).lte(d.grossTHB), {
+    message: 'wht > gross',
+    path: ['whtTHB'],
+  });
+
 const taxYearSchema = z.object({
   year: z.number().int().min(2000).max(2200),
   residentDays: z.number().int().min(0).max(366).optional(),
@@ -117,6 +135,7 @@ const taxYearSchema = z.object({
     z.object({ id: z.string().min(1), code: z.string().max(40), label: z.string().max(120), amount: money }),
   ),
   notes: z.string().max(2000).optional(),
+  thaiDividendOption: z.enum(['FINAL', 'INCLUDE']).optional(),
 });
 
 // zod 4: z.record over an enum would demand every key.
@@ -157,6 +176,12 @@ export function dividendRecord(d: Omit<Dividend, 'whtRate' | 'netUSD'>): Dividen
     whtRate: whtRateOf(v.grossUSD, v.whtUSD),
     netUSD: new Decimal(v.grossUSD).minus(v.whtUSD).toFixed(),
   };
+}
+
+/** A Thai dividend as `saveThaiDividend` writes it (symbol upper-cased). */
+export function thaiDividendRecord(d: ThaiDividend): ThaiDividend {
+  const v = check(thaiDividendSchema, compact(d)) as ThaiDividend;
+  return { ...v, symbol: v.symbol.toUpperCase() };
 }
 
 export function check<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -223,13 +248,15 @@ export const saveTaxSettings = (db: EmidDB, patch: Partial<TaxSettings>): Promis
 export async function readTaxRecords(db: EmidDB): Promise<{
   movements: CashMovement[];
   dividends: Dividend[];
+  thaiDividends: ThaiDividend[];
   taxYears: TaxYear[];
   rejected: number;
 }> {
-  const [m, d, y] = await Promise.all([
+  const [m, d, y, th] = await Promise.all([
     db.cash.orderBy('date').toArray(),
     db.dividends.orderBy('payDate').toArray(),
     db.taxYears.toArray(),
+    db.thaiDividends.orderBy('payDate').toArray(),
   ]);
   const keep = <T>(rows: T[], schema: z.ZodType): T[] => rows.filter((r) => schema.safeParse(r).success);
   const movements = keep(m, movementBase);
@@ -239,11 +266,21 @@ export async function readTaxRecords(db: EmidDB): Promise<{
     netUSD: new Decimal(x.grossUSD).minus(x.whtUSD).toFixed(),
   }));
   const taxYears = keep(y, taxYearSchema);
+  const thaiDividends = keep(th, thaiDividendSchema);
   return {
     movements,
     dividends,
+    thaiDividends,
     taxYears,
-    rejected: m.length + d.length + y.length - movements.length - dividends.length - taxYears.length,
+    rejected:
+      m.length +
+      d.length +
+      y.length +
+      th.length -
+      movements.length -
+      dividends.length -
+      taxYears.length -
+      thaiDividends.length,
   };
 }
 
@@ -272,6 +309,16 @@ export async function saveDividend(db: EmidDB, d: Omit<Dividend, 'whtRate' | 'ne
 
 export async function deleteDividend(db: EmidDB, id: string): Promise<void> {
   await db.dividends.delete(id);
+  await bumpDataRev(db);
+}
+
+export async function saveThaiDividend(db: EmidDB, d: ThaiDividend): Promise<void> {
+  await db.thaiDividends.put(thaiDividendRecord(d));
+  await bumpDataRev(db);
+}
+
+export async function deleteThaiDividend(db: EmidDB, id: string): Promise<void> {
+  await db.thaiDividends.delete(id);
   await bumpDataRev(db);
 }
 

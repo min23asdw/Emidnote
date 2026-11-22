@@ -26,6 +26,10 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
   const m = result.main;
   const year = yearLabel(result.year, locale);
   const payable = new Decimal(m.payable);
+  const th = result.thai;
+  const otherWht = new Decimal(m.whtPaid).minus(th.includedCreditTHB).minus(th.includedWhtTHB).toFixed();
+  const thaiIn = new Decimal(th.includedIncomeTHB).plus(th.includedCreditTHB);
+  const otherOnly = new Decimal(m.assessable.other).minus(thaiIn).toFixed();
   const foreign = new Decimal(m.assessable.total).minus(m.assessable.other);
   const table = taxTable(result.year).table;
   const { filing } = table;
@@ -43,7 +47,10 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
 
   // Zero-value income lines are left out to keep it short.
   const lines: Line[] = [
-    ...(gt0(m.assessable.other) ? [[t('tax.sum.other'), m.assessable.other, t('tax.sum.otherHint')] as const] : []),
+    ...(gt0(otherOnly) ? [[t('tax.sum.other'), otherOnly, t('tax.sum.otherHint')] as const] : []),
+    ...(gt0(thaiIn.toFixed())
+      ? [[t('tax.report.thaiDividend'), thaiIn.toFixed(), t('tax.thai.includeHelp')] as const]
+      : []),
     ...(gt0(m.assessable.gain)
       ? [
           [
@@ -70,7 +77,11 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
     [t('tax.sum.net'), m.netIncome, t('tax.sum.netHint'), 'total'],
     [t('tax.sum.tax'), m.tax, t('tax.sum.taxHint', { rate: pct(m.marginalRate, 0) }), 'total'],
     ...(gt0(m.ftc.credit) ? [[t('tax.sum.credit'), `-${m.ftc.credit}`, t('tax.sum.creditHint'), 'sub'] as const] : []),
-    ...(gt0(m.whtPaid) ? [[t('tax.sum.wht'), `-${m.whtPaid}`, t('tax.sum.whtHint'), 'sub'] as const] : []),
+    ...(gt0(th.includedCreditTHB)
+      ? [[t('tax.report.thaiCredit'), `-${th.includedCreditTHB}`, '', 'sub'] as const]
+      : []),
+    ...(gt0(th.includedWhtTHB) ? [[t('tax.report.thaiWht'), `-${th.includedWhtTHB}`, '', 'sub'] as const] : []),
+    ...(gt0(otherWht) ? [[t('tax.sum.wht'), `-${otherWht}`, t('tax.sum.whtHint'), 'sub'] as const] : []),
     [payable.lt(0) ? t('tax.sum.refundLine') : t('tax.sum.payLine'), payable.abs().toFixed(), '', 'result'],
   ];
 

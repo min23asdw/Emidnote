@@ -56,7 +56,7 @@ describe('buildTaxPack (spec §7.6)', () => {
     const { pack, model } = samplePack();
     const year = model.years.find((y) => y.year === 2025)!;
     expect(pack.pnd90).toEqual(pnd90Lines(year));
-    expect(pack.pnd90.map((l) => l.key)).toEqual([...PND90_KEYS]);
+    expect(pack.pnd90.map((l) => l.key)).toEqual([...PND90_KEYS].filter((k) => !k.startsWith('thai')));
     expect(new Decimal(pack.pnd90.find((l) => l.key === 'remitted')!.amount).gt(0)).toBe(true);
   });
 

@@ -18,7 +18,7 @@ describe('pnd90Lines', () => {
   const at = (k: string) => new Decimal(lines.find((l) => l.key === k)!.amount);
 
   it('lists every key once, in order', () => {
-    expect(lines.map((l) => l.key)).toEqual([...PND90_KEYS]);
+    expect(lines.map((l) => l.key)).toEqual([...PND90_KEYS].filter((k) => !k.startsWith('thai'))); // Thai lines show only with INCLUDE
   });
 
   it('carries other income, expenses, deductions, net, tax, Thai WHT and payable', () => {

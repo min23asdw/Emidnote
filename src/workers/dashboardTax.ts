@@ -2,7 +2,7 @@ import type { DecStr, ISODate, SourceDocument, Transaction } from '@/domain/type
 import { buildTaxModel } from '@/domain/tax/model';
 import type { StatementPoint } from '@/domain/tax/statementDividends';
 import type { DepositInput } from '@/domain/tax/depositStatements';
-import type { CashMovement, Dividend, TaxSettings, TaxYear } from '@/domain/tax/types';
+import type { CashMovement, Dividend, TaxSettings, TaxYear, ThaiDividend } from '@/domain/tax/types';
 import { digestTax, type TaxDigest } from '@/features/dashboard/taxDigest';
 
 /**
@@ -13,6 +13,7 @@ import { digestTax, type TaxDigest } from '@/features/dashboard/taxDigest';
 export interface TaxRecordsInput {
   movements: CashMovement[];
   dividends: Dividend[];
+  thaiDividends?: ThaiDividend[];
   taxYears: TaxYear[];
   settings: TaxSettings;
   fxByDate: Map<ISODate, DecStr>;

@@ -332,7 +332,10 @@
     "expenses": "Less expenses",
     "deductions": "Less allowances (incl. personal)",
     "net": "Net income",
-    "whtPaid": "Thai tax withheld at source"
+    "whtPaid": "Thai tax withheld at source",
+    "thaiDividend": "Thai dividends 40(4)(b) (gross)",
+    "thaiCredit": "Dividend tax credit (Sec. 47 bis)",
+    "thaiWht": "10% tax withheld on Thai dividends"
   },
   "rejected_one": "{{count}} stored tax record could not be read (an old backup or a hand edit) and is left out.",
   "rejected_other": "{{count}} stored tax records could not be read (an old backup or a hand edit) and are left out.",
@@ -844,5 +847,52 @@
     "saved": "Saved automatically {{time}}",
     "error": "Not saved — fix the fields marked in red",
     "rowIncomplete": "Fill this row in to count it (not saved yet)"
+  },
+  "thai": {
+    "title": "Thai stock dividends {{year}}",
+    "intro": "Dividends from Thai listed companies already have 10% tax withheld. Either keep the withholding as the final tax, or include them in PND.90 to use the dividend tax credit (Sec. 47 bis). The choice applies to every Thai dividend of the year.",
+    "add": "Add Thai dividend",
+    "edit": "Edit Thai dividend",
+    "symbol": "Symbol",
+    "payDate": "Pay date",
+    "gross": "Gross dividend (THB)",
+    "wht": "Tax withheld (THB)",
+    "whtHint": "Prefilled at 10% of the dividend; edit it if the certificate shows another amount",
+    "credit": "Credit",
+    "creditRate": "Corporate tax rate of the payer",
+    "note": "Note (optional)",
+    "errGross": "The dividend must be above 0 and a valid number",
+    "rate": {
+      "30": "30%",
+      "25": "25%",
+      "23": "23%",
+      "20": "20% (most common)",
+      "0": "0% (no credit)"
+    },
+    "rateHelp": {
+      "30": "Profits taxed at 30%. Credit = dividend x 3/7",
+      "25": "Profits taxed at 25%. Credit = dividend x 1/3",
+      "23": "Profits taxed at 23%. Credit = dividend x 23/77",
+      "20": "Profits taxed at 20%. Credit = dividend x 1/4 (most common; see the withholding certificate)",
+      "0": "The company pays no corporate tax (for example BOI promoted), so there is no credit"
+    },
+    "empty": "No Thai dividends for this year. If you received any, press \"Add Thai dividend\" and fill it from the withholding certificate.",
+    "totalGross": "Total dividends",
+    "totalWht": "Tax withheld",
+    "totalCredit": "Tax credit",
+    "totalAssessable": "Income if included",
+    "optionTitle": "How to tax Thai dividends for {{year}}",
+    "final": "Do not include (withholding is final)",
+    "finalHelp": "Leave them out of PND.90. The {{wht}} withheld is the final tax (Sec. 48(3)).",
+    "include": "Include in PND.90",
+    "includeHelp": "Add the dividend plus credit as 40(4)(b) income, then subtract the credit and the tax withheld from the tax due. A refund is possible on low income.",
+    "recommended": "Cheaper",
+    "cmpInclude": "Including adds {{delta}} of tax, but you subtract the credit {{credit}} and the tax withheld {{wht}}",
+    "verdictRefund": "Including pays {{v}} less than not including",
+    "verdictPay": "Including pays {{v}} more than not including",
+    "verdictSame": "Both options cost the same",
+    "switch": "The cheaper option is \"{{option}}\". Switch to compare.",
+    "notice": "You have Thai-market trades up to {{year}} but no Thai dividends entered. If you received any, enter them so the tax is complete.",
+    "noticeLink": "Enter Thai dividends"
   }
 }

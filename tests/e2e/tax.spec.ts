@@ -468,3 +468,22 @@ test('fits a 360px phone without horizontal scroll @mobile', async ({ page }) =>
   expect(box.x + box.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('Thai dividends: add one, see the FINAL vs INCLUDE comparison, switch to INCLUDE', async ({ page }) => {
+  await importNotes(page);
+  await page.getByRole('link', { name: 'ภาษี' }).click();
+  await openStep(page, 'step-dividends');
+  await page.getByTestId('thdiv-add').click();
+  const form = page.getByTestId('thdiv-form');
+  await form.getByTestId('thdiv-symbol').fill('ptt');
+  await form.getByTestId('thdiv-date').fill('2026-05-10');
+  await form.getByTestId('thdiv-gross').fill('10000');
+  await expect(form.getByTestId('thdiv-wht')).toHaveValue('1,000');
+  await form.getByTestId('thdiv-save').click();
+  await expect(form).toBeHidden();
+  await expect(page.getByTestId('thdiv-total-credit')).toContainText('2,500');
+  await expect(page.getByTestId('thdiv-total-assessable')).toContainText('12,500');
+  await expect(page.getByTestId('thdiv-compare')).toBeVisible();
+  await page.getByTestId('thdiv-opt-INCLUDE').click();
+  await expect(page.getByTestId('thdiv-opt-INCLUDE')).toBeChecked();
+});

@@ -18,6 +18,7 @@ export const PND90_KEYS = [
   'other',
   'gain',
   'dividend',
+  'thaiDividend',
   'interest',
   'exempt',
   'assessable',
@@ -27,6 +28,8 @@ export const PND90_KEYS = [
   'tax',
   'usTax',
   'credit',
+  'thaiCredit',
+  'thaiWht',
   'whtPaid',
   'payable',
 ] as const;
@@ -41,13 +44,20 @@ export interface Pnd90Line {
 export function pnd90Lines(result: TaxYearResult): Pnd90Line[] {
   const f = result.foreign;
   const m = result.main;
+  // Thai dividends under INCLUDE are inside main as one 40(4) row (gross + credit) with credit + WHT as tax withheld;
+  // the lines show them apart, so "other" and "whtPaid" stay the user's own figures.
+  const th = result.thai;
+  const thaiIncome = new Decimal(th?.includedIncomeTHB ?? 0);
+  const thaiCredit = new Decimal(th?.includedCreditTHB ?? 0);
+  const thaiWht = new Decimal(th?.includedWhtTHB ?? 0);
   const amounts: Record<Pnd90Key, DecStr> = {
     remitted: f?.remittedTHB ?? '0',
     principal: f ? new Decimal(f.principalTHB).toFixed() : '0',
     pre2024: f?.pre2024THB ?? '0',
-    other: m.assessable.other,
+    other: new Decimal(m.assessable.other).minus(thaiIncome).minus(thaiCredit).toFixed(),
     gain: m.assessable.gain,
     dividend: m.assessable.dividend,
+    thaiDividend: thaiIncome.toFixed(),
     interest: m.assessable.interest,
     exempt: f?.exemptIncomeTHB ?? '0',
     assessable: m.assessable.total,
@@ -57,8 +67,12 @@ export function pnd90Lines(result: TaxYearResult): Pnd90Line[] {
     tax: m.tax,
     usTax: f?.dividendWhtTHB ?? '0',
     credit: m.ftc.credit,
-    whtPaid: m.whtPaid,
+    thaiCredit: thaiCredit.toFixed(),
+    thaiWht: thaiWht.toFixed(),
+    whtPaid: new Decimal(m.whtPaid).minus(thaiCredit).minus(thaiWht).toFixed(),
     payable: m.payable,
   };
-  return PND90_KEYS.map((key) => ({ key, amount: amounts[key] }));
+  // The Thai lines appear only when the year includes Thai dividends, so other years print as before.
+  const hidden: readonly Pnd90Key[] = thaiIncome.gt(0) ? [] : ['thaiDividend', 'thaiCredit', 'thaiWht'];
+  return PND90_KEYS.filter((key) => !hidden.includes(key)).map((key) => ({ key, amount: amounts[key] }));
 }
