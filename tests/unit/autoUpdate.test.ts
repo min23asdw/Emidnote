@@ -13,6 +13,7 @@ const ready = (over: Partial<Extract<PerfStatus, { kind: 'ready' }>> = {}): Perf
   pending: 3,
   etaMin: 1,
   bulkError: null,
+  tickerOnly: [],
   ...over,
 });
 const keys = { twelveKey: 'td', massiveKey: 'mk', consent: true };

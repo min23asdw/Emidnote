@@ -9,8 +9,9 @@ import type { PerfAnalytics } from '@/domain/perfAnalytics';
 
 export interface TrailItem {
   symbol: string;
-  /** NET: asked the provider · STORED: already on this device · MISSING: the provider doesn't have it. */
-  source: 'NET' | 'STORED' | 'MISSING';
+  /** NET: asked the provider · STORED: already on this device · MISSING: the provider doesn't have it ·
+   * TICKER: it refused the exchange, so the price is the ticker's alone. */
+  source: 'NET' | 'STORED' | 'MISSING' | 'TICKER';
 }
 
 export type PerfStatus =
@@ -39,6 +40,8 @@ export type PerfStatus =
       /** fromStore: rough minutes "update prices" would take. */
       etaMin: number;
       /** A Massive key is set but its grouped update failed; Twelve Data fetched those tickers instead. */
+      /** Tickers whose exchange the provider refused: priced by ticker alone, which may be another listing. */
+      tickerOnly: string[];
       bulkError: 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE' | null;
     }
   | { kind: 'error'; error: PerfErrorKind; message: string };

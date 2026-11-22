@@ -10,7 +10,7 @@ import type { ISODate } from '@/domain/types';
 const PRICE_DB_NAME = 'emidnote-prices';
 
 export interface PriceSeriesRow {
-  /** `<symbol>|<adjust>` */
+  /** `<symbol>|<adjust>`, or `<symbol>|<adjust>|<exchange>` (see priceKey) */
   key: string;
   /** The earliest week asked for: an older start needs a full fetch. */
   from: ISODate;

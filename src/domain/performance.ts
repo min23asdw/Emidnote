@@ -9,6 +9,8 @@ import type { ISODate } from './types';
 export interface PerfTrade {
   date: ISODate;
   symbol: string;
+  /** The exchange the note names (Dime's MIC), when it has one. */
+  mic?: string;
   /** IN / OUT move units without money (reward shares, exchanges, option expiry). */
   type: 'BUY' | 'SEL' | 'IN' | 'OUT';
   units: number;

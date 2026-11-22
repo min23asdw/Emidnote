@@ -48,6 +48,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale, onSetti
   const canRun = agreed && !!apiKey.trim() && !loading && !!ledger?.trades.length;
   const staleNote = ready?.stale && t('exp.stale', { count: ready.pending, min: ready.etaMin });
   const bulkNote = ready?.bulkError && !ready.fromStore && t(`exp.massive.failed.${ready.bulkError}`);
+  const tickerNote = ready?.tickerOnly.length ? t('exp.tickerOnly', { list: ready.tickerOnly.join(', ') }) : null;
   const run = () => {
     writeApiKey(apiKey);
     writeMassiveKey(massiveKey);
@@ -172,6 +173,11 @@ export function PriceSourceCard({ status, ledger, failed, today, locale, onSetti
           </Button>
         </div>
         {ready.stale && <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs">{staleNote}</p>}
+        {tickerNote && (
+          <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs" data-testid="exp-ticker-only">
+            {tickerNote}
+          </p>
+        )}
         {bulkNote && (
           <p className="mx-4 mb-4 rounded-lg bg-warn/15 px-3 py-2 text-xs" data-testid="exp-bulk-failed">
             {bulkNote}

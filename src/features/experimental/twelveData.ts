@@ -3,7 +3,8 @@ import type { ISODate } from '@/domain/types';
 import { readPref, writePref } from '@/lib/safeStorage';
 import { mondayOf } from '@/domain/performance';
 import { perMinuteLimiter } from './rateLimit';
-import { clearPrices, readSeries, writeSeries, type PriceSeriesRow } from './priceStore';
+import { exchangeParam, seriesKey } from './priceKey';
+import { clearPrices, readSeriesMany, writeSeries, type PriceSeriesRow } from './priceStore';
 
 /**
  * Weekly closes from Twelve Data, the only network use in EmidNote (Experimental network page, opt-in). Twelve Data
@@ -43,7 +44,31 @@ const CONSENT_PREF = 'emidnote.experimental.consent';
 export const readConsent = (): boolean => readPref<boolean>(CONSENT_PREF, false) === true;
 export const writeConsent = (agreed: boolean): void => writePref(CONSENT_PREF, agreed);
 
-const seriesKey = (symbol: string, adjust: Adjust) => `${symbol}|${adjust}`;
+export { exchangeParam, seriesKey };
+
+interface Source {
+  key: string;
+  stored: PriceSeriesRow | undefined;
+  /** The exchange this series was asked with; undefined for a ticker-only one. */
+  exchange: string | undefined;
+  /** The provider refused the exchange, so the ticker-only series stands in. */
+  fallback: boolean;
+}
+
+/**
+ * Which stored series answers for a ticker on an exchange: the exchange's own; the ticker-only one when the
+ * exchange was refused before (fallback) or when it was stored before exchanges were sent (kept, not fetched
+ * again); else the exchange's, still to fetch.
+ */
+async function resolve(symbol: string, adjust: Adjust, exchange: string | undefined): Promise<Source> {
+  const plainKey = seriesKey(symbol, adjust);
+  if (!exchange) return { key: plainKey, stored: (await readSeriesMany([plainKey]))[0], exchange, fallback: false };
+  const exKey = seriesKey(symbol, adjust, exchange);
+  const [ex, plain] = await readSeriesMany([exKey, plainKey]);
+  if (ex?.missing) return { key: plainKey, stored: plain, exchange: undefined, fallback: true };
+  if (!ex && plain && !plain.missing) return { key: plainKey, stored: plain, exchange: undefined, fallback: false };
+  return { key: exKey, stored: ex, exchange, fallback: false };
+}
 
 export type FetchPlan = { kind: 'stored' } | { kind: 'fetch'; start: ISODate };
 
@@ -73,12 +98,12 @@ export function planFetch(
  */
 export async function pendingFetch(
   symbol: string,
-  o: Pick<FetchOptions, 'from' | 'needUntil' | 'today' | 'adjust'>,
-): Promise<{ start: ISODate; update: boolean } | null> {
-  const stored = await readSeries(seriesKey(symbol, o.adjust));
+  o: Pick<FetchOptions, 'from' | 'needUntil' | 'today' | 'adjust' | 'exchange'>,
+): Promise<{ start: ISODate; update: boolean; exchange: string | undefined } | null> {
+  const { stored, exchange } = await resolve(symbol, o.adjust, o.exchange);
   const plan = planFetch(stored, o.from, o.needUntil, o.today);
   if (plan.kind === 'stored') return null;
-  return { start: plan.start, update: !!stored?.rows.length && plan.start !== o.from };
+  return { start: plan.start, update: !!stored?.rows.length && plan.start !== o.from, exchange };
 }
 
 /**
@@ -91,9 +116,10 @@ export async function storeWeeks(
   fresh: WeeklyRows,
   today: ISODate,
   from?: ISODate,
+  exchange?: string,
 ): Promise<WeeklyRows> {
-  const key = seriesKey(symbol, adjust);
-  const stored = await readSeries(key);
+  const key = seriesKey(symbol, adjust, exchange);
+  const stored = (await readSeriesMany([key]))[0];
   const rows = [...new Map([...(stored?.rows ?? []), ...fresh])].sort((a, b) => a[0].localeCompare(b[0]));
   await writeSeries({ key, from: from ?? stored?.from ?? fresh[0]![0], fetchedOn: today, rows });
   return rows;
@@ -141,16 +167,26 @@ export interface FetchOptions {
   onWait?: (ms: number) => void;
   /** Called when a request is about to go out (the store didn't have it all). */
   onRequest?: () => void;
+  /** Twelve Data's `exchange` (see exchangeParam); refused, the ticker alone is asked instead. */
+  exchange?: string;
+  /** Called when the answer is the ticker-only series because the provider refused the exchange. */
+  onFallback?: () => void;
   /** Use only what is stored, never the network (drawing the page on arrival). */
   storedOnly?: boolean;
 }
 
-async function request(symbol: string, start: ISODate, o: FetchOptions): Promise<WeeklyRows> {
+async function request(
+  symbol: string,
+  start: ISODate,
+  exchange: string | undefined,
+  o: FetchOptions,
+): Promise<WeeklyRows> {
   await slot(o.signal, o.onWait);
   o.onRequest?.();
   const url = new URL('/time_series', TWELVE_DATA_ORIGIN);
   url.search = new URLSearchParams({
     symbol,
+    ...(exchange ? { exchange } : {}),
     interval: '1week',
     start_date: start,
     outputsize: '5000',
@@ -174,8 +210,8 @@ async function request(symbol: string, start: ISODate, o: FetchOptions): Promise
  * missing. Throws NOT_FOUND for a symbol the provider doesn't have (remembered, not asked again).
  */
 export async function weeklyCloses(symbol: string, o: FetchOptions): Promise<WeeklyRows> {
-  const key = seriesKey(symbol, o.adjust);
-  const stored = await readSeries(key);
+  const { key, stored, exchange, fallback } = await resolve(symbol, o.adjust, o.exchange);
+  if (fallback) o.onFallback?.();
   const plan = planFetch(stored, o.from, o.needUntil, o.today);
   if (o.storedOnly) {
     if (!stored || stored.missing || !stored.rows.length) throw new PriceError('NOT_FOUND', symbol);
@@ -187,10 +223,12 @@ export async function weeklyCloses(symbol: string, o: FetchOptions): Promise<Wee
   }
   let fresh: WeeklyRows;
   try {
-    fresh = await request(symbol, plan.start, o);
+    fresh = await request(symbol, plan.start, exchange, o);
   } catch (e) {
     if (e instanceof PriceError && e.kind === 'NOT_FOUND') {
       await writeSeries({ key, from: o.from, fetchedOn: o.today, rows: [], missing: true });
+      // The exchange was refused: remembered above, so this asks for the ticker alone and reports the fallback.
+      if (exchange) return weeklyCloses(symbol, o);
     }
     throw e;
   }

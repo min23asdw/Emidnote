@@ -1257,6 +1257,7 @@
       "show": "API key settings",
       "help": "Your own free key (8 symbols/min, 800/day), kept in this browser only. Get one at"
     },
+    "tickerOnly": "The provider doesn't have {{list}} on the exchange named in your notes, so the price is by ticker alone and may be another listing.",
     "massive": {
       "label": "Massive API key (optional)",
       "help": "Faster updates: fetches the whole US market one day at a time, sending only the date and key. Used for stored tickers up to 2 years back; the rest uses Twelve Data. Free key at",
@@ -1338,7 +1339,8 @@
       "source": {
         "NET": "from Twelve Data",
         "STORED": "already on this device",
-        "MISSING": "no market price"
+        "MISSING": "no market price",
+        "TICKER": "exchange not accepted; priced by ticker alone"
       }
     },
     "pill": {

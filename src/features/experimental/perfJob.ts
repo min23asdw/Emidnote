@@ -2,6 +2,7 @@ import { mondayOf, weeklyPerformance, type PerfResult, type PerfSplit, type Perf
 import type { ISODate } from '@/domain/types';
 import { perfAnalytics, type PerfAnalytics } from '@/domain/perfAnalytics';
 import {
+  exchangeParam,
   PER_MINUTE,
   pendingFetch,
   PriceError,
@@ -72,16 +73,36 @@ export function heldUntil(ledger: PerfLedger, today: ISODate): Map<string, ISODa
   return new Map([...last].map(([s, d]) => [s, (units.get(s) ?? 0) > 1e-6 ? today : d]));
 }
 
+/**
+ * The exchanges each ticker traded on (Twelve Data's `exchange`, from the notes' MICs), the newest trade's first:
+ * that one prices the ticker; any other is fetched and stored apart so none overwrites another. A ticker with no
+ * mapped exchange has the single entry undefined (asked by ticker alone).
+ */
+export function exchangesOf(trades: readonly PerfTrade[]): Map<string, (string | undefined)[]> {
+  const out = new Map<string, (string | undefined)[]>();
+  for (const t of [...trades].sort((a, b) => b.date.localeCompare(a.date))) {
+    const list = out.get(t.symbol) ?? [];
+    const ex = exchangeParam(t.mic);
+    if (!list.includes(ex)) out.set(t.symbol, [...list, ex]);
+    else out.set(t.symbol, list);
+  }
+  return out;
+}
+
 const toMap = (rows: WeeklyRows) => new Map(rows.map(([d, c]) => [mondayOf(d), c]));
 
 interface PriceJob {
   symbol: string;
   adjust: Adjust;
+  /** Twelve Data's exchange for this series (see exchangesOf); none asks by ticker alone. */
+  exchange?: string | undefined;
+  /** The series that prices the ticker; the others of a ticker on several exchanges are only kept apart. */
+  primary: boolean;
   /** First Monday this series is needed from: the ledger's first week, or a ticker's own first trade. */
   from: ISODate;
   needUntil: ISODate;
   /** What the store lacks; null when it covers this series. */
-  pending: { start: ISODate; update: boolean } | null;
+  pending: { start: ISODate; update: boolean; exchange: string | undefined } | null;
 }
 
 /** The first Monday any trade needs. */
@@ -102,20 +123,31 @@ async function planJobs(ledger: PerfLedger, symbols: string[], today: ISODate): 
   const from = firstWeek(ledger);
   const own = firstWeeks(ledger);
   const until = heldUntil(ledger, today);
+  const exchanges = exchangesOf(ledger.trades);
   const wanted: Omit<PriceJob, 'pending'>[] = [
-    { symbol: FX_SYMBOL, adjust: 'none', from, needUntil: today },
-    ...BENCHMARKS.map((symbol) => ({ symbol, adjust: 'splits' as const, from, needUntil: today })),
-    ...symbols.map((symbol) => ({
-      symbol,
-      adjust: 'none' as const,
-      from: own.get(symbol) ?? from,
-      needUntil: until.get(symbol) ?? today,
-    })),
+    { symbol: FX_SYMBOL, adjust: 'none', from, needUntil: today, primary: true },
+    ...BENCHMARKS.map((symbol) => ({ symbol, adjust: 'splits' as const, from, needUntil: today, primary: true })),
+    ...symbols.flatMap((symbol) =>
+      (exchanges.get(symbol) ?? [undefined]).map((exchange, i) => ({
+        symbol,
+        adjust: 'none' as const,
+        exchange,
+        primary: i === 0,
+        from: own.get(symbol) ?? from,
+        needUntil: until.get(symbol) ?? today,
+      })),
+    ),
   ];
   return Promise.all(
     wanted.map(async (j) => ({
       ...j,
-      pending: await pendingFetch(j.symbol, { from: j.from, needUntil: j.needUntil, today, adjust: j.adjust }),
+      pending: await pendingFetch(j.symbol, {
+        from: j.from,
+        needUntil: j.needUntil,
+        today,
+        adjust: j.adjust,
+        exchange: j.exchange,
+      }),
     })),
   );
 }
@@ -123,6 +155,8 @@ async function planJobs(ledger: PerfLedger, symbols: string[], today: ISODate): 
 /** A series Massive asks for, with the start a first fetch stores (none for an update). */
 interface PlannedWant extends BulkWant {
   firstFrom?: ISODate;
+  /** The stored series to merge into (see PriceJob.exchange). */
+  exchange?: string | undefined;
 }
 
 /**
@@ -132,10 +166,11 @@ interface PlannedWant extends BulkWant {
  */
 function bulkWants(jobs: readonly PriceJob[], todayNY: ISODate): PlannedWant[] {
   const eligible = jobs.flatMap((j): PlannedWant[] =>
-    j.pending && j.adjust === 'none' && j.symbol !== FX_SYMBOL && withinPlan(j.pending.start, todayNY)
+    j.pending && j.primary && j.adjust === 'none' && j.symbol !== FX_SYMBOL && withinPlan(j.pending.start, todayNY)
       ? [
           {
             symbol: j.symbol,
+            exchange: j.pending.exchange,
             start: j.pending.start,
             through: mondayOf(earlier(j.needUntil, todayNY)),
             ...(j.pending.update ? {} : { firstFrom: j.from }),
@@ -215,10 +250,11 @@ async function bulkPhase(
       },
     });
     if (requests) chip();
-    const firstFrom = new Map(wants.map((w) => [w.symbol, w.firstFrom]));
+    const want = new Map(wants.map((w) => [w.symbol, w]));
     const rows = new Map<string, WeeklyRows>();
     for (const [symbol, r] of fresh) {
-      rows.set(symbol, await storeWeeks(symbol, 'none', r, o.today, firstFrom.get(symbol)));
+      const w = want.get(symbol);
+      rows.set(symbol, await storeWeeks(symbol, 'none', r, o.today, w?.firstFrom, w?.exchange));
     }
     return { rows, requests, error: null };
   } catch (e) {
@@ -232,9 +268,12 @@ async function read(
   job: PriceJob,
   fetchRows: () => Promise<WeeklyRows>,
   got: Map<string, WeeklyRows>,
+  tickerOnly: ReadonlySet<PriceJob>,
 ): Promise<TrailItem['source']> {
   try {
-    got.set(job.symbol, await fetchRows());
+    const rows = await fetchRows();
+    if (job.primary) got.set(job.symbol, rows);
+    if (tickerOnly.has(job)) return 'TICKER';
     return job.pending ? 'NET' : 'STORED';
   } catch (e) {
     if (!(e instanceof PriceError && e.kind === 'NOT_FOUND')) throw e;
@@ -264,6 +303,8 @@ export async function startPerfJob(
   const bulkKey = readMassiveKey().trim();
   const todayNY = earlier(newYorkDate(), today);
   const got = new Map<string, WeeklyRows>();
+  /** Series whose exchange the provider refused. */
+  const tickerOnly = new Set<PriceJob>();
   /** What an update would ask for, reported after a storedOnly run. */
   let ahead: { pending: number; eta: number } | undefined;
   let requests = 0;
@@ -275,6 +316,8 @@ export async function startPerfJob(
       needUntil: job.needUntil,
       today,
       adjust: job.adjust,
+      exchange: job.exchange,
+      onFallback: () => tickerOnly.add(job),
       signal: ctl.signal,
       storedOnly,
       onWait: (ms) => view?.show(job.symbol, Date.now() + ms),
@@ -289,15 +332,17 @@ export async function startPerfJob(
     const wants = bulkKey ? bulkWants(pending, todayNY) : [];
     const bulkCalls = bulkWeeks(wants).length;
     ahead = { pending: pending.length, eta: etaMinutes(bulkCalls, pending.length - wants.length) };
-    for (const job of storedOnly ? jobs : jobs.filter((j) => !j.pending)) await read(job, () => closes(job), got);
+    for (const job of storedOnly ? jobs : jobs.filter((j) => !j.pending))
+      await read(job, () => closes(job), got, tickerOnly);
     if (!storedOnly) {
       const inBulk = new Set(wants.map((w) => w.symbol));
-      const twelveOnly = pending.filter((j) => !inBulk.has(j.symbol));
+      const bulked = (j: PriceJob) => j.primary && inBulk.has(j.symbol);
+      const twelveOnly = pending.filter((j) => !bulked(j));
       const view = progressView(mine, bulkCalls + twelveOnly.length);
       const twelve = async (list: readonly PriceJob[]) => {
         for (const job of list) {
           view.show(job.symbol);
-          view.finish({ symbol: job.symbol, source: await read(job, () => closes(job, view), got) });
+          view.finish({ symbol: job.symbol, source: await read(job, () => closes(job, view), got, tickerOnly) });
         }
       };
       const [bulk] = await Promise.all([
@@ -309,7 +354,7 @@ export async function startPerfJob(
       requests += bulk.requests;
       bulkError = bulk.error;
       for (const [symbol, rows] of bulk.rows) got.set(symbol, rows);
-      const rest = pending.filter((j) => inBulk.has(j.symbol) && !bulk.rows.has(j.symbol));
+      const rest = pending.filter((j) => bulked(j) && !bulk.rows.has(j.symbol));
       // The grouped estimate becomes the requests actually sent, plus the tickers left over.
       view.addTotal(bulk.requests - bulkCalls + rest.length);
       await twelve(rest);
@@ -340,6 +385,7 @@ export async function startPerfJob(
     pending: left,
     etaMin: left ? (ahead?.eta ?? 0) : 0,
     bulkError,
+    tickerOnly: [...new Set([...tickerOnly].map((j) => j.symbol))].sort(),
   });
 }
 

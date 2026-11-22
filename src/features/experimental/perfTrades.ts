@@ -18,6 +18,7 @@ export function perfTradesOf(txs: readonly Transaction[]): PerfTrade[] {
       {
         date: t.tradeDate,
         symbol: t.symbol,
+        ...(t.exchangeMic ? { mic: t.exchangeMic } : {}),
         type,
         units: Number(t.units),
         flowTHB: t.total.thb === null ? null : Number(t.total.thb),

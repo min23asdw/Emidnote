@@ -46,7 +46,21 @@ test('fetches weekly prices only after consent and draws the three performance c
   await page.getByTestId('exp-consent').check();
   await run.click();
   await expect(page.getByTestId('exp-risk')).toBeVisible({ timeout: 30_000 });
-  const charts = ['twr', 'equity', 'stack', 'yearly', 'drawdown', 'path', 'contrib', 'hindsight', 'timing', 'beta', 'corr', 'chase', 'rr'];
+  const charts = [
+    'twr',
+    'equity',
+    'stack',
+    'yearly',
+    'drawdown',
+    'path',
+    'contrib',
+    'hindsight',
+    'timing',
+    'beta',
+    'corr',
+    'chase',
+    'rr',
+  ];
   for (const id of charts.map((c) => `exp-${c}`)) {
     await expect(page.getByTestId(`widget-${id}`)).toBeVisible({ timeout: 30_000 });
   }
@@ -55,9 +69,18 @@ test('fetches weekly prices only after consent and draws the three performance c
   expect(
     asked.every((u) => u.searchParams.get('interval') === '1week' && u.searchParams.get('apikey') === 'test-key'),
   ).toBe(true);
-  // Only symbols and dates go out: no units, amounts or anything else.
+  // Only symbols, the exchange and dates go out: no units, amounts or anything else.
   const keys = new Set(asked.flatMap((u) => [...u.searchParams.keys()]));
-  expect([...keys].sort()).toEqual(['adjust', 'apikey', 'interval', 'order', 'outputsize', 'start_date', 'symbol']);
+  expect([...keys].sort()).toEqual([
+    'adjust',
+    'apikey',
+    'exchange',
+    'interval',
+    'order',
+    'outputsize',
+    'start_date',
+    'symbol',
+  ]);
   // Done: the key and consent fold away by themselves, "update prices" stays.
   await expect(page.getByTestId('exp-api-key')).toHaveCount(0);
 

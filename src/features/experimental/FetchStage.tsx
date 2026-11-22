@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, CloudDownload, X } from 'lucide-react';
+import { Check, CloudDownload, TriangleAlert, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { PerfStatus, TrailItem } from './perfJobStore';
 import './fetchStage.css';
@@ -111,6 +111,7 @@ function Chip({ item }: { item: TrailItem }) {
       title={t(`exp.stage.source.${item.source}`)}
     >
       {item.source === 'NET' && <CloudDownload className="size-3 text-primary" aria-hidden />}
+      {item.source === 'TICKER' && <TriangleAlert className="size-3 text-warn" aria-hidden />}
       {item.source === 'STORED' && <Check className="size-3 text-muted-foreground" aria-hidden />}
       {item.symbol}
     </span>
