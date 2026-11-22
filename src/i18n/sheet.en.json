@@ -36,15 +36,22 @@
   },
   "map": {
     "title": "Match the columns",
-    "help": "Each column of your file can be one field, and each field one column. Required fields are marked.",
+    "help": "Match each field to a column of your file. Most are found for you; check that the examples look right.",
     "column": "Column {{n}}: {{name}}",
     "emptyName": "(no name)",
     "samples": "Examples",
     "none": "Not used",
-    "required": "required",
     "missing": "Still needed: {{fields}}",
     "template": "Saved mapping used: {{name}}",
-    "progress": "Required fields {{done}} of {{total}}"
+    "requiredTitle": "Required",
+    "optionalTitle": "Optional",
+    "optionalHint": "Only pick the ones your file has.",
+    "showAll": "Show unused optional fields ({{count}})",
+    "showLess": "Show fewer",
+    "pick": "Choose a column",
+    "notPicked": "Not chosen yet",
+    "unused": "Columns not used",
+    "usedBy": "now {{field}}"
   },
   "field": {
     "tradeDate": "Trade date",

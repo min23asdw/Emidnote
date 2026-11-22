@@ -5,6 +5,7 @@ import type { ReviewItem } from '@/review/items';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatDec } from '@/lib/format';
+import { canonicalTradeKey } from '@/domain/tradeKey';
 
 /** Wrap file names in <strong> inside a translated sentence (spec §10.3.5: names in bold). */
 export function emphasize(text: string, names: readonly (string | undefined)[]): ReactNode[] {
@@ -75,7 +76,7 @@ export function CompareRows({
   labels: [string, string];
 }) {
   const { t } = useTranslation();
-  const keys = [...new Set([...a, ...b].map((r) => r.tradeKey))];
+  const keys = [...new Set([...a, ...b].map((r) => canonicalTradeKey(r.tradeKey)))];
   return (
     <div className="overflow-x-auto rounded-lg border">
       <table className="w-full text-xs" data-testid="compare-rows">
@@ -89,8 +90,8 @@ export function CompareRows({
         </thead>
         <tbody className="divide-y">
           {keys.map((k) => {
-            const ra = a.find((r) => r.tradeKey === k);
-            const rb = b.find((r) => r.tradeKey === k);
+            const ra = a.find((r) => canonicalTradeKey(r.tradeKey) === k);
+            const rb = b.find((r) => canonicalTradeKey(r.tradeKey) === k);
             const same = !!ra && !!rb;
             return (
               <tr key={k} className={same ? 'bg-warn/10' : undefined}>

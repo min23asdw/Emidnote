@@ -71,39 +71,62 @@ const isLive = (d: SourceDocument): boolean =>
   (d.role ?? 'PRIMARY') === 'PRIMARY' &&
   !d.voidedBy;
 
-function make(item: Omit<ReviewItem, 'key' | 'severity'> & { severity: Severity }): ReviewItem {
+type KeyOf = Pick<ReviewItem, 'docIds' | 'issues'>;
+
+/** keyOf: what the key is built from when not the item itself (a group of hundreds would make a huge URL). */
+function make(item: Omit<ReviewItem, 'key' | 'severity'> & { severity: Severity }, keyOf: KeyOf = item): ReviewItem {
   const key = [
     item.kind,
     item.variant,
-    item.docIds.join('+'),
+    keyOf.docIds.join('+'),
     item.cancellationId ?? '',
     item.rowIdx ?? '',
-    item.issues.map((i) => i.rule).join('.'),
+    keyOf.issues.map((i) => i.rule).join('.'),
   ]
     .filter((x) => x !== '')
     .join(':');
   return { ...item, key, severity: item.handled ? 'info' : item.severity };
 }
 
-function duplicateItems({ docs, transactions }: ReviewInput, byId: Map<string, SourceDocument>): ReviewItem[] {
-  const out: ReviewItem[] = [];
+/**
+ * A/OPEN: documents whose rows repeat an earlier one. Every document that repeats the same earlier one is one item,
+ * so one decision covers them all (a big import used to make one item per file, hundreds in a row).
+ */
+function openDuplicateItems({ docs, transactions }: ReviewInput, byId: Map<string, SourceDocument>): ReviewItem[] {
+  const groups = new Map<string, SourceDocument[]>();
+  for (const d of docs) {
+    const owner = d.suspectedDuplicateOf;
+    if (d.ignoredAt || !owner || !byId.has(owner)) continue;
+    groups.set(owner, [...(groups.get(owner) ?? []), d]);
+  }
+  return [...groups].map(([owner, dups]) => {
+    const sorted = [...dups].sort((a, b) => (b.issueDate ?? b.importedAt).localeCompare(a.issueDate ?? a.importedAt));
+    const effects = sorted.map((d) => excludedEffect(transactions, d.id, 'SUSPECTED_DUPLICATE'));
+    const thb = effects.reduce((a, e) => a.plus(e.thb), new Decimal(0));
+    const docIds = [owner, ...sorted.map((d) => d.id)];
+    const issues = sorted.flatMap((d) => d.validation.issues.filter((i) => i.rule === 'V9'));
+    return make(
+      {
+        kind: 'A',
+        variant: 'OPEN',
+        severity: 'decide',
+        handled: false,
+        docIds,
+        issues,
+        effect: { rows: effects.reduce((a, e) => a + e.rows, 0), thb: thb.toFixed(2) },
+        date: sorted[0]!.issueDate ?? sorted[0]!.importedAt,
+      },
+      sorted.length > 1 ? { docIds: [owner, 'many'], issues: issues.slice(0, 1) } : { docIds, issues },
+    );
+  });
+}
+
+function duplicateItems(input: ReviewInput, byId: Map<string, SourceDocument>): ReviewItem[] {
+  const { docs, transactions } = input;
+  const out: ReviewItem[] = openDuplicateItems(input, byId);
   for (const d of docs) {
     if (d.ignoredAt) continue;
     const date = d.issueDate ?? d.importedAt;
-    if (d.suspectedDuplicateOf && byId.has(d.suspectedDuplicateOf)) {
-      out.push(
-        make({
-          kind: 'A',
-          variant: 'OPEN',
-          severity: 'decide',
-          handled: false,
-          docIds: [d.suspectedDuplicateOf, d.id],
-          issues: d.validation.issues.filter((i) => i.rule === 'V9'),
-          effect: excludedEffect(transactions, d.id, 'SUSPECTED_DUPLICATE'),
-          date,
-        }),
-      );
-    }
     if (d.manualVoid) {
       const kept = d.manualVoid.keptDocumentId;
       out.push(

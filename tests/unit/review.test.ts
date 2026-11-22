@@ -203,6 +203,20 @@ describe('buildReviewItems (spec §10.3.5)', () => {
     expect(await db.audit.count()).toBe(5); // 2 voids, 2 undos, 1 keep-both
   });
 
+  it('A: one decision voids or keeps several copies, and one undo brings them all back', async () => {
+    await store(dupOriginal, 'orig');
+    await store(dupCopy, 'copy');
+    const e = await voidDocument(db, ['copy', 'orig'], undefined);
+    expect((await db.documents.get('copy'))!.voidedBy).toBe(`manual:${e.id}`);
+    expect((await db.documents.get('orig'))!.voidedBy).toBe(`manual:${e.id}`);
+    expect(await counted()).toBe(0);
+    await undo(db, e.id);
+    expect(await counted()).toBe(2);
+    await keepBoth(db, ['copy', 'orig']);
+    expect(await counted()).toBe(4);
+    expect(await db.audit.count()).toBe(3);
+  });
+
   it('B: "this match is wrong" un-matches and never re-matches that file', async () => {
     await store(dupOriginal, 'orig');
     await store(dupCopy, 'copy');

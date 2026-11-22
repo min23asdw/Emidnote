@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { AlertTriangle, Ban, CheckCircle2, OctagonX, Pencil } from 'lucide-react';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { formatDate } from '@/lib/format';
@@ -30,10 +31,18 @@ function ImportedBadge({ row }: { row: TxRow }) {
   );
 }
 
+const EXCLUDED_LABEL = {
+  VOIDED: 'tx.voided',
+  SUSPECTED_DUPLICATE: 'tx.suspected',
+  IN_DIME_DOC: 'tx.inDimeDoc',
+} as const;
+const excludedLabel = (row: TxRow, t: TFunction): string =>
+  row.excludedReason ? t(EXCLUDED_LABEL[row.excludedReason]) : '';
+
 /** The table's narrow Type column: the type badge plus an icon link to Review when the row doesn't count. */
 export function TypeCell({ row }: { row: TxRow }) {
   const { t } = useTranslation();
-  const label = row.excludedReason === 'VOIDED' ? t('tx.voided') : t('tx.suspected');
+  const label = excludedLabel(row, t);
   return (
     <span className="inline-flex items-center gap-1">
       <Badge tone={TYPE_TONE[row.type] ?? 'neutral'}>{row.type}</Badge>
@@ -58,7 +67,7 @@ export function TypeBadge({ row, link = true }: { row: TxRow; link?: boolean }) 
   const { t } = useTranslation();
   const excluded = row.excludedReason && (
     <Badge tone="warn" className={link ? 'underline' : undefined} data-testid="excluded-badge">
-      {row.excludedReason === 'VOIDED' ? t('tx.voided') : t('tx.suspected')}
+      {excludedLabel(row, t)}
     </Badge>
   );
   return (

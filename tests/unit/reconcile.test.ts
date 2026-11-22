@@ -178,3 +178,67 @@ describe('reconcile (spec §4.6)', () => {
     expect(r.docs.get('a')!.issues.map((i) => i.rule)).toEqual(['V7']);
   });
 });
+
+describe('reconcile: spreadsheet imports next to Dime documents', () => {
+  // A sheet has no invoice number or issue date, and was imported before the PDFs (the real case behind 319 items).
+  const sheet = (id: string, r: ParseResult, extra: Partial<LedgerDoc> = {}): LedgerDoc => ({
+    id,
+    importedAt: '2026-10-01T00:00:00.000Z',
+    parsedRows: r.rows.map((x, i) => ({ ...x, id: `${id}-${i}`, dedupeKey: `spreadsheet|${id}|${i}` })),
+    fromSheet: true,
+    ...extra,
+  });
+
+  it('lets the Dime document win silently: the sheet rows it covers are not counted and nothing waits for Review', () => {
+    const r = reconcile([sheet('s', parsed.dupOriginal!), doc('pdf', parsed.dupOriginal!)], []);
+    expect(r.docs.get('pdf')).toMatchObject({ issues: [] });
+    expect(r.docs.get('pdf')!.suspectedDuplicateOf).toBeUndefined();
+    expect(r.docs.get('s')!.suspectedDuplicateOf).toBeUndefined();
+    expect(counted(r).every((t) => t.documentId === 'pdf')).toBe(true);
+    expect(r.transactions.filter((t) => t.documentId === 's').map((t) => t.excludedReason)).toEqual(
+      parsed.dupOriginal!.rows.map(() => 'IN_DIME_DOC'),
+    );
+  });
+
+  it('still counts sheet rows no Dime document has', () => {
+    const r = reconcile([sheet('s', parsed.dupOriginal!), doc('pdf', parsed.single!)], []);
+    expect(counted(r)).toHaveLength(parsed.dupOriginal!.rows.length + parsed.single!.rows.length);
+  });
+
+  it('counts the sheet rows again once the Dime document is voided', () => {
+    const r = reconcile([sheet('s', parsed.dupOriginal!), doc('pdf', parsed.dupOriginal!, { manualVoid: 'x' })], []);
+    expect(counted(r).every((t) => t.documentId === 's')).toBe(true);
+    expect(counted(r)).toHaveLength(parsed.dupOriginal!.rows.length);
+  });
+
+  it('honours "keep both" set on the sheet', () => {
+    const r = reconcile(
+      [sheet('s', parsed.dupOriginal!, { duplicateResolution: 'KEEP_BOTH' }), doc('pdf', parsed.dupOriginal!)],
+      [],
+    );
+    expect(counted(r)).toHaveLength(parsed.dupOriginal!.rows.length * 2);
+  });
+});
+
+describe('reconcile: trade keys written differently', () => {
+  it('sees a spreadsheet row with `1|180` as the Dime row `1.0000000|180.00`', () => {
+    const r0 = parsed.single!.rows[0]!;
+    const [o, d, ty, sy, u, g] = r0.tradeKey.split('|');
+    const plain = (x: string) => String(Number(x));
+    const sheetRow = {
+      ...r0,
+      id: 's-0',
+      dedupeKey: 'spreadsheet|s|0',
+      tradeKey: [o, d, ty, sy, plain(u!), plain(g!)].join('|'),
+    };
+    expect(sheetRow.tradeKey).not.toBe(r0.tradeKey);
+    const r = reconcile(
+      [
+        { id: 's', importedAt: '2026-10-01T00:00:00.000Z', parsedRows: [sheetRow], fromSheet: true },
+        doc('pdf', parsed.single!),
+      ],
+      [],
+    );
+    expect(r.transactions.find((t) => t.documentId === 's')!.excludedReason).toBe('IN_DIME_DOC');
+  });
+});

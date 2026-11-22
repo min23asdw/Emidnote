@@ -1,6 +1,7 @@
 import type { DocRole, InvoiceCancellation, Transaction, ValidationIssue } from '@/domain/types';
 import type { ParsedTransaction } from '@/parsers/types';
 import { bangkokDate } from '@/parsers/dates';
+import { canonicalTradeKey } from '@/domain/tradeKey';
 
 /** What reconcile needs to know about a stored document. */
 export interface LedgerDoc {
@@ -16,6 +17,8 @@ export interface LedgerDoc {
   manualVoid?: string;
   /** M2: the user picked this copy among documents sharing its taxInvoiceNo. */
   preferredRevision?: boolean;
+  /** The user's own spreadsheet import: a Dime document with the same trade wins over it without asking. */
+  fromSheet?: boolean;
 }
 
 /** voidedBy value for documents the user voided in Review (spec §10.3.6). */
@@ -188,21 +191,39 @@ function applyManualVoids(docs: readonly LedgerDoc[], out: Map<string, DocOutcom
   }
 }
 
-/** Spec §4.6/V9: the same trade on two live invoices. The later invoice's colliding rows wait for Review. */
-function flagCrossInvoice(docs: readonly LedgerDoc[], out: Map<string, DocOutcome>): Set<string> {
-  const live = docs
-    .filter((d) => out.get(d.id)!.role === 'PRIMARY' && !out.get(d.id)!.voidedBy)
-    .sort((a, b) => (a.issueDate ?? '').localeCompare(b.issueDate ?? '') || chronological(a, b));
+interface CrossInvoice {
+  /** Rows of a later invoice that repeat an earlier one: not counted until Review decides (V9). */
+  colliding: Set<string>;
+  /** Spreadsheet rows a Dime document also has: the document counts, the sheet row does not. */
+  covered: Set<string>;
+}
+
+/** Dime documents first (they own a trade before any sheet does), then by issue date. */
+const ownerOrder = (a: LedgerDoc, b: LedgerDoc): number =>
+  Number(!!a.fromSheet) - Number(!!b.fromSheet) ||
+  (a.issueDate ?? '').localeCompare(b.issueDate ?? '') ||
+  chronological(a, b);
+
+/**
+ * Spec §4.6/V9: the same trade on two live invoices. The later invoice's colliding rows wait for Review.
+ * A spreadsheet row that a Dime document also has is simply covered by it, the same as at import time.
+ */
+function flagCrossInvoice(docs: readonly LedgerDoc[], out: Map<string, DocOutcome>): CrossInvoice {
+  const live = docs.filter((d) => out.get(d.id)!.role === 'PRIMARY' && !out.get(d.id)!.voidedBy).sort(ownerOrder);
   const owner = new Map<string, LedgerDoc>();
-  const collidingRowIds = new Set<string>();
+  const colliding = new Set<string>();
+  const covered = new Set<string>();
   for (const d of live) {
-    const clash = d.parsedRows
-      .map((r) => ({ r, other: owner.get(r.tradeKey) }))
-      .filter((x) => x.other && x.other.taxInvoiceNo !== d.taxInvoiceNo);
+    const matches = d.parsedRows
+      .map((r) => ({ r, other: owner.get(canonicalTradeKey(r.tradeKey)) }))
+      .filter((x): x is { r: ParsedTransaction; other: LedgerDoc } => !!x.other);
+    const byDime = d.fromSheet ? matches.filter((x) => !x.other.fromSheet) : [];
+    if (d.duplicateResolution !== 'KEEP_BOTH') for (const { r } of byDime) covered.add(r.id);
+    const clash = matches.filter((x) => !byDime.includes(x) && x.other.taxInvoiceNo !== d.taxInvoiceNo);
     const keepBoth =
-      d.duplicateResolution === 'KEEP_BOTH' || clash.some((x) => x.other!.duplicateResolution === 'KEEP_BOTH');
+      d.duplicateResolution === 'KEEP_BOTH' || clash.some((x) => x.other.duplicateResolution === 'KEEP_BOTH');
     if (clash.length > 0 && !keepBoth) {
-      const other = clash[0]!.other!;
+      const other = clash[0]!.other;
       const o = out.get(d.id)!;
       out.set(d.id, {
         ...o,
@@ -212,15 +233,18 @@ function flagCrossInvoice(docs: readonly LedgerDoc[], out: Map<string, DocOutcom
           {
             rule: 'V9',
             level: 'ERROR',
-            message: `${clash.length} row(s) also appear on invoice ${other.taxInvoiceNo}: possible duplicate invoice`,
+            message: `${clash.length} row(s) also appear on ${other.taxInvoiceNo ? `invoice ${other.taxInvoiceNo}` : 'another imported file'}: possible duplicate`,
           },
         ],
       });
-      for (const { r } of clash) collidingRowIds.add(r.id);
+      for (const { r } of clash) colliding.add(r.id);
     }
-    for (const r of d.parsedRows) if (!owner.has(r.tradeKey)) owner.set(r.tradeKey, d);
+    for (const r of d.parsedRows) {
+      const k = canonicalTradeKey(r.tradeKey);
+      if (!owner.has(k)) owner.set(k, d);
+    }
   }
-  return collidingRowIds;
+  return { colliding, covered };
 }
 
 export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly InvoiceCancellation[]): ReconcileResult {
@@ -228,7 +252,7 @@ export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly In
   resolveInvoiceGroups(docs, out);
   const resolvedCancellations = applyCancellations(cancellations, docs, out);
   applyManualVoids(docs, out);
-  const colliding = flagCrossInvoice(docs, out);
+  const { colliding, covered } = flagCrossInvoice(docs, out);
 
   const transactions: Transaction[] = [];
   for (const d of docs) {
@@ -251,7 +275,13 @@ export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly In
         continue;
       }
       seen.set(r.dedupeKey, r);
-      const excludedReason = o.voidedBy ? 'VOIDED' : colliding.has(r.id) ? 'SUSPECTED_DUPLICATE' : undefined;
+      const excludedReason = o.voidedBy
+        ? 'VOIDED'
+        : colliding.has(r.id)
+          ? 'SUSPECTED_DUPLICATE'
+          : covered.has(r.id)
+            ? 'IN_DIME_DOC'
+            : undefined;
       transactions.push({ ...r, documentId: d.id, ...(excludedReason ? { excludedReason } : {}) });
     }
   }

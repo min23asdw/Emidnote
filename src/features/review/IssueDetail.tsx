@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SourceDocument, Transaction } from '@/domain/types';
 import type { ReviewItem } from '@/review/items';
+import { canonicalTradeKey } from '@/domain/tradeKey';
 import { issueKeysOf } from '@/review/items';
 import * as actions from '@/review/actions';
 import { getDb } from '@/db/dexie';
@@ -16,6 +17,9 @@ import { RowForm } from './RowForm';
 import type { PdfTarget } from './PdfPreview';
 import { itemTitle } from './IssueList';
 import { Action, CompareRows, RowDiff, Section, Technical, emphasize } from './IssueParts';
+
+/** A group of copies shows this many file cards; the rest are counted in one line. */
+const MAX_COPY_CARDS = 5;
 
 interface IssueDetailProps {
   item: ReviewItem;
@@ -95,35 +99,53 @@ export function IssueDetail({ item, data, onOpenPdf, onRetry }: IssueDetailProps
     case 'A': {
       if (item.variant === 'OPEN') {
         const noMail = docs.every((d) => !d.emailDate);
+        // [original, copy…]: several copies of one original are one item and one decision.
+        const copies = docs.slice(1);
+        const copyIds = copies.map((d) => d.id);
+        const many = copies.length > 1;
+        const shown = copies.slice(0, MAX_COPY_CARDS);
+        const copyRows = copies.flatMap((d) => rowsOf(d));
+        const copyKeys = new Set(copyRows.map((r) => canonicalTradeKey(r.tradeKey)));
+        // A big original (a spreadsheet, say) would list every one of its rows: show only the ones the copies repeat.
+        const originalRows = many
+          ? rowsOf(docA).filter((r) => copyKeys.has(canonicalTradeKey(r.tradeKey)))
+          : rowsOf(docA);
+        const copiesName = many ? t('review.kinds.A.manyFiles', { first: fileB, count: copies.length - 1 }) : fileB;
+        const names = { fileA, fileB: copiesName };
         body = (
           <>
-            {what(t('review.kinds.A.what', { fileA, fileB, rows: item.effect.rows }))}
+            {what(t('review.kinds.A.what', { ...names, rows: item.effect.rows }))}
             {noMail && <p className="rounded-lg bg-info/10 p-3 text-sm">{t('review.kinds.A.mboxHint')}</p>}
             {files([
               { doc: docA, label: t('review.kinds.A.compareA') },
-              { doc: docB, label: t('review.kinds.A.compareB') },
+              ...shown.map((doc) => ({ doc, label: t('review.kinds.A.compareB') })),
             ])}
+            {copies.length > shown.length && (
+              <p className="text-sm text-muted-foreground" data-testid="more-copies">
+                {t('review.kinds.A.moreFiles', { count: copies.length - shown.length, fileA })}
+              </p>
+            )}
             <Section title={t('review.sections.evidence')}>
               <CompareRows
-                a={rowsOf(docA)}
-                b={rowsOf(docB)}
+                a={originalRows}
+                b={copyRows}
                 labels={[t('review.kinds.A.compareA'), t('review.kinds.A.compareB')]}
               />
             </Section>
-            {effect(t('review.kinds.A.effect', { fileA, fileB, rows: item.effect.rows, thb }))}
+            {effect(t('review.kinds.A.effect', { ...names, rows: item.effect.rows, thb }))}
             {actionsBox(
               <>
                 <Action
                   variant="primary"
                   testId="action-use-a"
-                  label={t('review.kinds.A.useA', { fileA, fileB })}
+                  label={t('review.kinds.A.useA', names)}
                   help={t('review.kinds.A.useAHelp')}
                   disabled={busy}
-                  onClick={() => void run(() => actions.voidDocument(db, docB!.id, docA!.id))}
+                  onClick={() => void run(() => actions.voidDocument(db, copyIds, docA!.id))}
                 />
                 <Action
                   testId="action-use-b"
-                  label={t('review.kinds.A.useB', { fileA, fileB })}
+                  label={t('review.kinds.A.useB', names)}
                   help={t('review.kinds.A.useBHelp')}
                   disabled={busy}
                   onClick={() => void run(() => actions.voidDocument(db, docA!.id, docB!.id))}
@@ -153,7 +175,12 @@ export function IssueDetail({ item, data, onOpenPdf, onRetry }: IssueDetailProps
                   data-testid="confirm-keep-both"
                   onClick={() => {
                     setConfirmKeepBoth(false);
-                    void run(() => actions.keepBoth(db, docB!.id));
+                    void run(() =>
+                      actions.keepBoth(
+                        db,
+                        docs.slice(1).map((d) => d.id),
+                      ),
+                    );
                   }}
                 >
                   {t('review.kinds.A.confirmYes')}

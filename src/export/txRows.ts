@@ -39,7 +39,7 @@ export interface TxRow {
   impliedFx: DecStr | null;
   check: RowCheck;
   /** Absent = counted. Excluded rows are struck through and left out of every aggregate (spec §8). */
-  excludedReason?: 'VOIDED' | 'SUSPECTED_DUPLICATE';
+  excludedReason?: 'VOIDED' | 'SUSPECTED_DUPLICATE' | 'IN_DIME_DOC';
   manualOverride: boolean;
   /** Read from the user's own spreadsheet, not from a broker document. */
   imported?: true;

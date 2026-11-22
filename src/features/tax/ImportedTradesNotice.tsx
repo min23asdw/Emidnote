@@ -12,7 +12,7 @@ async function countImported(year: number): Promise<number> {
   return db.transactions
     .where('tradeDate')
     .between(`${year}-01-01`, `${year}-12-31`, true, true)
-    .filter((t) => ids.has(t.documentId) && t.excludedReason !== 'VOIDED')
+    .filter((t) => ids.has(t.documentId) && t.excludedReason !== 'VOIDED' && t.excludedReason !== 'IN_DIME_DOC')
     .count();
 }
 

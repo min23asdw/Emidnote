@@ -239,6 +239,7 @@ export async function reconcileLedger(db: EmidDB): Promise<{ counted: number; ex
       issueDate: d.issueDate,
       parsedRows: d.parsedRows ?? [],
       ...(d.duplicateResolution ? { duplicateResolution: d.duplicateResolution } : {}),
+      ...(d.docType === 'SPREADSHEET' ? { fromSheet: true } : {}),
       ...(d.manualVoid ? { manualVoid: d.manualVoid.auditId } : {}),
       ...(d.preferredRevision ? { preferredRevision: true } : {}),
     }));

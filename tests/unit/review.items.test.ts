@@ -71,6 +71,20 @@ describe('A: duplicates', () => {
     });
   });
 
+  it('copies of the same original are one item, newest first, with one short key and their effects added up', () => {
+    const docs = [
+      doc('orig'),
+      withIssues('c1', [issue('V9')], { suspectedDuplicateOf: 'orig', issueDate: '2026-01-02' }),
+      withIssues('c2', [issue('V9')], { suspectedDuplicateOf: 'orig', issueDate: '2026-01-03' }),
+      withIssues('x', [issue('V9')], { suspectedDuplicateOf: 'c1' }),
+    ];
+    const txs = [row('c1', '1.00', 'SUSPECTED_DUPLICATE'), row('c2', '2.50', 'SUSPECTED_DUPLICATE')];
+    const a = build(docs, txs).filter((i) => i.kind === 'A');
+    expect(a.map((i) => i.docIds)).toEqual([['orig', 'c2', 'c1'], ['c1', 'x']]);
+    expect(a[0]).toMatchObject({ key: 'A:OPEN:orig+many:V9', effect: { rows: 2, thb: '3.50' } });
+    expect(a[0]!.issues).toHaveLength(2);
+  });
+
   it('is not raised when the original is not in the list, or the copy is ignored', () => {
     expect(build([withIssues('copy', [], { suspectedDuplicateOf: 'gone' })]).filter((i) => i.kind === 'A')).toEqual([]);
     const ignored = doc('copy', { suspectedDuplicateOf: 'orig', ignoredAt: '2026-01-05' });

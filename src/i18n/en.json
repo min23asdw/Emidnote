@@ -131,6 +131,7 @@
     "noMatch": "No rows match the filters",
     "voided": "Cancelled",
     "suspected": "Possible duplicate",
+    "inDimeDoc": "Already in a Dime document",
     "imported": "From file",
     "importedHint": "Imported from your own file; no broker document backs it",
     "edited": "Edited by hand",
@@ -443,7 +444,9 @@
         "compareA": "Invoice A (counted)",
         "compareB": "Invoice B (not counted)",
         "same": "Same",
-        "onlyIn": "Only in {{side}}"
+        "onlyIn": "Only in {{side}}",
+        "manyFiles": "{{first}} and {{count}} more files",
+        "moreFiles": "And {{count}} more files that repeat {{fileA}} the same way. The actions below apply to every file in this item at once."
       },
       "B": {
         "title": "Dime cancelled this invoice",

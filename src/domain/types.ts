@@ -287,7 +287,7 @@ export interface Transaction {
   impliedFx?: DecStr;
   rowWarnings: string[];
   /** M1: why this row is left out of every calculation (spec §4.5 V9/V10). Absent = counted. */
-  excludedReason?: 'VOIDED' | 'SUSPECTED_DUPLICATE';
+  excludedReason?: 'VOIDED' | 'SUSPECTED_DUPLICATE' | 'IN_DIME_DOC';
   /** M1: position on the page, for the Review highlight (spec §10.3). */
   source?: { page: number; y: number };
   userNote?: string;

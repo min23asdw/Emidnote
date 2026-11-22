@@ -32,6 +32,11 @@ const ICON: Record<Severity, string> = { decide: '⛔', check: '⚠️', info: '
 
 /** The file the item is mainly about: the one not counted (A/B/D/E), else the first. */
 function mainFile(item: ReviewItem, docs: Map<string, SourceDocument>): string | undefined {
+  // A group of copies of one original: [original, newest copy, …] → "newest copy +N".
+  if (item.kind === 'A' && item.docIds.length > 2) {
+    const first = docs.get(item.docIds[1]!)?.fileName;
+    return first ? `${first} +${item.docIds.length - 2}` : undefined;
+  }
   const id = ['A', 'B', 'D', 'E'].includes(item.kind) ? item.docIds[item.docIds.length - 1] : item.docIds[0];
   return id ? docs.get(id)?.fileName : undefined;
 }

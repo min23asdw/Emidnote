@@ -26,8 +26,8 @@ async function runFile(page: Page): Promise<void> {
   await page.getByTestId('sheet-file-input').setInputFiles(file);
   await expect(page.getByTestId('sheet-next')).toBeEnabled();
   await page.getByTestId('sheet-next').click();
-  // adjust one mapping: the price column
-  await page.getByTestId('sheet-col-4').selectOption('price');
+  // adjust one mapping: the price field reads column 5 ("Px")
+  await page.getByTestId('sheet-field-price').selectOption('4');
   await expect(page.getByTestId('sheet-missing')).toHaveCount(0);
   await noHorizontalScroll(page);
   await page.getByTestId('sheet-next').click();

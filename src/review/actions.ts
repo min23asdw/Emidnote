@@ -123,15 +123,19 @@ export async function undo(db: EmidDB, auditId: string): Promise<void> {
 
 // ---- the decisions offered by Review (spec §10.3.5) ----
 
-/** A: keep one invoice, void the other. */
-export function voidDocument(db: EmidDB, voidId: string, keptId?: string): Promise<AuditEntry> {
+/** A: keep one invoice, void the other(s). Several files are one decision, so one undo restores them all. */
+export function voidDocument(db: EmidDB, voidIds: string | readonly string[], keptId?: string): Promise<AuditEntry> {
   const id = newId();
+  const at = now();
+  const voids = typeof voidIds === 'string' ? [voidIds] : voidIds;
   return applyDecision(
     db,
     {
       action: 'VOID_MANUAL',
       docs: {
-        [voidId]: { manualVoid: { auditId: id, at: now(), ...(keptId ? { keptDocumentId: keptId } : {}) } },
+        ...Object.fromEntries(
+          voids.map((v) => [v, { manualVoid: { auditId: id, at, ...(keptId ? { keptDocumentId: keptId } : {}) } }]),
+        ),
         ...(keptId ? { [keptId]: { manualVoid: undefined } } : {}),
       },
     },
@@ -140,8 +144,12 @@ export function voidDocument(db: EmidDB, voidId: string, keptId?: string): Promi
 }
 
 /** A: "not a duplicate, keep both" — only after the user confirmed the extra rows (UI). */
-export function keepBoth(db: EmidDB, docId: string): Promise<AuditEntry> {
-  return applyDecision(db, { action: 'KEEP_BOTH', docs: { [docId]: { duplicateResolution: 'KEEP_BOTH' } } });
+export function keepBoth(db: EmidDB, docIds: string | readonly string[]): Promise<AuditEntry> {
+  const ids = typeof docIds === 'string' ? [docIds] : docIds;
+  return applyDecision(db, {
+    action: 'KEEP_BOTH',
+    docs: Object.fromEntries(ids.map((d) => [d, { duplicateResolution: 'KEEP_BOTH' }])),
+  });
 }
 
 /** E: pick the valid copy among documents sharing a taxInvoiceNo. */
