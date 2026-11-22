@@ -7,7 +7,9 @@ import { pnd90Lines } from '@/domain/tax/pnd90';
 import {
   compareThaiOptions,
   defaultThaiWht,
+  returnIncome,
   thaiCredit,
+  thaiYearResult,
   thaiYearTotals,
   withThaiIncome,
 } from '@/domain/tax/thaiDividends';
@@ -82,6 +84,17 @@ describe('Thai dividend credit (ม.47 ทวิ)', () => {
     expect(other).toHaveLength(1);
     expect(out).toHaveLength(2);
     expect(out[1]).toMatchObject({ section: '40(4)', amount: '12500', whtPaid: '3500' });
+  });
+
+  it('returnIncome adds the Thai row only under INCLUDE', () => {
+    const other = salary('100000');
+    const totals = thaiYearTotals([div()], 2025);
+    const cmp = compare([div()], other);
+    expect(returnIncome(other, thaiYearResult('FINAL', totals, cmp))).toEqual(other);
+    const inc = returnIncome(other, thaiYearResult('INCLUDE', totals, cmp));
+    expect(inc).toHaveLength(2);
+    expect(inc[1]).toMatchObject({ amount: '12500', whtPaid: '3500' });
+    expect(other).toHaveLength(1);
   });
 });
 

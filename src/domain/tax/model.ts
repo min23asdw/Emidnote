@@ -12,13 +12,7 @@ import { allocate, comparePolicies, RESIDENT_DAYS, type AllocatorResult, type Ye
 import { taxTable } from './brackets';
 import { baseNetUnfloored, computeTax, NO_FOREIGN, type TaxComputation } from './income';
 import type { CashMovement, Dividend, PoolKind, TaxSettings, TaxYear, ThaiDividend } from './types';
-import {
-  compareThaiOptions,
-  thaiYearResult,
-  thaiYearTotals,
-  withThaiIncome,
-  type ThaiYearResult,
-} from './thaiDividends';
+import { compareThaiOptions, returnIncome, thaiYearResult, thaiYearTotals, type ThaiYearResult } from './thaiDividends';
 
 /** Everything the Tax page shows, from stored records, in one pure call (spec §7). */
 
@@ -241,7 +235,7 @@ export function buildTaxModel(input: TaxModelInput, memo?: Map<string, unknown>)
         totals,
       }),
     );
-    const otherIncome = option === 'INCLUDE' ? withThaiIncome(record.otherIncome, totals) : record.otherIncome;
+    const otherIncome = returnIncome(record.otherIncome, thai);
     const base = { table, otherIncome, deductions: record.deductions };
     const main = computeTax({ ...base, gainSection: input.settings.gainSection, foreign: f });
     const baseNet = baseNetUnfloored(table, otherIncome, record.deductions);

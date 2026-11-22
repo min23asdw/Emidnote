@@ -13,7 +13,6 @@ import { listedMovements, type TaxData } from './useTaxData';
 import { DEC, NUM, Field, InfoTip, Note, otherIncomeTotal, pct, Select, thb, yearLabel } from './ui';
 import { abroadUSD, defaultFx, SplitBar } from './AbroadSplit';
 
-
 /**
  * "Planner" (spec §7.5), written to be read top to bottom: what is still abroad, one question (how much do you want
  * to bring home?), the answer, then the other options, each explaining itself.
@@ -41,7 +40,9 @@ export function PlannerTab({ data, result }: { data: TaxData; result: TaxYearRes
         const year = result.year + i;
         // Later years: that year's own facts if entered, else the same base as the first year.
         const own = model.years.find(
-          (y) => y.year === year && (y.record.otherIncome.length > 0 || y.record.deductions.length > 0),
+          (y) =>
+            y.year === year &&
+            (y.record.otherIncome.length > 0 || y.record.deductions.length > 0 || y.thai.includedIncomeTHB !== '0'),
         );
         return {
           year,
@@ -270,7 +271,8 @@ function PlanBase({ result }: { result: TaxYearResult }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
   const year = yearLabel(result.year, locale);
-  const other = otherIncomeTotal(result.record);
+  // Thai dividends under INCLUDE are income for the plan too (gross + credit).
+  const other = otherIncomeTotal(result.record).plus(result.thai.includedIncomeTHB).plus(result.thai.includedCreditTHB);
   if (other.isZero())
     return (
       <Note tone="warn" testId="plan-no-other">

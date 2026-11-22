@@ -39,9 +39,9 @@ export type PerfStatus =
       pending: number;
       /** fromStore: rough minutes "update prices" would take. */
       etaMin: number;
-      /** A Massive key is set but its grouped update failed; Twelve Data fetched those tickers instead. */
       /** Tickers whose exchange the provider refused: priced by ticker alone, which may be another listing. */
       tickerOnly: string[];
+      /** A Massive key is set but its grouped update failed; Twelve Data fetched those tickers instead. */
       bulkError: 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE' | null;
     }
   | { kind: 'error'; error: PerfErrorKind; message: string };

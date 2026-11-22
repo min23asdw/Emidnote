@@ -126,6 +126,11 @@ export interface ThaiYearResult {
   includedWhtTHB: DecStr;
 }
 
+/** The year's other income as the return counts it: with the Thai dividend row under INCLUDE, as entered under FINAL. */
+export function returnIncome(otherIncome: readonly OtherIncome[], thai: ThaiYearResult): OtherIncome[] {
+  return thai.option === 'INCLUDE' ? withThaiIncome(otherIncome, thai.totals) : [...otherIncome];
+}
+
 export function thaiYearResult(
   option: ThaiDividendOption,
   totals: ThaiYearTotals,

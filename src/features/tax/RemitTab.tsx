@@ -10,6 +10,7 @@ import { usePrefs } from '@/app/prefs';
 import { formatDate } from '@/lib/formatDate';
 import { taxTable } from '@/domain/tax/brackets';
 import { computeTax } from '@/domain/tax/income';
+import { returnIncome } from '@/domain/tax/thaiDividends';
 import type { Allocation, AllocWarning } from '@/domain/tax/allocator';
 import type { CashMovement, ManualSplit, PoolKind } from '@/domain/tax/types';
 import { deleteMovement, TaxInputError, updateTaxSettings } from './taxStore';
@@ -310,13 +311,7 @@ const WARN_TONE: Record<AllocWarning['kind'], 'danger' | 'warn'> = {
   MANUAL_INCOMPLETE: 'warn',
 };
 
-function Warnings({
-  warnings,
-  movements,
-}: {
-  warnings: readonly AllocWarning[];
-  movements: readonly CashMovement[];
-}) {
+function Warnings({ warnings, movements }: { warnings: readonly AllocWarning[]; movements: readonly CashMovement[] }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
   if (warnings.length === 0) return null;
@@ -340,23 +335,23 @@ function Warnings({
 export function PolicyComparison({ data, year }: { data: TaxData; year: number }) {
   const { t } = useTranslation();
   const { locale } = usePrefs();
-  const record = data.model.years.find((y) => y.year === year)?.record;
+  const yearResult = data.model.years.find((y) => y.year === year);
   const rows = useMemo(
     () =>
       data.model.comparison.map((r) => {
         const y = r.byYear.find((b) => b.year === year);
-        const tax = record
+        const tax = yearResult
           ? computeTax({
               table: taxTable(year).table,
-              otherIncome: record.otherIncome,
-              deductions: record.deductions,
+              otherIncome: returnIncome(yearResult.record.otherIncome, yearResult.thai),
+              deductions: yearResult.record.deductions,
               gainSection: data.raw.settings.gainSection,
               foreign: y ?? { gainTHB: '0', dividendGrossTHB: '0', dividendWhtTHB: '0', interestTHB: '0' },
             })
           : null;
         return { policy: r.policy, y, tax };
       }),
-    [data, year, record],
+    [data, year, yearResult],
   );
   if (!data.model.allocation.byYear.some((y) => y.year === year)) {
     return (
