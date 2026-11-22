@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, typ
 import { useTranslation } from 'react-i18next';
 import type { Row, Table } from '@tanstack/react-table';
 import { useVirtualizer, type VirtualItem } from '@tanstack/react-virtual';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/format';
 import { useShownDec } from '@/app/useShownDec';
@@ -138,8 +138,9 @@ export function TxTable({ table, density, locale, onOpen }: TxTableProps) {
                   <button
                     type="button"
                     className={cn(
-                      'flex h-10 w-full items-center gap-1 px-3 hover:text-foreground',
+                      'group/th flex h-10 w-full items-center gap-1 px-3 hover:text-foreground',
                       spec.kind === 'num' && 'justify-end',
+                      sorted && 'text-foreground',
                     )}
                     onClick={c.getToggleSortingHandler()}
                     title={t('tx.sortHint')}
@@ -148,6 +149,12 @@ export function TxTable({ table, density, locale, onOpen }: TxTableProps) {
                     <span className="truncate">{t(`tx.col.${c.id}`)}</span>
                     {sorted === 'asc' && <ArrowUp className="size-3 shrink-0" aria-hidden />}
                     {sorted === 'desc' && <ArrowDown className="size-3 shrink-0" aria-hidden />}
+                    {!sorted && (
+                      <ArrowUpDown
+                        className="size-3 shrink-0 opacity-0 transition-opacity group-hover/th:opacity-50"
+                        aria-hidden
+                      />
+                    )}
                     {sorted && multi > 0 && <span className="num text-[10px]">{multi}</span>}
                   </button>
                   <div

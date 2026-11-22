@@ -3,6 +3,7 @@ import type { ISODate, SourceDocument, Transaction } from '@/domain/types';
 import type { LedgerResult, RealizedMatch } from '@/domain/lots';
 import { unrealized, type PriceSource } from '@/domain/pnl';
 import { sectorOf, type Sector } from '@/config/sectors';
+import { assetTypeOf, type AssetType } from './assetType';
 
 /**
  * Profit and trading-behaviour charts that need no network: realized P&L from the cost lots, unrealized P&L valued
@@ -62,6 +63,8 @@ export interface PnlModel {
   tickers: TickerPnl[];
   held: HeldReturn[];
   themes: ThemePnl[];
+  /** Value held now per asset type, biggest first (the allocation chart). */
+  assetTypes: { name: AssetType; value: number }[];
   monthlyRealized: { months: string[]; gain: number[]; count: number[] };
   sells: SellPoint[];
   holdBuckets: HoldBucket[];
@@ -244,6 +247,13 @@ export function buildPnl(p: PnlInput): PnlModel {
   for (const t of p.trades) if (t.type === 'BUY') theme(t.symbol).bought += amount(t);
   for (const x of tickers) theme(x.symbol).total += x.total;
   for (const h of held) theme(h.symbol).value += h.value;
+  const types = new Map<AssetType, number>();
+  open.forEach((u, i) => {
+    const pos = p.ledger.positions[i]!;
+    const value = Number(thb ? u.marketValueTHB : u.marketValueCcy);
+    const k = assetTypeOf(pos, themeOf(pos.symbol));
+    types.set(k, (types.get(k) ?? 0) + value);
+  });
 
   const index = new Map(p.months.map((m, i) => [m, i]));
   const gain = p.months.map(() => 0);
@@ -282,6 +292,10 @@ export function buildPnl(p: PnlInput): PnlModel {
     themes: [...themes]
       .map(([name, v]) => ({ name, ...v, returnPct: ratio(v.total, v.bought) }))
       .sort((a, b) => b.value - a.value || b.bought - a.bought),
+    assetTypes: [...types]
+      .filter(([, value]) => value > 0)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value),
     monthlyRealized: { months: p.months, gain, count },
     sells: sells.sort((a, b) => a.date.localeCompare(b.date)),
     holdBuckets: buckets,

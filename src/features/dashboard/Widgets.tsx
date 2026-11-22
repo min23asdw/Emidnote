@@ -44,6 +44,7 @@ const TILES: readonly DashTile[] = [
   // The portfolio's value first: where it came from, and the month-end sheet.
   { id: 'bridge', w: 6, title: 'dash.bridge.title', Widget: BridgeWidget },
   { id: 'balance', w: 6, title: 'dash.balance.title', Widget: BalanceWidget },
+  { id: 'theme-weight', w: 6, title: 'dash.pnl.themeWeight.title', Widget: ThemeWeightWidget },
   { id: 'heatmap', w: 12, title: 'dash.heatmap.title', Widget: HeatmapWidget },
   { id: 'monthly', w: 8, title: 'dash.monthly.title', Widget: MonthlyWidget },
   { id: 'timeline', w: 4, tall: true, title: 'dash.timeline.title', Widget: TimelineWidget },
@@ -54,7 +55,6 @@ const TILES: readonly DashTile[] = [
   { id: 'ticker-pnl', w: 6, title: 'dash.pnl.tickers.title', Widget: TickerPnlWidget },
   { id: 'breakdown', w: 6, title: 'dash.breakdown.title', Widget: BreakdownWidget },
   { id: 'theme-return', w: 6, title: 'dash.pnl.themeReturn.title', Widget: ThemeReturnWidget },
-  { id: 'theme-weight', w: 6, title: 'dash.pnl.themeWeight.title', Widget: ThemeWeightWidget },
   // The held-ticker bars run tall: the two monthly charts stack beside them.
   { id: 'held-return', w: 6, tall: true, title: 'dash.pnl.held.title', Widget: HeldReturnWidget },
   { id: 'monthly-realized', w: 6, title: 'dash.pnl.monthly.title', Widget: MonthlyRealizedWidget },

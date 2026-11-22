@@ -49,7 +49,9 @@ function load(): TablePrefs {
   // Columns added in a later version are appended, removed ones dropped.
   const order = (saved.order ?? DEFAULT_PREFS.order).filter((k) => known.has(k));
   for (const c of TX_COLUMNS) if (!order.includes(c.key)) order.push(c.key);
-  return { ...DEFAULT_PREFS, ...saved, order };
+  // A table saved by the old three-state sort may have no sort at all; fall back to newest first.
+  const sorting = saved.sorting && saved.sorting.length > 0 ? saved.sorting : DEFAULT_PREFS.sorting;
+  return { ...DEFAULT_PREFS, ...saved, order, sorting };
 }
 
 export const useTablePrefs = create<TablePrefsStore>((set, get) => ({

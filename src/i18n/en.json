@@ -171,8 +171,8 @@
       "title": "Columns",
       "pin": "Pin",
       "unpin": "Unpin",
-      "up": "Move up",
-      "down": "Move down",
+      "drag": "Drag to move: {{column}}",
+      "dragHint": "Drag ⋮⋮ to reorder (keyboard: focus it and press ↑/↓)",
       "reset": "Reset"
     },
     "col": {
@@ -954,8 +954,17 @@
         "info": "Total P&L ÷ amount bought in that theme this period. Theme = sector (edit in Settings)."
       },
       "themeWeight": {
-        "title": "Weight of each theme",
-        "info": "Share of the value held at the end of the period, by sector."
+        "title": "Asset allocation",
+        "info": "Share of the value held at the end of the period, by asset type and by sector. ETFs and funds are known from the built-in sector table or your own choice in Settings.",
+        "byType": "Asset type",
+        "bySector": "Sector",
+        "group": "Group",
+        "type": {
+          "STOCK": "Foreign stocks",
+          "FUND": "ETFs/funds",
+          "OPTION": "Options",
+          "TH_STOCK": "Thai stocks"
+        }
       },
       "held": {
         "title": "P&L per held ticker (%)",

@@ -20,7 +20,7 @@ import {
 import { TX_COLUMNS } from '@/export/columns';
 import type { TxRow } from '@/export/txRows';
 import { globalMatch, groupSum, isEmptyFilter, matchesFilter, sortKey, type FilterValue } from './filters';
-import { useTablePrefs } from './tablePrefs';
+import { DEFAULT_PREFS, useTablePrefs } from './tablePrefs';
 import { canvasMeasure, fitWidths } from './autoWidth';
 import { usePrefs } from '@/app/prefs';
 
@@ -138,7 +138,11 @@ export function useTxTable(rows: readonly TxRow[], init: TxTableInit = {}): TxTa
       grouping,
       expanded,
     },
-    onSortingChange: (u) => prefs.set({ sorting: typeof u === 'function' ? u(prefs.sorting) : u }),
+    // Sorting has two states (asc/desc), never "off": the table always says which way it is ordered.
+    onSortingChange: (u) => {
+      const next = typeof u === 'function' ? u(prefs.sorting) : u;
+      prefs.set({ sorting: next.length > 0 ? next : DEFAULT_PREFS.sorting });
+    },
     onColumnFiltersChange: (u) => setFilters((f) => (typeof u === 'function' ? u(f) : u)),
     onColumnVisibilityChange: (u) => prefs.set({ visibility: typeof u === 'function' ? u(prefs.visibility) : u }),
     onColumnOrderChange: (u) => prefs.set({ order: typeof u === 'function' ? u(prefs.order) : u }),
@@ -163,6 +167,8 @@ export function useTxTable(rows: readonly TxRow[], init: TxTableInit = {}): TxTa
     groupedColumnMode: false,
     autoResetExpanded: false,
     enableMultiSort: true, // shift-click adds a sort level (spec §8)
+    enableSortingRemoval: false,
+    enableMultiRemove: false,
     maxMultiSortColCount: 4,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),

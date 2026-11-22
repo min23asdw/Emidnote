@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PriceBadge } from '../PriceSource';
 import { ChartCard } from '../ChartCard';
@@ -16,6 +16,7 @@ import {
   tooltipStyle,
 } from '../fmt';
 import { sectorColor } from '@/features/colors/tickerColors';
+import type { AssetType } from '../assetType';
 import { colorOf, topAndBottom, useSectorName, type WidgetProps } from './types';
 
 /**
@@ -171,37 +172,65 @@ export function ThemeReturnWidget({ m, theme, locale, phone }: WidgetProps) {
   );
 }
 
-/** Weight of each theme (sector) in what is held now, by value. */
+/** Fixed slot in the colour-blind-safe palette per asset type, so a type keeps its colour across filters. */
+const TYPE_SLOT: Record<AssetType, number> = { STOCK: 0, FUND: 2, TH_STOCK: 1, OPTION: 3 };
+
+/** Asset allocation: what is held now, by value, per asset type and per sector (two donuts). */
 export function ThemeWeightWidget({ m, theme, locale, phone }: WidgetProps) {
   const { t } = useTranslation();
   const name = useSectorName();
   const rows = useMemo(() => m.pnl.themes.filter((x) => x.value > 0), [m.pnl.themes]);
+  const types = m.pnl.assetTypes;
   const total = rows.reduce((s, r) => s + r.value, 0);
-  const option = useMemo(
-    () => ({
+  const typeName = useCallback((k: AssetType) => t(`dash.pnl.themeWeight.type.${k}`), [t]);
+  const option = useMemo(() => {
+    // Side by side in a half-width card; one above the other on a phone, where side by side left no room for labels.
+    const at = (i: 0 | 1): [string, string] => (phone ? ['50%', i ? '76%' : '28%'] : [i ? '75%' : '25%', '55%']);
+    const pie = (data: { name: string; value: number; itemStyle: { color: string } }[], center: [string, string]) => ({
+      type: 'pie',
+      radius: phone ? ['22%', '34%'] : ['36%', '56%'],
+      center,
+      itemStyle: { borderColor: theme.card, borderWidth: 2 },
+      // Name over percent: on one line ECharts cut the sector names short on a phone ("เทคโ…").
+      label: { color: theme.fg, fontSize: 11, formatter: '{b}\n{d}%', width: 80, overflow: 'truncate' },
+      labelLine: { length: 6, length2: 6 },
+      // Same as the breakdown pies: no label on slivers, and labels never drawn over each other.
+      minShowLabelAngle: 14,
+      avoidLabelOverlap: true,
+      labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
+      data,
+    });
+    const heading = (text: string, i: 0 | 1) => ({
+      text,
+      left: at(i)[0],
+      top: phone ? (i ? '50%' : '2%') : 0,
+      textAlign: 'center',
+      textStyle: { color: theme.muted, fontSize: 12, fontWeight: 500 },
+    });
+    return {
       tooltip: {
         ...tooltipStyle(theme),
         formatter: (p: { name: string; value: number; percent: number }) =>
           `${p.name}<br/>${currencySymbol(m.currency)}${money(p.value, locale)} · ${pct(p.percent / 100, locale)}`,
       },
+      title: [heading(t('dash.pnl.themeWeight.byType'), 0), heading(t('dash.pnl.themeWeight.bySector'), 1)],
       series: [
-        {
-          type: 'pie',
-          radius: phone ? ['38%', '62%'] : ['45%', '70%'],
-          itemStyle: { borderColor: theme.card, borderWidth: 2 },
-          // Name over percent: on one line ECharts cut the sector names short on a phone ("เทคโ…").
-          label: { color: theme.fg, fontSize: 11, formatter: '{b}\n{d}%' },
-          labelLine: { length: 8, length2: 8 },
-          // Same as the breakdown pies: no label on slivers, and labels never drawn over each other.
-          minShowLabelAngle: 8,
-          avoidLabelOverlap: true,
-          labelLayout: { hideOverlap: true, moveOverlap: 'shiftY' },
-          data: rows.map((r) => ({ name: name(r.name), value: r.value, itemStyle: { color: sectorColor(r.name) } })),
-        },
+        pie(
+          types.map((r) => ({
+            name: typeName(r.name),
+            value: r.value,
+            itemStyle: { color: theme.palette[TYPE_SLOT[r.name]]! },
+          })),
+          at(0),
+        ),
+        pie(
+          rows.map((r) => ({ name: name(r.name), value: r.value, itemStyle: { color: sectorColor(r.name) } })),
+          at(1),
+        ),
       ],
-    }),
-    [rows, theme, locale, phone, name, m.currency],
-  );
+    };
+  }, [rows, types, theme, locale, phone, name, typeName, t, m.currency]);
+  const share = (v: number) => pct(total > 0 ? v / total : null, locale);
   return (
     <ChartCard
       id="theme-weight"
@@ -210,15 +239,28 @@ export function ThemeWeightWidget({ m, theme, locale, phone }: WidgetProps) {
       empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
       extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
       table={() => ({
-        columns: [t('dash.pnl.theme'), t('dash.pnl.value'), t('dash.col.weight')],
-        rows: rows.map((r) => [name(r.name), money(r.value, locale), pct(total > 0 ? r.value / total : null, locale)]),
+        columns: [t('dash.pnl.themeWeight.group'), t('dash.col.name'), t('dash.pnl.value'), t('dash.col.weight')],
+        rows: [
+          ...types.map((r) => [
+            t('dash.pnl.themeWeight.byType'),
+            typeName(r.name),
+            money(r.value, locale),
+            share(r.value),
+          ]),
+          ...rows.map((r) => [
+            t('dash.pnl.themeWeight.bySector'),
+            name(r.name),
+            money(r.value, locale),
+            share(r.value),
+          ]),
+        ],
       })}
     >
       {(ref) => (
         <EChart
           ref={ref}
           option={option}
-          height={chartHeight(phone, 280)}
+          height={phone ? 480 : 300}
           label={t('dash.pnl.themeWeight.title')}
           theme={theme}
           testId="chart-theme-weight"

@@ -126,3 +126,31 @@ describe('market prices fetched on the Experimental page', () => {
     expect(p.prices).toMatchObject({ statement: 2, market: 0, marketAsOf: null });
   });
 });
+
+describe('asset allocation by type', () => {
+  it('classifies each holding: option, Thai stock, ETF/fund, foreign stock', async () => {
+    const { assetTypeOf } = await import('@/features/dashboard/assetType');
+    expect(assetTypeOf({ symbol: 'AAPL', market: 'OFFSHORE', instrument: 'OPTION' }, 'Technology')).toBe('OPTION');
+    expect(assetTypeOf({ symbol: 'PTT', market: 'TH', instrument: 'STOCK' }, 'Unknown')).toBe('TH_STOCK');
+    expect(assetTypeOf({ symbol: 'SPY', market: 'OFFSHORE', instrument: 'STOCK' }, 'Fund')).toBe('FUND');
+    expect(assetTypeOf({ symbol: 'AAPL', market: 'OFFSHORE', instrument: 'STOCK' }, 'Technology')).toBe('STOCK');
+  });
+
+  it('weights holdings by value per asset type', () => {
+    const withEtf = [
+      ...trades,
+      tx({ date: '2025-03-05', type: 'BUY', symbol: 'SPY', units: '1', gross: ['500.00', '17000.00'] }),
+    ];
+    const p = buildPnl({
+      ...base,
+      trades: withEtf,
+      ledger: runLedger({ transactions: withEtf, method: 'FIFO' }),
+      docs: [],
+      asOf: '2025-03-15',
+    });
+    const byType = Object.fromEntries(p.assetTypes.map((a) => [a.name, a.value]));
+    const stockValue = p.held.filter((h) => h.symbol !== 'SPY').reduce((s, h) => s + h.value, 0);
+    expect(byType).toEqual({ STOCK: stockValue, FUND: p.held.find((h) => h.symbol === 'SPY')!.value });
+    expect(p.assetTypes[0]!.name).toBe('STOCK'); // biggest first
+  });
+});
