@@ -479,6 +479,12 @@ test('Thai dividends: add one, see the FINAL vs INCLUDE comparison, switch to IN
   await form.getByTestId('thdiv-date').fill('2026-05-10');
   await form.getByTestId('thdiv-gross').fill('10000');
   await expect(form.getByTestId('thdiv-wht')).toHaveValue('1,000');
+  // No default company tax rate: saving without one is refused and points to the 50 ทวิ.
+  await expect(form.getByTestId('thdiv-rate')).toHaveValue('');
+  await form.getByTestId('thdiv-save').click();
+  await expect(form.getByTestId('thdiv-rate-error')).toBeVisible();
+  await expect(form).toBeVisible();
+  await form.getByTestId('thdiv-rate').selectOption('20');
   await form.getByTestId('thdiv-save').click();
   await expect(form).toBeHidden();
   await expect(page.getByTestId('thdiv-total-credit')).toContainText('2,500');

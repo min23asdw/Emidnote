@@ -16,7 +16,6 @@ import type { Deduction, OtherIncome, TaxSettings, ThaiCreditRate, ThaiDividend,
  */
 
 export const THAI_CREDIT_RATES: readonly ThaiCreditRate[] = ['30', '25', '23', '20', '0'];
-export const DEFAULT_THAI_CREDIT_RATE: ThaiCreditRate = '20';
 export const THAI_WHT_RATE = '0.1';
 /** Id of the income row that stands for the Thai dividends in the year's computation. */
 export const THAI_INCOME_ID = 'thai-dividend';

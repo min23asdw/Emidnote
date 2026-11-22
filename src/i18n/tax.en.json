@@ -866,16 +866,19 @@
       "30": "30%",
       "25": "25%",
       "23": "23%",
-      "20": "20% (most common)",
+      "20": "20%",
       "0": "0% (no credit)"
     },
     "rateHelp": {
       "30": "Profits taxed at 30%. Credit = dividend x 3/7",
       "25": "Profits taxed at 25%. Credit = dividend x 1/3",
       "23": "Profits taxed at 23%. Credit = dividend x 23/77",
-      "20": "Profits taxed at 20%. Credit = dividend x 1/4 (most common; see the withholding certificate)",
-      "0": "The company pays no corporate tax (for example BOI promoted), so there is no credit"
+      "20": "Profits taxed at 20%. Credit = dividend x 1/4",
+      "0": "The company pays no corporate tax (for example BOI promoted), so there is no credit",
+      "none": "Find the rate on the withholding certificate (50 Tawi) the company sent. REITs, mutual funds and BOI-promoted profits take 0%. A rate set too high overstates the credit, so the return would understate the tax."
     },
+    "rateChoose": "Choose from the certificate (50 Tawi)",
+    "errRate": "Choose the corporate tax rate shown on the withholding certificate (50 Tawi). If unsure, 0% gives no credit but never under-files.",
     "empty": "No Thai dividends for this year. If you received any, press \"Add Thai dividend\" and fill it from the withholding certificate.",
     "totalGross": "Total dividends",
     "totalWht": "Tax withheld",

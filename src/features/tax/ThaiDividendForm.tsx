@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getDb } from '@/db/dexie';
-import { DEFAULT_THAI_CREDIT_RATE, defaultThaiWht, THAI_CREDIT_RATES } from '@/domain/tax/thaiDividends';
+import { defaultThaiWht, THAI_CREDIT_RATES } from '@/domain/tax/thaiDividends';
 import type { ThaiCreditRate, ThaiDividend } from '@/domain/tax/types';
 import { newId, saveThaiDividend, TaxInputError } from './taxStore';
 import { DEC, Field, FormFooter, Select } from './ui';
@@ -12,7 +12,8 @@ interface FormState {
   gross: string;
   wht: string;
   whtTouched: boolean;
-  rate: ThaiCreditRate;
+  /** Empty until the person picks it: a wrong default would overstate the credit (and the refund) under INCLUDE. */
+  rate: ThaiCreditRate | '';
   note: string;
 }
 
@@ -22,7 +23,7 @@ const start = (d?: ThaiDividend): FormState => ({
   gross: d?.grossTHB ?? '',
   wht: d?.whtTHB ?? '',
   whtTouched: d !== undefined,
-  rate: d?.creditRate ?? DEFAULT_THAI_CREDIT_RATE,
+  rate: d?.creditRate ?? '',
   note: d?.note ?? '',
 });
 
@@ -44,6 +45,11 @@ export function ThaiDividendForm({ initial, onDone }: { initial?: ThaiDividend; 
 
   const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const rate = v.rate;
+    if (rate === '') {
+      setErrors(new Set(['creditRate']));
+      return;
+    }
     try {
       await saveThaiDividend(getDb(), {
         id: initial?.id ?? newId('thdiv'),
@@ -51,7 +57,7 @@ export function ThaiDividendForm({ initial, onDone }: { initial?: ThaiDividend; 
         payDate: v.payDate,
         grossTHB: v.gross,
         whtTHB: v.wht || '0',
-        creditRate: v.rate,
+        creditRate: rate,
         ...(v.note ? { note: v.note } : {}),
         source: 'MANUAL',
       });
@@ -111,8 +117,13 @@ export function ThaiDividendForm({ initial, onDone }: { initial?: ThaiDividend; 
           value={v.rate}
           onChange={(e) => setV({ ...v, rate: e.target.value as ThaiCreditRate })}
           aria-describedby="thdiv-rate-help"
+          aria-invalid={errors?.has('creditRate') || undefined}
+          aria-required
           data-testid="thdiv-rate"
         >
+          <option value="" disabled>
+            {t('tax.thai.rateChoose')}
+          </option>
           {THAI_CREDIT_RATES.map((r) => (
             <option key={r} value={r}>
               {t(`tax.thai.rate.${r}`)}
@@ -120,8 +131,13 @@ export function ThaiDividendForm({ initial, onDone }: { initial?: ThaiDividend; 
           ))}
         </Select>
         <p id="thdiv-rate-help" className="text-xs text-muted-foreground">
-          {t(`tax.thai.rateHelp.${v.rate}`)}
+          {t(`tax.thai.rateHelp.${v.rate || 'none'}`)}
         </p>
+        {errors?.has('creditRate') && (
+          <p role="alert" className="text-xs text-destructive" data-testid="thdiv-rate-error">
+            {t('tax.thai.errRate')}
+          </p>
+        )}
       </div>
       <Field
         label={t('tax.thai.note')}
