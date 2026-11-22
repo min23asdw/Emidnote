@@ -51,7 +51,7 @@ const NAV = [
 ] as const;
 
 /** The project's source (user feedback: a GitHub link beside the language switch). */
-const SOURCE_URL = 'https://github.com/min23asdw/EmidwebNull';
+const SOURCE_URL = 'https://github.com/min23asdw/Emidnote';
 
 const NEXT_THEME: Record<Theme, Theme> = { system: 'light', light: 'dark', dark: 'system' };
 const THEME_ICON = { system: Monitor, light: Sun, dark: Moon };

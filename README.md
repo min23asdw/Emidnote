@@ -135,8 +135,8 @@ src/
 ต้องมี Node.js 22 ขึ้นไป
 
 ```sh
-git clone https://github.com/min23asdw/EmidwebNull.git
-cd EmidwebNull
+git clone https://github.com/min23asdw/Emidnote.git
+cd Emidnote
 npm install
 npm run build && npm run preview   # เปิด http://localhost:4173
 ```
