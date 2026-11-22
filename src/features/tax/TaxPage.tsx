@@ -1,4 +1,5 @@
 import { ThaiDividendNotice } from './ThaiDividends';
+import { ImportedTradesNotice } from './ImportedTradesNotice';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -125,6 +126,7 @@ export function TaxPage() {
       ) : (
         <>
           <ThaiDividendNotice data={data} year={result.year} />
+          <ImportedTradesNotice year={result.year} />
           <SummaryCard data={data} result={result} />
           <TaxSteps data={data} result={result} />
           <ToolCards onOpen={open} />

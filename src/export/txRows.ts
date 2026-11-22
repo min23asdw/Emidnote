@@ -1,3 +1,4 @@
+import { SPREADSHEET_PARSER_ID } from '@/domain/importTemplate';
 import type { Ccy, DecStr, ISODate, SourceDocument, Transaction, TxType } from '@/domain/types';
 
 /** How a row stands against validation (spec §8 "สถานะ validation"): its own open issues, else its document's. */
@@ -40,6 +41,8 @@ export interface TxRow {
   /** Absent = counted. Excluded rows are struck through and left out of every aggregate (spec §8). */
   excludedReason?: 'VOIDED' | 'SUSPECTED_DUPLICATE';
   manualOverride: boolean;
+  /** Read from the user's own spreadsheet, not from a broker document. */
+  imported?: true;
   rowWarnings: string[];
   source?: { page: number; y: number };
 }
@@ -91,6 +94,7 @@ function toTxRow(tx: Transaction, doc: SourceDocument | undefined): TxRow {
     check: rowCheck(doc, tx),
     ...(tx.excludedReason ? { excludedReason: tx.excludedReason } : {}),
     manualOverride: !!tx.manualOverride,
+    ...(doc?.parserId === SPREADSHEET_PARSER_ID ? { imported: true as const } : {}),
     rowWarnings: tx.rowWarnings,
     ...(tx.source ? { source: tx.source } : {}),
   };

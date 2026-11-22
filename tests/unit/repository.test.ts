@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
-import { openDb, SCHEMA_V1, SCHEMA_V3, type EmidDB } from '@/db/dexie';
+import { openDb, SCHEMA_V1, SCHEMA_V4, type EmidDB } from '@/db/dexie';
 import {
   docKeyFromFileName,
   knownDocumentIds,
@@ -39,11 +39,11 @@ async function store(spec: NoteSpec, id: string, extra: { emailDate?: string } =
 }
 
 describe('Dexie schema (spec §3)', () => {
-  it('opens schema v3 with every table', async () => {
+  it('opens schema v4 with every table', async () => {
     fresh();
     await db.open();
-    expect(db.verno).toBe(3);
-    expect(db.tables.map((t) => t.name).sort()).toEqual(Object.keys(SCHEMA_V3).sort());
+    expect(db.verno).toBe(4);
+    expect(db.tables.map((t) => t.name).sort()).toEqual(Object.keys(SCHEMA_V4).sort());
     expect(db.transactions.schema.indexes.find((i) => i.name === 'dedupeKey')?.unique).toBe(true);
   });
 
@@ -57,7 +57,7 @@ describe('Dexie schema (spec §3)', () => {
     v1.close();
     db = openDb(name);
     await db.open();
-    expect(db.verno).toBe(3);
+    expect(db.verno).toBe(4);
     expect(await db.kv.get('x')).toEqual({ key: 'x', value: 1 });
     expect(await db.cancellations.count()).toBe(1);
     expect((await db.kv.get('migration.v2'))?.value).toBeTypeOf('string');

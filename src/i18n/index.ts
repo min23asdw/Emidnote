@@ -4,6 +4,7 @@ import th from './th.json';
 import taxTh from './tax.th.json';
 import guideTh from './guide.th.json';
 import legalTh from './legal.th.json';
+import sheetTh from './sheet.th.json';
 import { readPref } from '@/lib/safeStorage';
 
 export type Locale = 'th' | 'en';
@@ -15,13 +16,14 @@ export const LOCALE_KEY = 'emidnote.locale';
  * legal page live in their own files to keep th/en.json manageable.
  */
 const loadEnglish = async () => {
-  const [en, tax, guide, legal] = await Promise.all([
+  const [en, tax, guide, legal, sheet] = await Promise.all([
     import('./en.json'),
     import('./tax.en.json'),
     import('./guide.en.json'),
     import('./legal.en.json'),
+    import('./sheet.en.json'),
   ]);
-  return { ...en.default, tax: tax.default, guide: guide.default, legal: legal.default };
+  return { ...en.default, tax: tax.default, guide: guide.default, legal: legal.default, sheet: sheet.default };
 };
 
 let english: Promise<void> | null = null;
@@ -42,7 +44,7 @@ export function ensureLocale(locale: Locale): Promise<void> {
 const initial = readPref<Locale>(LOCALE_KEY, 'th');
 
 void i18n.use(initReactI18next).init({
-  resources: { th: { translation: { ...th, tax: taxTh, guide: guideTh, legal: legalTh } } },
+  resources: { th: { translation: { ...th, tax: taxTh, guide: guideTh, legal: legalTh, sheet: sheetTh } } },
   // English starts in Thai and switches as soon as its strings arrive (see `i18nReady`).
   lng: 'th',
   fallbackLng: 'th',

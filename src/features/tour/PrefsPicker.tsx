@@ -106,7 +106,7 @@ interface LangSegmentProps {
   label: string;
 }
 
-/** An iOS-style segmented control: a pill track and a thumb that slides to the choice. */
+/** An style segmented control: a pill track and a thumb that slides to the choice. */
 function LangSegment({ locale, onPick, label }: LangSegmentProps) {
   const at = LANGS.findIndex((l) => l.value === locale);
   return (
@@ -139,7 +139,7 @@ function LangSegment({ locale, onPick, label }: LangSegmentProps) {
 /**
  * The tour's first stop (user feedback): a new visitor picks the language and light or dark before anything else, so
  * the rest of the tour reads in their language and colours. Styled after the system appearance settings (user
- * feedback: "minimal, Apple-like").
+ * feedback: "minimal").
  */
 export function PrefsPicker() {
   const { t } = useTranslation();

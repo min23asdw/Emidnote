@@ -131,6 +131,8 @@
     "noMatch": "No rows match the filters",
     "voided": "Cancelled",
     "suspected": "Possible duplicate",
+    "imported": "From file",
+    "importedHint": "Imported from your own file; no broker document backs it",
     "edited": "Edited by hand",
     "unitsShort": "units",
     "note": "All figures come from your Dime documents. Cancelled and possible-duplicate rows are left out of totals · Shift+click headers to sort by several columns",

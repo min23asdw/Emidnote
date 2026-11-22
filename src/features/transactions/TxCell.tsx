@@ -19,6 +19,17 @@ export const TYPE_TONE: Partial<Record<TxType, BadgeTone>> = {
 const CHECK_TONE: Record<RowCheck, BadgeTone> = { OK: 'positive', WARN: 'warn', ERROR: 'negative' };
 const CHECK_ICON = { OK: CheckCircle2, WARN: AlertTriangle, ERROR: OctagonX };
 
+/** Trades read from the user's own spreadsheet say so: no broker document backs them. */
+function ImportedBadge({ row }: { row: TxRow }) {
+  const { t } = useTranslation();
+  if (!row.imported) return null;
+  return (
+    <Badge tone="info" title={t('tx.importedHint')} data-testid="imported-badge">
+      {t('tx.imported')}
+    </Badge>
+  );
+}
+
 /** The table's narrow Type column: the type badge plus an icon link to Review when the row doesn't count. */
 export function TypeCell({ row }: { row: TxRow }) {
   const { t } = useTranslation();
@@ -26,6 +37,7 @@ export function TypeCell({ row }: { row: TxRow }) {
   return (
     <span className="inline-flex items-center gap-1">
       <Badge tone={TYPE_TONE[row.type] ?? 'neutral'}>{row.type}</Badge>
+      <ImportedBadge row={row} />
       {row.excludedReason && (
         <Link
           to={`/review?doc=${row.documentId}`}
@@ -52,6 +64,7 @@ export function TypeBadge({ row, link = true }: { row: TxRow; link?: boolean }) 
   return (
     <span className="inline-flex items-center gap-1">
       <Badge tone={TYPE_TONE[row.type] ?? 'neutral'}>{row.type}</Badge>
+      <ImportedBadge row={row} />
       {excluded &&
         (link ? (
           <Link

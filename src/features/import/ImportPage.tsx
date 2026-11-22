@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, useEffectEven
 import { useBlocker } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
-import { FolderOpen, Upload } from 'lucide-react';
+import { ChevronRight, FileSpreadsheet, FolderOpen, Upload } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ import { PasswordDialog } from './PasswordDialog';
 import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
 import { FileQueue } from './FileQueue';
 import { FromMail } from './guide/FromMail';
+import { SheetImport } from './spreadsheet/ui/SheetImport';
 
 type Phase = 'idle' | 'running' | 'done' | 'error';
 type MailProgress = { bytesRead: number; totalBytes: number } & EmailStats;
@@ -58,6 +59,7 @@ export function ImportPage() {
   const [mail, setMail] = useState<MailProgress | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [sheetMode, setSheetMode] = useState(false);
   const controller = useRef<AbortController | null>(null);
   // After the user left (import stopped) there is no dialog to answer: skip at once, or the batch would wait
   // forever for a second file's prompt (found by the import-lock e2e test).
@@ -164,13 +166,14 @@ export function ImportPage() {
         <p className="mt-1 text-muted-foreground">{t('import.intro')}</p>
       </div>
 
-      {phase === 'idle' && <FromMail />}
-      {phase !== 'done' && <WhatToImport />}
+      {sheetMode && <SheetImport onClose={() => setSheetMode(false)} />}
+      {!sheetMode && phase === 'idle' && <FromMail />}
+      {!sheetMode && phase !== 'done' && <WhatToImport />}
 
       {phase === 'done' && report && <ImportDone report={report} onAgain={() => setPhase('idle')} />}
 
       <div
-        hidden={phase === 'done'}
+        hidden={phase === 'done' || sheetMode}
         role="region"
         data-tour="import-drop"
         aria-label={t('import.drop')}
@@ -220,6 +223,27 @@ export function ImportPage() {
         />
         <p className="text-xs text-muted-foreground">{t('import.notUploaded')}</p>
       </div>
+
+      {!sheetMode && phase !== 'done' && phase !== 'running' && (
+        <button
+          type="button"
+          onClick={() => setSheetMode(true)}
+          data-testid="sheet-open"
+          className="group flex w-full items-center gap-4 rounded-3xl border border-border/60 bg-card p-4 text-left shadow-sm transition hover:shadow-md active:scale-[0.995]"
+        >
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-positive/15 text-positive">
+            <FileSpreadsheet className="size-6" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium">{t('sheet.open')}</span>
+            <span className="block text-xs text-muted-foreground">{t('sheet.openHint')}</span>
+          </span>
+          <ChevronRight
+            className="size-5 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5"
+            aria-hidden
+          />
+        </button>
+      )}
 
       {phase === 'done' && (
         <details className="rounded-card border bg-card p-4" data-testid="import-details">

@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { AuditEntry, InvoiceCancellation, SourceDocument, Transaction } from '@/domain/types';
+import type { ImportTemplate } from '@/domain/importTemplate';
 import type { CashMovement, Dividend, TaxYear, ThaiDividend } from '@/domain/tax/types';
 import { encryptionMiddleware } from './encryptionMiddleware';
 
@@ -21,6 +22,8 @@ export type EmidDB = Dexie & {
   /** v3: dividends from Thai (SET) companies, entered by hand (THB, taxed in the year paid). */
   thaiDividends: EntityTable<ThaiDividend, 'id'>;
   /** M6: cash movements entered by hand; M9: or imported from the CSV template. */
+  /** v4: saved column mappings of the spreadsheet import. */
+  importTemplates: EntityTable<ImportTemplate, 'id'>;
   cash: EntityTable<CashMovement, 'id'>;
   fx: Dexie.Table<Row, [string, string, string]>;
   lots: Dexie.Table<Row, string>;
@@ -31,7 +34,7 @@ export type EmidDB = Dexie & {
 
 const DB_NAME = 'emidnote';
 /** Latest schema version; backups record it (spec §9.5). */
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /** Spec §3 schema v1. Every schema change needs a new version() with an upgrade() and a test. */
 export const SCHEMA_V1 = {
@@ -57,6 +60,9 @@ export const SCHEMA_V2 = { ...SCHEMA_V1, audit: 'id, at, action' } as const;
 /** v3: `thaiDividends` table (Thai dividend tax). New table only, so no row needs transforming. */
 export const SCHEMA_V3 = { ...SCHEMA_V2, thaiDividends: 'id, symbol, payDate' } as const;
 
+/** v4: `importTemplates` table (spreadsheet import). New table only, so no row needs transforming. */
+export const SCHEMA_V4 = { ...SCHEMA_V3, importTemplates: 'id, name' } as const;
+
 export function openDb(name = DB_NAME): EmidDB {
   const db = new Dexie(name) as EmidDB;
   // M8: seals rows while encryption at rest is on; a no-op on plain rows otherwise (spec §9.3).
@@ -68,6 +74,7 @@ export function openDb(name = DB_NAME): EmidDB {
       await tx.table('kv').put({ key: 'migration.v2', value: new Date().toISOString() });
     });
   db.version(3).stores(SCHEMA_V3);
+  db.version(4).stores(SCHEMA_V4);
   return db;
 }
 

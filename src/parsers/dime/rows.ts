@@ -63,7 +63,7 @@ export interface RowInput {
 }
 
 /** Derived fields (spec §4.6 keys, §4.3: the printed unit price is never used for the effective price). */
-function derived(
+export function derived(
   tx: Pick<ParsedTransaction, 'orderId' | 'settlementDate' | 'type' | 'symbol' | 'units' | 'gross' | 'market'>,
 ): { effectivePrice: DecStr; tradeKey: string; impliedFx?: DecStr } {
   const unitsD = new Decimal(tx.units);

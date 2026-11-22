@@ -848,6 +848,7 @@
     "error": "Not saved — fix the fields marked in red",
     "rowIncomplete": "Fill this row in to count it (not saved yet)"
   },
+  "importedTrades": "{{count}} of the trades in {{year}} were imported from your own spreadsheet; no broker document backs them. Keep your own source records.",
   "thai": {
     "title": "Thai stock dividends {{year}}",
     "intro": "Dividends from Thai listed companies already have 10% tax withheld. Either keep the withholding as the final tax, or include them in PND.90 to use the dividend tax credit (Sec. 47 bis). The choice applies to every Thai dividend of the year.",

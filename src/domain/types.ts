@@ -14,6 +14,8 @@ export type DocType =
   | 'DEPOSIT_STATEMENT'
   | 'DIVIDEND_NOTICE'
   | 'ANNUAL_OFFSHORE_SUMMARY'
+  /** Trades read from the user's own spreadsheet; not backed by a broker document. */
+  | 'SPREADSHEET'
   | 'UNKNOWN';
 
 export type ParseStatus = 'pending' | 'parsed' | 'needs_review' | 'failed' | 'unsupported';
