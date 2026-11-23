@@ -1,5 +1,6 @@
 import { useMemo, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
+import { usePrefs } from '@/app/prefs';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { BentoGrid, type BentoTile } from '@/features/layout/BentoGrid';
 import type { TileWidth } from '@/features/layout/tileLayout';
@@ -66,6 +67,8 @@ interface ExperimentalTilesProps {
 /** The Experimental charts as an arrangeable bento grid (layout kept on this device). */
 export function ExperimentalTiles({ chart, analytics, waiting = false }: ExperimentalTilesProps) {
   const { t } = useTranslation();
+  // Mask mode: new renderers so text tiles (risk strip, badges) re-render with placeholders; charts mask themselves.
+  const mask = usePrefs((s) => s.mask);
   // Same renderers while only the progress changed: the grid memoises each tile on its renderer.
   const tiles = useMemo<BentoTile[]>(
     () =>
@@ -80,7 +83,8 @@ export function ExperimentalTiles({ chart, analytics, waiting = false }: Experim
           return null;
         },
       })),
-    [chart, analytics, waiting, t],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `mask` is read by the formatters, not here
+    [chart, analytics, waiting, t, mask],
   );
   return <BentoGrid storageKey="emidnote.layout.experimental" tiles={tiles} testId="exp-tiles" />;
 }
