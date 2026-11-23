@@ -45,11 +45,7 @@ export function ThaiDividendForm({ initial, onDone }: { initial?: ThaiDividend; 
 
   const submit = async (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const rate = v.rate;
-    if (rate === '') {
-      setErrors(new Set(['creditRate']));
-      return;
-    }
+    // An unpicked rate goes to the check with the rest, so one tap on save marks every field that needs fixing.
     try {
       await saveThaiDividend(getDb(), {
         id: initial?.id ?? newId('thdiv'),
@@ -57,7 +53,7 @@ export function ThaiDividendForm({ initial, onDone }: { initial?: ThaiDividend; 
         payDate: v.payDate,
         grossTHB: v.gross,
         whtTHB: v.wht || '0',
-        creditRate: rate,
+        creditRate: v.rate,
         ...(v.note ? { note: v.note } : {}),
         source: 'MANUAL',
       });

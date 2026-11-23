@@ -12,6 +12,7 @@ import {
   type TaxSettings,
   type TaxYear,
   type ThaiDividend,
+  type ThaiDividendOption,
 } from '@/domain/tax/types';
 
 /** Reads and validated writes for the Tax page's own records (cash, dividends, tax years, settings). */
@@ -179,7 +180,10 @@ export function dividendRecord(d: Omit<Dividend, 'whtRate' | 'netUSD'>): Dividen
 }
 
 /** A Thai dividend as `saveThaiDividend` writes it (symbol upper-cased). */
-export function thaiDividendRecord(d: ThaiDividend): ThaiDividend {
+/** A Thai dividend as the form sends it: the company tax rate may still be unpicked, which the schema refuses. */
+export type ThaiDividendInput = Omit<ThaiDividend, 'creditRate'> & { creditRate: ThaiDividend['creditRate'] | '' };
+
+export function thaiDividendRecord(d: ThaiDividendInput): ThaiDividend {
   const v = check(thaiDividendSchema, compact(d)) as ThaiDividend;
   return { ...v, symbol: v.symbol.toUpperCase() };
 }
@@ -312,7 +316,7 @@ export async function deleteDividend(db: EmidDB, id: string): Promise<void> {
   await bumpDataRev(db);
 }
 
-export async function saveThaiDividend(db: EmidDB, d: ThaiDividend): Promise<void> {
+export async function saveThaiDividend(db: EmidDB, d: ThaiDividendInput): Promise<void> {
   await db.thaiDividends.put(thaiDividendRecord(d));
   await bumpDataRev(db);
 }
@@ -329,6 +333,26 @@ export async function saveTaxYear(db: EmidDB, y: TaxYear): Promise<void> {
     deductions: y.deductions.map((d) => ({ ...compact(d), label: d.label })),
   });
   await db.taxYears.put(v as TaxYear);
+}
+
+/**
+ * The year form's save: its own figures, with the Thai dividend option as stored. The form stays mounted with the
+ * record it opened with, so the option it carries can be older than the one chosen since in the Thai dividend card.
+ */
+export async function saveYearFacts(db: EmidDB, y: TaxYear): Promise<void> {
+  await db.transaction('rw', db.taxYears, async () => {
+    const { thaiDividendOption: _stale, ...facts } = y;
+    const stored = (await db.taxYears.get(y.year))?.thaiDividendOption;
+    await saveTaxYear(db, { ...facts, ...(stored ? { thaiDividendOption: stored } : {}) });
+  });
+}
+
+/** The Thai dividend option of one year, leaving the rest of the stored year as it is. */
+export async function setThaiDividendOption(db: EmidDB, year: number, option: ThaiDividendOption): Promise<void> {
+  await db.transaction('rw', db.taxYears, async () => {
+    const stored = (await db.taxYears.get(year)) ?? { year, otherIncome: [], deductions: [] };
+    await saveTaxYear(db, { ...stored, thaiDividendOption: option });
+  });
 }
 
 /** BOT rates the user stored (spec §7.3: entered or imported by the user, never fetched). */

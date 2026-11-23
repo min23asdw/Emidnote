@@ -12,12 +12,13 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import Decimal from 'decimal.js';
-import { AlertTriangle, CheckCircle2, FlaskConical, Info, Loader2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FlaskConical, Info, Loader2, Plus, ShieldAlert } from 'lucide-react';
 import type { AutoSaveState } from './useAutoSave';
 import { cn } from '@/lib/cn';
 import { ungroupNumber } from '@/lib/numberInput';
 import { NumberInput } from '@/components/ui/number-input';
 import { Button } from '@/components/ui/button';
+import { CardTitle } from '@/components/ui/card';
 
 export { DEC, fxText, NUM, otherIncomeTotal, pct, thb, thb0, usd, yearLabel } from './fmt';
 
@@ -440,5 +441,37 @@ export function AutoSaveStatus({ state, testId }: { state: AutoSaveState; testId
       <Icon className={cn('size-4 shrink-0', state.status === 'pending' && 'animate-spin')} aria-hidden />
       <span>{text}</span>
     </p>
+  );
+}
+
+interface ListHeaderProps {
+  title: ReactNode;
+  addLabel: string;
+  /** False while the add form is open, so the button does not show twice. */
+  canAdd: boolean;
+  onAdd(): void;
+  addTestId: string;
+}
+
+/**
+ * A list card's title with its "add" button. Phones: the button gets its own full-width row under the title, so a long
+ * Thai title and label never squeeze each other. Wider screens: one row, button on the right. Same height (44 px touch
+ * target) and the same quiet style for every list, so two cards in one step don't shout with two solid buttons.
+ */
+export function ListHeader({ title, addLabel, canAdd, onAdd, addTestId }: ListHeaderProps) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+      <CardTitle>{title}</CardTitle>
+      {canAdd && (
+        <Button
+          variant="secondary"
+          className="w-full shrink-0 text-primary sm:w-auto"
+          onClick={onAdd}
+          data-testid={addTestId}
+        >
+          <Plus className="size-4" aria-hidden /> {addLabel}
+        </Button>
+      )}
+    </div>
   );
 }

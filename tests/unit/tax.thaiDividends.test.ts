@@ -199,7 +199,9 @@ describe('Thai dividends in the tax model', () => {
     const lines = pnd90Lines(y2025(run('INCLUDE')));
     const at = (k: string) => lines.find((l) => l.key === k)!.amount;
     eq(at('other'), '1200000');
-    eq(at('thaiDividend'), '10000');
+    eq(at('thaiDividend'), '12500'); // gross 10,000 + credit 2,500
+    // the income lines add up to the assessable total
+    eq(new Decimal(at('other')).plus(at('thaiDividend')).toFixed(), at('assessable'));
     eq(at('thaiCredit'), '2500');
     eq(at('thaiWht'), '1000');
     eq(at('whtPaid'), '0');

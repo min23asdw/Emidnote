@@ -1,6 +1,6 @@
 import { useState, type SubmitEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -12,8 +12,22 @@ import type { Dividend } from '@/domain/tax/types';
 import { dividendsWithoutTreaty } from '@/domain/tax/w8ben';
 import { deleteDividend, newId, saveDividend, TaxInputError } from './taxStore';
 import type { TaxData } from './useTaxData';
-import { DEC, Field, FormFooter, InfoTip, Note, pct, ScrollBox, SimpleTable, Stat, thb, TitleInfo, usd, yearLabel } from './ui';
-
+import {
+  DEC,
+  Field,
+  FormFooter,
+  InfoTip,
+  ListHeader,
+  Note,
+  pct,
+  ScrollBox,
+  SimpleTable,
+  Stat,
+  thb,
+  TitleInfo,
+  usd,
+  yearLabel,
+} from './ui';
 
 export function CreditCard({ result }: { result: TaxYearResult }) {
   const { t } = useTranslation();
@@ -87,14 +101,13 @@ export function DividendList({ data }: { data: TaxData }) {
   const action = (d: Dividend) => (d.source === 'STATEMENT' ? null : remove(d.id));
   return (
     <Card className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <CardTitle>{t('tax.div.title')}</CardTitle>
-        {!adding && (
-          <Button size="sm" onClick={() => setAdding(true)} data-testid="div-add">
-            <Plus className="size-4" aria-hidden /> {t('tax.div.add')}
-          </Button>
-        )}
-      </div>
+      <ListHeader
+        title={t('tax.div.title')}
+        addLabel={t('tax.div.add')}
+        canAdd={!adding}
+        onAdd={() => setAdding(true)}
+        addTestId="div-add"
+      />
       {suspicious.size > 0 && (
         <Note tone="danger" testId="div-30">
           {t('tax.div.thirty', { count: suspicious.size })}

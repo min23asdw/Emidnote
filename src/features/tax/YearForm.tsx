@@ -4,7 +4,7 @@ import { Plus, Trash2, Wallet } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
 import type { Deduction, IncomeSection, OtherIncome, TaxYear } from '@/domain/tax/types';
-import { newId, saveTaxYear } from './taxStore';
+import { newId, saveYearFacts } from './taxStore';
 import { useAutoSave } from './useAutoSave';
 import { DEC, AutoSaveStatus, Field, InfoTip, Select } from './ui';
 
@@ -56,7 +56,7 @@ export function YearForm({ record }: { record: TaxYear }) {
   const { t } = useTranslation();
   const [d, setD] = useState<Draft>(() => toDraft(record));
   const daysError = d.residentDays !== '' && Number(d.residentDays) > 366 ? t('tax.err.days') : null;
-  const save = useAutoSave(toRecord(d), (r) => saveTaxYear(getDb(), r), { enabled: daysError === null });
+  const save = useAutoSave(toRecord(d), (r) => saveYearFacts(getDb(), r), { enabled: daysError === null });
   const errors = errorKeys(save.errors, d);
   const err = (key: string, message = t('tax.err.number')) => (errors.has(key) ? message : null);
 

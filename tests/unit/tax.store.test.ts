@@ -10,6 +10,8 @@ import {
   saveMovement,
   saveTaxSettings,
   saveTaxYear,
+  saveYearFacts,
+  setThaiDividendOption,
   saveThaiDividend,
   deleteThaiDividend,
   TAX_SETTINGS_KEY,
@@ -261,10 +263,37 @@ describe('tax store', () => {
     await expect(bad({ whtTHB: '10001' })).rejects.toThrow(/whtTHB/);
     await expect(bad({ payDate: '2025-13-40' })).rejects.toThrow(/payDate/);
     await expect(bad({ creditRate: '99' })).rejects.toThrow(TaxInputError);
+    // unpicked rate: reported by name together with the other fields
+    await expect(bad({ creditRate: '', grossTHB: '' })).rejects.toMatchObject({
+      fields: expect.arrayContaining(['creditRate', 'grossTHB']),
+    });
     expect((await readTaxRecords(db)).thaiDividends).toHaveLength(1);
     await saveTaxYear(db, { year: 2025, otherIncome: [], deductions: [], thaiDividendOption: 'INCLUDE' });
     expect((await readTaxRecords(db)).taxYears[0]?.thaiDividendOption).toBe('INCLUDE');
     await deleteThaiDividend(db, 't1');
     expect(await db.thaiDividends.count()).toBe(0);
+  });
+
+  it('the year form never undoes the Thai dividend option, and the option keeps the year form figures', async () => {
+    // The year form stays mounted (inside <details>) with the record it opened with, so its auto-save carries an old
+    // thaiDividendOption: the stored one must win.
+    const opened = { year: 2025, otherIncome: [], deductions: [] };
+    await setThaiDividendOption(db, 2025, 'INCLUDE');
+    await saveYearFacts(db, { ...opened, residentDays: 200 });
+    expect(await db.taxYears.get(2025)).toMatchObject({ residentDays: 200, thaiDividendOption: 'INCLUDE' });
+    // ...and an old copy that says FINAL doesn't either
+    await saveYearFacts(db, { ...opened, residentDays: 201, thaiDividendOption: 'FINAL' });
+    expect(await db.taxYears.get(2025)).toMatchObject({ residentDays: 201, thaiDividendOption: 'INCLUDE' });
+    // Choosing the option only touches the option.
+    await setThaiDividendOption(db, 2025, 'FINAL');
+    expect(await db.taxYears.get(2025)).toMatchObject({ residentDays: 201, thaiDividendOption: 'FINAL' });
+    // A year with no record yet gets one with just the option.
+    await setThaiDividendOption(db, 2026, 'INCLUDE');
+    expect(await db.taxYears.get(2026)).toEqual({
+      year: 2026,
+      otherIncome: [],
+      deductions: [],
+      thaiDividendOption: 'INCLUDE',
+    });
   });
 });

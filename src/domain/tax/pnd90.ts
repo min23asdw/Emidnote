@@ -57,7 +57,8 @@ export function pnd90Lines(result: TaxYearResult): Pnd90Line[] {
     other: new Decimal(m.assessable.other).minus(thaiIncome).minus(thaiCredit).toFixed(),
     gain: m.assessable.gain,
     dividend: m.assessable.dividend,
-    thaiDividend: thaiIncome.toFixed(),
+    // As the form asks it: the dividend plus its credit (ม.47 ทวิ), so the income lines add up to the assessable total.
+    thaiDividend: thaiIncome.plus(thaiCredit).toFixed(),
     interest: m.assessable.interest,
     exempt: f?.exemptIncomeTHB ?? '0',
     assessable: m.assessable.total,

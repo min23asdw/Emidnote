@@ -475,6 +475,11 @@ test('Thai dividends: add one, see the FINAL vs INCLUDE comparison, switch to IN
   await openStep(page, 'step-dividends');
   await page.getByTestId('thdiv-add').click();
   const form = page.getByTestId('thdiv-form');
+  // An empty form: one tap on save marks every missing field at once, the company tax rate too.
+  await form.getByTestId('thdiv-save').click();
+  await expect(form.getByTestId('thdiv-rate-error')).toBeVisible();
+  for (const id of ['thdiv-symbol', 'thdiv-date', 'thdiv-gross'])
+    await expect(form.getByTestId(id)).toHaveAttribute('aria-invalid', 'true');
   await form.getByTestId('thdiv-symbol').fill('ptt');
   await form.getByTestId('thdiv-date').fill('2026-05-10');
   await form.getByTestId('thdiv-gross').fill('10000');
@@ -492,4 +497,32 @@ test('Thai dividends: add one, see the FINAL vs INCLUDE comparison, switch to IN
   await expect(page.getByTestId('thdiv-compare')).toBeVisible();
   await page.getByTestId('thdiv-opt-INCLUDE').click();
   await expect(page.getByTestId('thdiv-opt-INCLUDE')).toBeChecked();
+  await expect(page.getByTestId('thdiv-option')).toContainText('2569');
+  // The year form was mounted before the choice: its auto-save must not put the option back to FINAL.
+  await openStep(page, 'step-year');
+  await page.getByTestId('tax-days').fill('300');
+  await saved(page, 'tax-year-status');
+  await page.reload();
+  await openStep(page, 'step-dividends');
+  await expect(page.getByTestId('thdiv-opt-INCLUDE')).toBeChecked();
+});
+
+test('dividend add buttons: same size, full width under the title on a phone @mobile', async ({ page }) => {
+  await importNotes(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto('/tax');
+  await openStep(page, 'step-dividends');
+  const boxes = await Promise.all(
+    ['div-add', 'thdiv-add'].map(async (id) => {
+      const button = page.getByTestId(id);
+      await expect(button).toBeVisible();
+      const title = button.locator('xpath=../h2'); // the header holds the title and its button
+      return { button: (await button.boundingBox())!, title: (await title.boundingBox())! };
+    }),
+  );
+  const [foreign, thai] = boxes;
+  expect(Math.abs(foreign!.button.height - thai!.button.height)).toBeLessThan(1);
+  expect(Math.abs(foreign!.button.width - thai!.button.width)).toBeLessThan(1);
+  expect(foreign!.button.height).toBeGreaterThanOrEqual(40); // h-11 (2.75rem); the root font is 15 px on phones
+  for (const b of boxes) expect(b.button.y).toBeGreaterThanOrEqual(b.title.y + b.title.height); // own row
 });

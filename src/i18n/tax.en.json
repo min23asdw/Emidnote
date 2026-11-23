@@ -333,7 +333,7 @@
     "deductions": "Less allowances (incl. personal)",
     "net": "Net income",
     "whtPaid": "Thai tax withheld at source",
-    "thaiDividend": "Thai dividends 40(4)(b) (gross)",
+    "thaiDividend": "Thai dividends 40(4)(b) (gross + dividend tax credit)",
     "thaiCredit": "Dividend tax credit (Sec. 47 bis)",
     "thaiWht": "10% tax withheld on Thai dividends"
   },

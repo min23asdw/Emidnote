@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardTitle } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
 import { formatDate } from '@/lib/formatDate';
 import type { TaxYearResult } from '@/domain/tax/model';
 import { thaiCredit } from '@/domain/tax/thaiDividends';
 import type { ThaiDividend, ThaiDividendOption } from '@/domain/tax/types';
-import { deleteThaiDividend, saveTaxYear } from './taxStore';
+import { deleteThaiDividend, setThaiDividendOption } from './taxStore';
 import type { TaxData } from './useTaxData';
 import { ThaiDividendForm } from './ThaiDividendForm';
-import { Note, Stat, thb, yearLabel } from './ui';
+import { ListHeader, Note, Stat, thb, yearLabel } from './ui';
 
 /** "ปันผลหุ้นไทย": Thai (SET) dividends of the selected year, the FINAL / INCLUDE choice and what each costs. */
 export function ThaiDividendSection({ data, result }: { data: TaxData; result: TaxYearResult }) {
@@ -65,14 +65,13 @@ export function ThaiDividendSection({ data, result }: { data: TaxData; result: T
 
   return (
     <Card className="space-y-3" data-testid="thai-dividends">
-      <div className="flex items-center justify-between gap-2">
-        <CardTitle>{t('tax.thai.title', { year: yearLabel(year, locale) })}</CardTitle>
-        {editing === null && (
-          <Button size="sm" className="min-h-11" onClick={() => setEditing('new')} data-testid="thdiv-add">
-            <Plus className="size-4" aria-hidden /> {t('tax.thai.add')}
-          </Button>
-        )}
-      </div>
+      <ListHeader
+        title={t('tax.thai.title', { year: yearLabel(year, locale) })}
+        addLabel={t('tax.thai.add')}
+        canAdd={editing === null}
+        onAdd={() => setEditing('new')}
+        addTestId="thdiv-add"
+      />
       <p className="text-sm text-muted-foreground">{t('tax.thai.intro')}</p>
       {editing !== null && (
         <ThaiDividendForm
@@ -110,17 +109,17 @@ export function ThaiDividendSection({ data, result }: { data: TaxData; result: T
 /** The all-or-nothing choice for the year, with both outcomes and the cheaper one marked. */
 function OptionChoice({ result }: { result: TaxYearResult }) {
   const { t } = useTranslation();
+  const { locale } = usePrefs();
   const { thai: th, year } = result;
   const extra = new Decimal(th.comparison.extraIfInclude);
-  const pick = (option: ThaiDividendOption) =>
-    void saveTaxYear(getDb(), { ...result.record, thaiDividendOption: option });
+  const pick = (option: ThaiDividendOption) => void setThaiDividendOption(getDb(), year, option);
   const choices: { id: ThaiDividendOption; label: string; help: string }[] = [
     { id: 'FINAL', label: t('tax.thai.final'), help: t('tax.thai.finalHelp', { wht: thb(th.totals.whtTHB) }) },
     { id: 'INCLUDE', label: t('tax.thai.include'), help: t('tax.thai.includeHelp') },
   ];
   return (
     <fieldset className="space-y-2" data-testid="thdiv-option">
-      <legend className="text-sm font-medium">{t('tax.thai.optionTitle', { year })}</legend>
+      <legend className="text-sm font-medium">{t('tax.thai.optionTitle', { year: yearLabel(year, locale) })}</legend>
       {choices.map((c) => (
         <label
           key={c.id}
