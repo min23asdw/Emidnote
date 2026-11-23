@@ -26,11 +26,17 @@ export const setNumbersMasked = (on: boolean): void => {
 };
 export const numbersMasked = (): boolean => masked;
 
-/** FNV-1a over the salt and the text: cheap, and spread enough to look random. */
+/**
+ * FNV-1a over the salt and the text, then MurmurHash3's final mix. FNV-1a alone spreads its low bits poorly, and
+ * the glyph pick uses only those (`% 16`): for about one salt in eight, 20 different amounts showed as 10 or fewer
+ * placeholders. The final mix spreads every input bit over the low bits.
+ */
 function hash(text: string): number {
   let h = (2166136261 ^ salt) >>> 0;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
-  return h;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
 }
 
 /** `count` glyphs seeded by `key`; every position gets its own pick. */

@@ -63,7 +63,7 @@ describe('offshore confirmation note (dime.offshore.cn@1)', () => {
 
   it('follows the table across three pages, with BRK.B, a 7-digit amount and a rounded penny-stock price', async () => {
     const r = await parseSpec(fortyRows);
-    expect(r.pageCount).toBe(3);
+    expect(r.pageCount).toBe(4);
     expect(r.rowsPerPage).toEqual({ 1: 16, 2: 24 });
     expectOsRows(fortyRows, r.rows);
     expect(r.rows[20]!.gross.thb).toBe(plain(fortyRows.rows[20]!.gross[1]));

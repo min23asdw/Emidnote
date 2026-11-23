@@ -180,10 +180,40 @@ export const isOutdatedStatement = (d: SourceDocument): boolean =>
   // Unrecognised by an older classifier (e.g. December statements before M6).
   (d.docType === 'UNKNOWN' && d.parseStatus === 'unsupported' && d.parserVersion < CLASSIFIER_VERSION);
 
-/** Files already stored; failed ones and outdated statements are not "known", so importing them again re-reads them. */
+/**
+ * Files already stored; failed ones and outdated statements are not "known", so importing them again re-reads them.
+ * Walks the records with a cursor and keeps only the fields the check needs: the stored PDF bytes are not collected.
+ */
 export async function knownDocumentIds(db: EmidDB): Promise<Set<string>> {
-  const all = await db.documents.toArray();
-  return new Set(all.filter((d) => d.parseStatus !== 'failed' && !isOutdatedStatement(d)).map((d) => d.id));
+  const ids = new Set<string>();
+  await db.documents.each((d) => {
+    if (d.parseStatus !== 'failed' && !isOutdatedStatement(d)) ids.add(d.id);
+  });
+  return ids;
+}
+
+/**
+ * Review-owned fields (spec §10.3) that a re-read of the same file must not drop: the user's decisions on the file,
+ * and the rows they edited or added. Rows are matched by id: an edited row replaces its re-parsed twin, an added row
+ * is kept as is. Edits whose id no longer appears after the re-parse are kept too (they are the user's data, and an
+ * id the parser no longer produces cannot collide with a re-parsed row). A row the user deleted comes back, since no
+ * tombstone is stored.
+ */
+function carryReviewState(existing: SourceDocument, doc: SourceDocument): Partial<SourceDocument> {
+  const edits = (existing.parsedRows ?? []).filter((r) => r.manualOverride);
+  const editIds = new Set(edits.map((r) => r.id));
+  const parsedRows =
+    edits.length > 0
+      ? [...(doc.parsedRows ?? []).filter((r) => !editIds.has(r.id)), ...edits]
+      : undefined;
+  return {
+    ...(existing.ignoredAt ? { ignoredAt: existing.ignoredAt } : {}),
+    ...(existing.preferredRevision ? { preferredRevision: existing.preferredRevision } : {}),
+    ...(existing.duplicateResolution ? { duplicateResolution: existing.duplicateResolution } : {}),
+    ...(existing.manualVoid ? { manualVoid: existing.manualVoid } : {}),
+    ...(parsedRows ? { parsedRows } : {}),
+    validation: { issues: carryAcks(doc.validation.issues, existing.validation.issues) },
+  };
 }
 
 export async function saveDocument(db: EmidDB, doc: SourceDocument): Promise<'saved' | 'duplicate'> {
@@ -191,13 +221,14 @@ export async function saveDocument(db: EmidDB, doc: SourceDocument): Promise<'sa
     const existing = await db.documents.get(doc.id);
     if (existing && existing.parseStatus !== 'failed' && !isOutdatedStatement(existing)) return 'duplicate';
     if (existing && doc.parseStatus === 'failed') return 'saved'; // still failing: keep the first record
-    // A successful retry replaces the failed record but keeps where the file came from.
+    // A successful retry replaces the failed record but keeps where the file came from and what the user decided.
     const merged: SourceDocument = existing
       ? {
           ...doc,
           ...(existing.emailDate && !doc.emailDate ? { emailDate: existing.emailDate } : {}),
           ...(existing.emailSubject && !doc.emailSubject ? { emailSubject: existing.emailSubject } : {}),
           ...(existing.emailMessageId && !doc.emailMessageId ? { emailMessageId: existing.emailMessageId } : {}),
+          ...carryReviewState(existing, doc),
         }
       : doc;
     await db.documents.put(merged);
@@ -272,8 +303,11 @@ export async function reconcileLedger(db: EmidDB): Promise<{ counted: number; ex
     const next: Transaction[] = result.transactions;
     const nextIds = new Set(next.map((t) => t.id));
     // Delete first, so a dedupeKey that moves to another id never collides on the unique index mid-write.
-    await db.transactions.bulkDelete([...existing.keys()].filter((id) => !nextIds.has(id)));
+    // Ids whose dedupeKey changed are deleted too: two ids may swap keys (P3 suffixes follow row order).
     const changed = next.filter((t) => !existing.has(t.id) || !sameTx(existing.get(t.id)!, t));
+    await db.transactions.bulkDelete(
+      [...existing.keys()].filter((id) => !nextIds.has(id) || changed.some((t) => t.id === id)),
+    );
     await db.transactions.bulkPut(changed);
     return {
       counted: next.filter((t) => !t.excludedReason).length,

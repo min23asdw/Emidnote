@@ -110,10 +110,10 @@ interface RawRow {
 }
 
 /** Table lines of one page: below the English column header, above the footer. */
-function rawRows(page: RawPage): { rows: RawRow[]; ended: boolean } {
+function rawRows(page: RawPage): { rows: RawRow[]; ended: boolean; headed: boolean } {
   const lines = groupLines(page.items);
   const head = lines.find((l) => l.items.some((i) => i.str === 'Debit') && l.items.some((i) => i.str === 'Credit'));
-  if (!head) return { rows: [], ended: false };
+  if (!head) return { rows: [], ended: false, headed: false };
   const rows: RawRow[] = [];
   let ended = false;
   for (const line of lines.filter((l) => l.y > head.y)) {
@@ -144,7 +144,7 @@ function rawRows(page: RawPage): { rows: RawRow[]; ended: boolean } {
       ...(channel ? { channel } : {}),
     });
   }
-  return { rows, ended };
+  return { rows, ended, headed: true };
 }
 
 /** Pure: pages → statement (or why not). */
@@ -160,11 +160,19 @@ export function readDepositStatement(pages: readonly RawPage[]): {
     };
   }
   let ended = false;
+  let headed = false;
   const raw: RawRow[] = [];
   for (const p of pages) {
     const r = rawRows(p);
     raw.push(...r.rows);
     ended ||= r.ended;
+    headed ||= r.headed;
+  }
+  // Without the "Debit"/"Credit" header no row can be placed: fail loudly rather than store an empty statement.
+  if (!headed) {
+    return {
+      issues: [{ rule: 'P1', level: 'ERROR', message: 'deposit statement table header (Debit / Credit) not found' }],
+    };
   }
   if (!ended) issues.push({ rule: 'P3', level: 'WARN', message: 'END OF STATEMENT not found: pages may be missing' });
 

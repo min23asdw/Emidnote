@@ -151,11 +151,11 @@ function applyCancellations(
     if (c.dismissedAt) return unresolved();
     // Documents the user rejected for this notice are never matched to it again.
     const pool = docs.filter((d) => !c.rejectedDocumentIds?.includes(d.id));
-    const invoiceNo = c.manualDocumentId
-      ? pool.find((d) => d.id === c.manualDocumentId)?.taxInvoiceNo
-      : matchCancellation(c, pool);
-    if (!invoiceNo) return unresolved();
-    const targets = pool.filter((d) => d.taxInvoiceNo === invoiceNo);
+    const manual = c.manualDocumentId ? pool.find((d) => d.id === c.manualDocumentId) : undefined;
+    const invoiceNo = c.manualDocumentId ? manual?.taxInvoiceNo : matchCancellation(c, pool);
+    // The user's pick applies by document id when the file has no invoice number to group by.
+    const targets = manual && !invoiceNo ? [manual] : invoiceNo ? pool.filter((d) => d.taxInvoiceNo === invoiceNo) : [];
+    if (targets.length === 0) return unresolved();
     for (const d of targets) {
       const o = out.get(d.id)!;
       out.set(d.id, {
@@ -234,25 +234,16 @@ export function reconcile(docs: readonly LedgerDoc[], cancellations: readonly In
   for (const d of docs) {
     const o = out.get(d.id)!;
     if (o.role !== 'PRIMARY') continue;
-    const seen = new Map<string, ParsedTransaction>();
+    // P3: a repeated row identical to an earlier one is dropped silently. A different row of the same order is another
+    // fill: the first keeps `invoice|orderId`, later ones (in row order) get `|2`, `|3`, ... so re-imports give the same keys.
+    const seen = new Map<string, ParsedTransaction[]>();
     for (const r of d.parsedRows) {
-      const prev = seen.get(r.dedupeKey);
-      if (prev) {
-        // Same order twice on one invoice: identical → drop silently; different → conflict for Review (V7).
-        if (rowSignature([prev]) !== rowSignature([r])) {
-          const cur = out.get(d.id)!;
-          const v7: ValidationIssue = {
-            rule: 'V7',
-            level: 'ERROR',
-            message: `order ${r.orderId} appears twice with different values`,
-          };
-          out.set(d.id, { ...cur, issues: [...cur.issues, v7] });
-        }
-        continue;
-      }
-      seen.set(r.dedupeKey, r);
+      const group = seen.get(r.dedupeKey) ?? [];
+      if (group.some((prev) => rowSignature([prev]) === rowSignature([r]))) continue;
+      seen.set(r.dedupeKey, [...group, r]);
+      const dedupeKey = group.length === 0 ? r.dedupeKey : `${r.dedupeKey}|${group.length + 1}`;
       const excludedReason = o.voidedBy ? 'VOIDED' : colliding.has(r.id) ? 'SUSPECTED_DUPLICATE' : undefined;
-      transactions.push({ ...r, documentId: d.id, ...(excludedReason ? { excludedReason } : {}) });
+      transactions.push({ ...r, dedupeKey, documentId: d.id, ...(excludedReason ? { excludedReason } : {}) });
     }
   }
   return { docs: out, cancellations: resolvedCancellations, transactions };

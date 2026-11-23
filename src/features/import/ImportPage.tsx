@@ -221,6 +221,17 @@ export function ImportPage() {
         <p className="text-xs text-muted-foreground">{t('import.notUploaded')}</p>
       </div>
 
+      {phase === 'done' && report && (report.mailPartial || (mail && (mail.unreadable > 0 || mail.oversized > 0))) && (
+        <Card role="status" className="border-warn/40" data-testid="mail-warning">
+          {report.mailPartial && <p className="text-sm">{t('import.mailPartial')}</p>}
+          {mail && (mail.unreadable > 0 || mail.oversized > 0) && (
+            <p className="text-sm">
+              {t('import.mailSkipped', { unreadable: mail.unreadable, oversized: mail.oversized })}
+            </p>
+          )}
+        </Card>
+      )}
+
       {phase === 'done' && (
         <details className="rounded-card border bg-card p-4" data-testid="import-details">
           <summary className="cursor-pointer text-sm font-medium">

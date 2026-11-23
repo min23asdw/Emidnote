@@ -27,6 +27,12 @@ import type { EmailFromWorker, EmailStats, WorkerPdf } from '@/workers/emailProt
 
 const PDF_RE = /\.pdf$/i;
 const MAIL_RE = /\.(mbox|eml)$/i;
+const EML_RE = /\.eml$/i;
+/**
+ * One .eml is read whole into memory. An Outlook wrapper .eml can hold hundreds of Dime e-mails (~310 KB each), so
+ * the cap only catches absurd files; it is not the per-message mbox cap.
+ */
+export const MAX_EML_BYTES = 1024 ** 3;
 /** Files listed per slice of main-thread work when a batch starts. */
 const FILE_CHUNK = 100;
 
@@ -51,6 +57,8 @@ export interface ImportReport {
   needsReview: number;
   rejected: number;
   mail?: EmailStats;
+  /** The mail step ended early: the e-mails read so far were imported, the rest of the file was not read. */
+  mailPartial?: boolean;
   counted: number;
   /** Review items that need a decision, across the whole database (spec §10.3.7 banner). */
   toDecide: number;
@@ -64,35 +72,85 @@ function poolSize(): number {
   return Math.max(1, Math.min(4, cores - 1)); // spec §4.1
 }
 
-function readMail(
-  files: File[],
-  onProgress: ImportCallbacks['onMailProgress'],
-): Promise<{
+export interface MailWorkerLike {
+  onmessage: ((e: MessageEvent<EmailFromWorker>) => void) | null;
+  onerror: (() => void) | null;
+  postMessage(msg: { type: 'READ'; files: File[] }): void;
+  terminate(): void;
+}
+
+export interface MailRead {
   pdfs: WorkerPdf[];
   cancellations: InvoiceCancellation[];
   stats: EmailStats;
-}> {
-  const worker = new Worker(new URL('../../workers/email.worker.ts', import.meta.url), { type: 'module' });
+  /** complete; partial = the worker failed mid-file (what was read is kept); aborted = the user left (nothing is kept). */
+  status: 'complete' | 'partial' | 'aborted';
+}
+
+const NO_STATS: EmailStats = {
+  emails: 0,
+  dime: 0,
+  pdfs: 0,
+  cancellations: 0,
+  otherNotices: 0,
+  oversized: 0,
+  unreadable: 0,
+};
+
+const createMailWorker = (): MailWorkerLike =>
+  new Worker(new URL('../../workers/email.worker.ts', import.meta.url), {
+    type: 'module',
+  }) as unknown as MailWorkerLike;
+
+/**
+ * Reads the mail files in a worker. Abort terminates the worker at once (a multi-GB mbox is not read to the end).
+ * A failure mid-file resolves as 'partial' with the PDFs and notices already received instead of rejecting.
+ */
+export function readMail(
+  files: File[],
+  onProgress: ImportCallbacks['onMailProgress'],
+  signal?: AbortSignal,
+  makeWorker: () => MailWorkerLike = createMailWorker,
+): Promise<MailRead> {
   const pdfs: WorkerPdf[] = [];
   const cancellations: InvoiceCancellation[] = [];
-  return new Promise((resolve, reject) => {
-    worker.onerror = () => {
+  if (signal?.aborted) return Promise.resolve({ pdfs, cancellations, stats: NO_STATS, status: 'aborted' });
+  const worker = makeWorker();
+  let lastStats: EmailStats = NO_STATS;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (status: MailRead['status'], stats: EmailStats): void => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
       worker.terminate();
-      reject(new Error('mail worker crashed'));
+      resolve(
+        status === 'aborted'
+          ? { pdfs: [], cancellations: [], stats, status }
+          : {
+              pdfs,
+              cancellations,
+              stats: { ...stats, pdfs: pdfs.length, cancellations: cancellations.length },
+              status,
+            },
+      );
     };
+    const onAbort = (): void => finish('aborted', lastStats);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    worker.onerror = () => finish('partial', lastStats);
     worker.onmessage = (e: MessageEvent<EmailFromWorker>) => {
       const m = e.data;
+      if (settled) return;
       if (m.type === 'PDF') pdfs.push(m.pdf);
       else if (m.type === 'CANCELLATION') cancellations.push(m.cancellation);
-      else if (m.type === 'PROGRESS') onProgress(m);
-      else if (m.type === 'DONE') {
-        worker.terminate();
+      else if (m.type === 'PROGRESS') {
+        const { type: _t, bytesRead: _b, totalBytes: _o, ...stats } = m;
+        lastStats = stats;
+        onProgress(m);
+      } else if (m.type === 'DONE') {
         const { type: _t, ...stats } = m;
-        resolve({ pdfs, cancellations, stats });
-      } else {
-        worker.terminate();
-        reject(new Error(`mail read failed: ${m.error}`));
-      }
+        finish('complete', stats);
+      } else finish('partial', lastStats);
     };
     worker.postMessage({ type: 'READ', files });
   });
@@ -103,8 +161,10 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
   const importBatchId = crypto.randomUUID();
   const importedAt = new Date().toISOString();
   const pdfFiles = files.filter((f) => PDF_RE.test(f.name));
-  const mailFiles = files.filter((f) => MAIL_RE.test(f.name));
-  const rejected = files.length - pdfFiles.length - mailFiles.length;
+  const allMail = files.filter((f) => MAIL_RE.test(f.name));
+  const tooBig = allMail.filter((f) => EML_RE.test(f.name) && f.size > MAX_EML_BYTES);
+  const mailFiles = allMail.filter((f) => !tooBig.includes(f));
+  const rejected = files.length - pdfFiles.length - allMail.length; // oversized .eml are reported as mail.oversized, not as rejected
 
   const metaByKey = new Map<string, FileMeta>();
   const items: ImportItem[] = [];
@@ -120,9 +180,15 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
   }
 
   let mail: EmailStats | undefined;
+  let mailPartial = false;
+  if (tooBig.length > 0) mail = { ...NO_STATS, emails: tooBig.length, oversized: tooBig.length };
   if (mailFiles.length > 0) {
-    const fromMail = await readMail(mailFiles, cb.onMailProgress);
-    mail = fromMail.stats;
+    const fromMail = await readMail(mailFiles, cb.onMailProgress, cb.signal);
+    mailPartial = fromMail.status === 'partial';
+    const add = (k: keyof EmailStats): number => fromMail.stats[k] + (mail?.[k] ?? 0);
+    mail = Object.fromEntries(
+      Object.keys(NO_STATS).map((k) => [k, add(k as keyof EmailStats)]),
+    ) as unknown as EmailStats;
     await saveCancellations(db, fromMail.cancellations);
     // Oldest e-mail first: when one PDF arrives twice, the first copy (and its e-mail date) wins dedupe (spec 4.6).
     const byDate = [...fromMail.pdfs].sort((a, b) => (a.emailDate ?? '').localeCompare(b.emailDate ?? ''));
@@ -148,7 +214,7 @@ export async function runImport(db: EmidDB, files: readonly File[], cb: ImportCa
   items.push(...storedItems(outdated, metaByKey, importBatchId, importedAt));
   // Left during the e-mail step: notices are saved, the PDFs are not started (importing again later is safe).
   const result = await processItems(db, cb.signal?.aborted ? [] : items, metaByKey, importBatchId, cb);
-  return { ...result, rejected, ...(mail ? { mail } : {}) };
+  return { ...result, rejected, ...(mail ? { mail } : {}), ...(mailPartial ? { mailPartial } : {}) };
 }
 
 /** M8: the PDF is sealed before it is stored while encryption at rest is on (outside any transaction). */
@@ -163,7 +229,7 @@ async function processItems(
   metaByKey: Map<string, FileMeta>,
   importBatchId: string,
   cb: Omit<ImportCallbacks, 'onMailProgress'>,
-): Promise<Omit<ImportReport, 'rejected' | 'mail'>> {
+): Promise<Omit<ImportReport, 'rejected' | 'mail' | 'mailPartial'>> {
   cb.onQueue(items.map(({ key, fileName, size }) => ({ key, fileName, size })));
   const known = await knownDocumentIds(db);
   let rows = 0;
@@ -198,16 +264,13 @@ async function processItems(
   const summary = await coordinator.run(items).finally(() => cb.signal?.removeEventListener('abort', stop));
   const { counted } = await reconcileLedger(db);
   await bumpDataRev(db);
-  const needsReview = await db.documents
-    .where('importBatchId')
-    .equals(importBatchId)
-    .filter((d) => d.parseStatus === 'needs_review')
-    .count();
   const [docs, transactions, cancellations] = await Promise.all([
     db.documents.toArray(),
     db.transactions.toArray(),
     db.cancellations.toArray(),
   ]);
+  // One read of the documents serves both numbers (they carry lazy Blob handles; no second pass over the table).
+  const needsReview = docs.filter((d) => d.importBatchId === importBatchId && d.parseStatus === 'needs_review').length;
   const toDecide = countBySeverity(buildReviewItems({ docs, transactions, cancellations })).decide;
   return { summary, rows, needsReview, counted, toDecide };
 }
@@ -223,7 +286,7 @@ export async function retryFailed(
   db: EmidDB,
   docs: readonly SourceDocument[],
   cb: Omit<ImportCallbacks, 'onMailProgress'>,
-): Promise<Omit<ImportReport, 'rejected' | 'mail'>> {
+): Promise<Omit<ImportReport, 'rejected' | 'mail' | 'mailPartial'>> {
   const importBatchId = crypto.randomUUID();
   const importedAt = new Date().toISOString();
   const metaByKey = new Map<string, FileMeta>();
@@ -235,7 +298,7 @@ export async function retryFailed(
 export const rereadOutdated = async (
   db: EmidDB,
   cb: Omit<ImportCallbacks, 'onMailProgress'>,
-): Promise<Omit<ImportReport, 'rejected' | 'mail'>> => retryFailed(db, await outdatedStored(db), cb);
+): Promise<Omit<ImportReport, 'rejected' | 'mail' | 'mailPartial'>> => retryFailed(db, await outdatedStored(db), cb);
 
 /** Queue items for stored documents, keeping their e-mail origin. */
 function storedItems(

@@ -57,7 +57,7 @@ describe('extractPages with pdf.js (spec §4.1)', () => {
     expect(looksEncrypted(bytes)).toBe(false);
     const { pages, encrypted } = await extractPages(await pdfjs(), bytes);
     expect(encrypted).toBe(false);
-    expect(pages.map((p) => p.page)).toEqual([1, 2]);
+    expect(pages.map((p) => p.page)).toEqual([1, 2, 3]);
     expect(pages[0]!.height).toBeGreaterThan(800); // A4
     for (const p of pages) {
       expect(p.items.length).toBeGreaterThan(5);
@@ -87,7 +87,7 @@ describe('extractPages with pdf.js (spec §4.1)', () => {
     });
     expect(ok.encrypted).toBe(true);
     expect(asked).toBe(0);
-    expect(ok.pages).toHaveLength(2);
+    expect(ok.pages).toHaveLength(3);
     const reasons: PasswordReason[] = [];
     await expect(
       extractPages(await pdfjs(), bytes.slice(), {

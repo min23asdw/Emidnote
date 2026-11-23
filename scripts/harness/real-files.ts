@@ -10,6 +10,7 @@
  */
 // Must load before Dexie: M2 checks run the app's real persistence path on an in-memory IndexedDB.
 import 'fake-indexeddb/auto';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -74,7 +75,7 @@ async function readMbox(
   const splitter = new MboxSplitter((raw) => {
     pending.push(
       readDimeEmail(raw).then((r) => {
-        if (r.kind !== 'not_dime') dime++;
+        if (r.kind !== 'not_dime' && r.kind !== 'unreadable') dime++;
         if (r.kind === 'pdfs') pdfs.push(...r.pdfs);
         if (r.kind === 'cancellation') cancellations.push(r.cancellation);
       }),
@@ -271,7 +272,70 @@ async function main(): Promise<void> {
       1,
     ),
   );
+  fs.writeFileSync(
+    path.join(OUT_DIR, 'harness-summary.json'),
+    JSON.stringify(buildSummary(parsed, issues, checks), null, 1),
+  );
   process.exitCode = checks.every(([, ok]) => ok) ? 0 : 1;
+}
+
+/**
+ * Details that change on every run (backup hash, size, timings) must not enter the baseline, and neither may real
+ * file names (they carry order numbers).
+ */
+const stable = (detail: string): string =>
+  detail
+    .replace(/[^\s;|]+\.pdf/gi, '<file>')
+    .replace(/[0-9a-f]{12}…/g, '<hash>')
+    .replace(/[0-9]+ KB/g, '<size>')
+    .replace(/[0-9]+ms/g, '<ms>');
+
+const sorted = <T>(o: Record<string, T>): Record<string, T> =>
+  Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));
+
+/**
+ * Privacy-safe, run-independent summary for `npm run harness:baseline` / `harness:check` (see baseline.ts):
+ * counts and a hash of the THB amounts only. No amounts, names, account numbers or file names.
+ */
+function buildSummary(
+  parsed: Parsed[],
+  issues: readonly ValidationIssue[],
+  checks: readonly [string, boolean, string][],
+): Record<string, unknown> {
+  const types = [...new Set(parsed.map((p) => p.result?.docType ?? p.kind))].sort();
+  const byType: Record<string, unknown> = {};
+  for (const t of types) {
+    const docs = parsed.filter((p) => (p.result?.docType ?? p.kind) === t);
+    const rs = docs.flatMap((p) => p.result?.rows ?? []);
+    // Amounts are personal: store one hash over every row's amounts, not the sums. A hash of a 2-decimal sum alone
+    // could be guessed by trying values; this one changes whenever any single amount changes.
+    const amountsHash = createHash('sha256')
+      .update(
+        rs
+          .map((r) => `${new Decimal(r.gross.thb ?? 0).toFixed(2)}|${new Decimal(r.total.thb ?? 0).toFixed(2)}`)
+          .sort()
+          .join('\n'),
+      )
+      .digest('hex')
+      .slice(0, 16);
+    const iss = docs.flatMap((p) => p.result?.issues ?? []);
+    byType[t] = {
+      documents: docs.length,
+      pages: docs.reduce((a, p) => a + (p.result?.pageCount ?? 0), 0),
+      rows: rs.length,
+      amountsHash,
+      issues: sorted(count(iss.map((i) => `${i.rule} ${i.level}`))),
+      statements: docs.filter((p) => p.result?.statement).length,
+      holdingsRows: docs.reduce((a, p) => a + (p.result?.statement?.holdings?.length ?? 0), 0),
+      depositStatements: docs.filter((p) => p.result?.deposit).length,
+    };
+  }
+  return {
+    version: 2,
+    documentsByType: byType,
+    allIssuesByRule: sorted(count(issues.map((i) => `${i.rule} ${i.level}`))),
+    acceptance: checks.map(([name, ok, detail]) => ({ name, ok, detail: stable(detail) })),
+  };
 }
 
 /**

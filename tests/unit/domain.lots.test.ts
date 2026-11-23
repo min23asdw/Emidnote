@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import Decimal from 'decimal.js';
 import fc from 'fast-check';
-import { runLedger, type LedgerResult } from '@/domain/lots';
+import { DUST_UNITS, runLedger, type LedgerResult } from '@/domain/lots';
 import type { Transaction } from '@/domain/types';
 import { tx } from './domain.helpers';
 
@@ -419,6 +419,9 @@ function toTxs(seq: Step[]): Transaction[] {
   });
 }
 
+/** DUST_UNITS in the generator's integer steps of 1/10,000,000 unit. */
+const DUST_STEPS = Number(DUST_UNITS) * 1e7;
+
 /** The same steps, but no sale exceeds what is held, and a final sale empties the position. */
 function sellOut(seq: Step[]): Step[] {
   let held = 0;
@@ -427,7 +430,10 @@ function sellOut(seq: Step[]): Step[] {
     if (s.sell) {
       if (held === 0) continue;
       const units = Math.min(s.units, held);
-      held -= units;
+      // The engine sweeps a leftover crumb (≤ DUST_UNITS, under 1% of the sale) into that sale, so it is no longer
+      // held; selling it again would be a sale of nothing.
+      const rest = held - units;
+      held = rest > 0 && rest <= DUST_STEPS && rest * 100 < units ? 0 : rest;
       out.push({ ...s, units });
     } else {
       held += s.units;

@@ -169,12 +169,32 @@ describe('reconcile (spec §4.6)', () => {
     expect([...r.docs.values()].flatMap((o) => o.issues)).toEqual([]);
   });
 
-  it('drops an identical repeated order inside one invoice, flags a conflicting one (V7)', () => {
+  it('drops an identical repeated row inside one invoice; a second fill of the order gets a suffixed key (P3)', () => {
     const base = parsed.single!;
     const same = { ...base, rows: [...base.rows, { ...base.rows[0]!, id: 'other-line' }] };
     expect(counted(reconcile([doc('a', same)], []))).toHaveLength(1);
-    const conflict = { ...base, rows: [...base.rows, { ...base.rows[0]!, id: 'other-line', units: '1.0000000' }] };
-    const r = reconcile([doc('a', conflict)], []);
-    expect(r.docs.get('a')!.issues.map((i) => i.rule)).toEqual(['V7']);
+    const fill = { ...base, rows: [...base.rows, { ...base.rows[0]!, id: 'other-line', units: '1.0000000' }] };
+    const r = reconcile([doc('a', fill)], []);
+    expect(r.docs.get('a')!.issues).toEqual([]);
+    expect(counted(r)).toHaveLength(2);
+    const key = base.rows[0]!.dedupeKey;
+    expect(r.transactions.map((t) => t.dedupeKey)).toEqual([key, `${key}|2`]);
+    // deterministic: same input, same keys
+    expect(reconcile([doc('a', fill)], []).transactions.map((t) => t.dedupeKey)).toEqual([key, `${key}|2`]);
+  });
+
+  it('applies a manual cancellation match to a document without a tax invoice number (E6)', () => {
+    const noInv = doc('n', parsed.single!, { taxInvoiceNo: undefined });
+    const notice: InvoiceCancellation = {
+      id: 'cm',
+      emailDate: '2025-07-31T00:00:00Z',
+      kind: 'UNKNOWN',
+      status: 'UNRESOLVED',
+      manualDocumentId: 'n',
+    };
+    const r = reconcile([noInv], [notice]);
+    expect(r.cancellations[0]).toMatchObject({ status: 'RESOLVED', resolvedDocumentId: 'n' });
+    expect(r.docs.get('n')!.voidedBy).toBe('cm');
+    expect(counted(r)).toHaveLength(0);
   });
 });

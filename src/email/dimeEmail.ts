@@ -19,7 +19,9 @@ export type DimeEmailResult =
   | { kind: 'not_dime' }
   | { kind: 'pdfs'; pdfs: EmailPdf[] }
   | { kind: 'cancellation'; cancellation: InvoiceCancellation }
-  | { kind: 'other_notice' };
+  | { kind: 'other_notice' }
+  /** A mail inside an Outlook wrapper that could not be parsed; it was skipped, the others were kept. */
+  | { kind: 'unreadable' };
 
 const UNSAFE_CHARS = /[\\/:*?"<>|\r\n]/g;
 
@@ -117,6 +119,12 @@ export async function readEmlFile(raw: Uint8Array, depth = 0): Promise<DimeEmail
   const inner = wrapper.attachments.filter((a) => RFC822_RE.test(a.mimeType) && typeof a.content !== 'string');
   if (inner.length === 0) return [{ kind: 'not_dime' }];
   const results: DimeEmailResult[] = [];
-  for (const a of inner) results.push(...(await readEmlFile(new Uint8Array(a.content as ArrayBuffer), depth + 1)));
+  for (const a of inner) {
+    try {
+      results.push(...(await readEmlFile(new Uint8Array(a.content as ArrayBuffer), depth + 1)));
+    } catch {
+      results.push({ kind: 'unreadable' }); // one bad inner mail must not lose the rest of the wrapper
+    }
+  }
   return results;
 }

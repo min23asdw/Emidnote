@@ -113,7 +113,11 @@ export interface TableRows<T> {
   rowsPerPage: Record<number, number>;
 }
 
-/** Every row of the table on every page that carries its header; `lineIdx` counts the rows read so far. */
+/**
+ * Every row of the table. A page whose header is missing (a continuation page that does not repeat it) is read with
+ * the column layout of the last page that had one, with rows starting at the top of the page. If a page still has
+ * Order-ID-like content that yields no row, a P6 warning says so instead of dropping it silently.
+ */
 export function readTableRows<K extends string, T>(
   pages: readonly RawPage[],
   table: { columns: readonly ColumnSpec<K>[]; extraHeaderLines?: readonly string[]; anchorKey: K; anchorRe: RegExp },
@@ -125,16 +129,35 @@ export function readTableRows<K extends string, T>(
   ) => { tx?: T; issues: ValidationIssue[] },
 ): TableRows<T> {
   const out: TableRows<T> = { rows: [], issues: [], rowsPerPage: {} };
+  let lastBands: Band<K>[] | undefined;
   for (const page of pages) {
-    const layout = detectTable(page, table.columns, table.extraHeaderLines);
-    if (!layout) continue;
-    for (const row of rowWindows(page, layout, table.anchorKey, table.anchorRe)) {
-      const r = parseRow(page, layout, row, out.rows.length);
+    const detected = detectTable(page, table.columns, table.extraHeaderLines);
+    if (detected) lastBands = detected.bands;
+    const layout: TableLayout<K> | undefined =
+      detected ?? (lastBands ? { bands: lastBands, headerBottom: -Infinity, bodyBottom: footerTop(page) } : undefined);
+    const windows = layout ? rowWindows(page, layout, table.anchorKey, table.anchorRe) : [];
+    let read = 0;
+    for (const row of windows) {
+      const r = parseRow(page, layout!, row, out.rows.length);
       out.issues.push(...r.issues);
       if (r.tx) {
         out.rows.push(r.tx);
-        out.rowsPerPage[page.page] = (out.rowsPerPage[page.page] ?? 0) + 1;
+        read += 1;
       }
+    }
+    if (read) out.rowsPerPage[page.page] = (out.rowsPerPage[page.page] ?? 0) + read;
+    // Only an order id inside the Order ID column counts: a note's terms page has 4+ digit numbers (years, phone
+    // numbers) elsewhere. Without any header the document has no rows at all and already fails V8.
+    const anchorBand = !detected ? layout?.bands.find((b) => b.key === table.anchorKey) : undefined;
+    const inAnchorColumn = (i: RawItem): boolean =>
+      !!anchorBand && centerX(i) >= anchorBand.xStart && centerX(i) < anchorBand.xEnd && table.anchorRe.test(i.str);
+    if (read === 0 && anchorBand && page.items.some(inAnchorColumn)) {
+      out.issues.push({
+        rule: 'P6',
+        level: 'WARN',
+        message: `page ${page.page}: table header not found and no rows could be read; rows may be missing`,
+        details: { page: String(page.page) },
+      });
     }
   }
   return out;

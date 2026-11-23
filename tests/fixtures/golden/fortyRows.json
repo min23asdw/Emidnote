@@ -2,7 +2,7 @@
  "docType": "OFFSHORE_CONFIRMATION_NOTE",
  "parserId": "dime.offshore.cn@1",
  "parserVersion": 1,
- "pageCount": 3,
+ "pageCount": 4,
  "header": {
   "taxInvoiceNo": "DIMEOS20250303000303",
   "documentNo": "2025030303000303",

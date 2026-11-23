@@ -20,3 +20,15 @@ if ! npm run ci --silent; then
   exit 1
 fi
 echo "pre-push: all checks passed."
+
+# Real-file regression guard: only on a machine that has the private export. Compares counts and sums from the
+# real Dime files with the saved baseline (about 15 s); a change in parser output must be accepted on purpose.
+if [ -f docs/raw_mbox/Dime.mbox ]; then
+  echo "pre-push: comparing real-file results with the saved baseline (npm run harness:check)..."
+  if ! npm run harness:check --silent; then
+    echo ""
+    echo "pre-push: FAILED - real-file results changed. If that is intended, run: npm run harness:baseline"
+    echo "          then push again (or bypass with git push --no-verify)."
+    exit 1
+  fi
+fi

@@ -1,10 +1,10 @@
-import type { RawPage, StatementSummary } from '@/domain/types';
+import type { RawPage, StatementSummary, ValidationIssue } from '@/domain/types';
 import { parseLongDate } from '../dates';
 import { pageText } from '../geometry';
 import type { DocParser, ParseResult } from '../types';
 import { MONTHLY_PARSER_VERSION } from '../versions';
 import { stripGrouping as num } from '../numbers';
-import { readCashAndTotal, readHoldings } from './statementHoldings';
+import { readCashAndTotal, readHoldingsWithIssues } from './statementHoldings';
 
 /**
  * Reads the statement summary — the date, the BOT rate and the cumulative gross dividends — so the Tax page has a
@@ -12,6 +12,8 @@ import { readCashAndTotal, readHoldings } from './statementHoldings';
  * an older version is re-read when the same file is imported again (see versions.ts).
  */
 export const MONTHLY_PARSER_ID = 'dime.offshore.monthly';
+
+const DIVIDEND = /ไม่รวมเงินปันผลตั้งแต่ลงทุน\s*([\d,]+\.\d{2})\s*USD\s*≈\s*([\d,]+\.\d{2})\s*THB/;
 
 /** "As of 30 September 2025" (the English half of "ข้อมูล ณ 30 กันยายน 2568 / As of …"). */
 function asOfFrom(text: string): string | undefined {
@@ -26,15 +28,21 @@ function asOfFrom(text: string): string | undefined {
  */
 export function readStatementSummary(text: string): StatementSummary | undefined {
   const asOf = asOfFrom(text);
-  const div = /ไม่รวมเงินปันผลตั้งแต่ลงทุน\s*([\d,]+\.\d{2})\s*USD\s*≈\s*([\d,]+\.\d{2})\s*THB/.exec(text);
-  if (!asOf || !div) return undefined;
+  const div = DIVIDEND.exec(text);
+  if (!asOf) return undefined;
+  // No dividend phrase = an account that never received a dividend: zero, not a reason to drop the other fields.
   const fx = /1\s*USD\s*=\s*([\d,]+\.\d+)\s*THB/.exec(text);
   return {
     asOf,
-    dividendsToDateUSD: num(div[1]!),
-    dividendsToDateTHB: num(div[2]!),
+    dividendsToDateUSD: div ? num(div[1]!) : '0',
+    dividendsToDateTHB: div ? num(div[2]!) : '0',
     ...(fx ? { fxBot: num(fx[1]!) } : {}),
   };
+}
+
+/** The dividend label is printed but its amounts did not parse (a layout change): not the same as "no dividends". */
+export function dividendLabelUnreadable(text: string): boolean {
+  return /ปันผลตั้งแต่ลงทุน/.test(text) && !DIVIDEND.test(text);
 }
 
 const TITLE = /Offshore Securities Account Monthly Statement/;
@@ -52,11 +60,16 @@ export const monthlyStatementParser: DocParser = {
   detect: (pages: readonly RawPage[]) => (offshorePage(pages) ? 0.95 : 0),
   parse: (pages: readonly RawPage[]): ParseResult => {
     const page = offshorePage(pages);
-    const summary = page ? readStatementSummary(pageText([page])) : undefined;
+    const text = page ? pageText([page]) : '';
+    const summary = page ? readStatementSummary(text) : undefined;
+    const dividendIssues: ValidationIssue[] =
+      summary && dividendLabelUnreadable(text)
+        ? [{ rule: 'P1', level: 'WARN', message: 'dividends to date: label found but the amount could not be read' }]
+        : [];
     // M9 (v2): cash, total and holdings from the offshore statement's own pages. Every page carries its section's
     // title; December files add a mutual-fund statement and some months a Thai securities one, with their own tables.
     const own = pages.filter((p) => TITLE.test(pageText([p])));
-    const holdings = page ? readHoldings(own) : [];
+    const { holdings, issues: holdingIssues } = page ? readHoldingsWithIssues(own) : { holdings: [], issues: [] };
     const statement =
       summary && page ? { ...summary, ...readCashAndTotal(page), ...(holdings.length ? { holdings } : {}) } : summary;
     return {
@@ -67,7 +80,7 @@ export const monthlyStatementParser: DocParser = {
       header: statement ? { effectiveDate: statement.asOf } : {},
       rows: [],
       issues: statement
-        ? []
+        ? [...dividendIssues, ...holdingIssues]
         : [{ rule: 'P1', level: 'WARN', message: 'statement summary (date / dividends to date) not found' }],
       ...(statement ? { statement } : {}),
     };

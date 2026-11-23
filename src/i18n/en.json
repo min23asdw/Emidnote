@@ -59,6 +59,8 @@
     "rejected": "Skipped {{count}} unsupported file(s) (.pdf, .mbox, .eml only)",
     "readingMail": "Reading e-mail",
     "mailStats": "{{emails}} e-mails · {{pdfs}} Dime! PDFs · {{cancellations}} cancel notices",
+    "mailPartial": "A mail file stopped partway. The PDFs read before the error were imported; import it again to retry the rest.",
+    "mailSkipped": "Skipped e-mails: {{unreadable}} could not be read, {{oversized}} were too large.",
     "progress": "Progress",
     "files": "Files",
     "summaryTitle": "Import finished",
@@ -521,8 +523,7 @@
           "P1": "header fields missing",
           "P2": "summary values missing",
           "P3": "unknown transaction type",
-          "P4": "some rows are missing values",
-          "V7": "the same order appears twice with different values"
+          "P4": "some rows are missing values"
         },
         "add": "Add a row by hand",
         "addHelp": "Type it from the document; totals re-check instantly",

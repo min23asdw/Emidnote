@@ -7,6 +7,7 @@ import {
   reconcileLedger,
   saveCancellations,
   saveDocument,
+  toFailedDocument,
   toSourceDocument,
 } from '@/db/repository';
 import { parseDocument } from '@/parsers';
@@ -134,5 +135,47 @@ describe('repository', () => {
 
     expect(await reconcileLedger(db)).toEqual(r);
     expect(await db.transactions.count()).toBe(5);
+  });
+
+  it('keeps Review decisions when a failed file is read again (E3)', async () => {
+    fresh();
+    const meta = { fileName: 'Dime_offshore_confirmationNote_DIMEOS1.pdf', fileSize: 1, importBatchId: 'b', importedAt: 't0' };
+    await saveDocument(db, toFailedDocument('f1', 'PASSWORD', meta));
+    const failed = (await db.documents.get('f1'))!;
+    await db.documents.put({
+      ...failed,
+      ignoredAt: '2026-11-01T00:00:00Z',
+      preferredRevision: true,
+      duplicateResolution: 'KEEP_BOTH',
+      manualVoid: { auditId: 'a1', at: 't' },
+    });
+    const outcome = parseDocument(await pagesOf(single));
+    const retry = toSourceDocument('f1', true, outcome, { ...meta, importedAt: 't1' });
+    expect(await saveDocument(db, retry)).toBe('saved');
+    const saved = (await db.documents.get('f1'))!;
+    expect(saved.parseStatus).not.toBe('failed');
+    expect(saved).toMatchObject({
+      ignoredAt: '2026-11-01T00:00:00Z',
+      preferredRevision: true,
+      duplicateResolution: 'KEEP_BOTH',
+      manualVoid: { auditId: 'a1', at: 't' },
+    });
+  });
+
+  it('keeps user-edited and user-added rows when a file is read again (E3)', async () => {
+    fresh();
+    const meta = { fileName: 'Dime_offshore_confirmationNote_DIMEOS1.pdf', fileSize: 1, importBatchId: 'b', importedAt: 't0' };
+    await saveDocument(db, toFailedDocument('f2', 'PASSWORD', meta));
+    const outcome = parseDocument(await pagesOf(single));
+    const fresh1 = toSourceDocument('f2', true, outcome, meta);
+    const [first, ...rest] = fresh1.parsedRows!;
+    const edited = { ...first!, units: '99.0000000', manualOverride: true };
+    const added = { ...first!, id: 'user-added', manualOverride: true };
+    await db.documents.put({ ...(await db.documents.get('f2'))!, parsedRows: [edited, ...rest, added] });
+    await saveDocument(db, toSourceDocument('f2', true, outcome, meta));
+    const rows = (await db.documents.get('f2'))!.parsedRows!;
+    expect(rows.find((r) => r.id === first!.id)!.units).toBe('99.0000000');
+    expect(rows.some((r) => r.id === 'user-added')).toBe(true);
+    expect(rows.filter((r) => r.id === first!.id)).toHaveLength(1);
   });
 });

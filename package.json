@@ -23,6 +23,8 @@
     "icons": "node scripts/gen-icons.mjs",
     "fixtures": "tsx tests/fixtures/gen.ts",
     "harness": "tsx scripts/harness/real-files.ts",
+    "harness:baseline": "tsx scripts/harness/baseline.ts save",
+    "harness:check": "tsx scripts/harness/baseline.ts check",
     "demo:files": "tsx scripts/demo/build-demo-files.ts",
     "ci": "npm run demo:files && npm run lint && tsc -b --force && vitest run && vite build",
     "prepare": "node scripts/install-hooks.mjs"

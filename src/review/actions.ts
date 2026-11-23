@@ -77,8 +77,15 @@ async function writePatches(db: EmidDB, d: Pick<Decision, 'docs' | 'cancellation
   return { before, after };
 }
 
+/**
+ * The patch, its audit entry and the ledger re-run are ONE Dexie transaction (QA E7): a reconcile error rolls the
+ * document patch back instead of leaving it saved with a stale ledger. `reconcileLedger` only touches documents,
+ * cancellations and transactions (all Dexie), and its own transaction joins this one.
+ */
+const ledgerTables = (db: EmidDB) => [db.documents, db.cancellations, db.transactions, db.audit];
+
 export async function applyDecision(db: EmidDB, d: Decision, id = newId()): Promise<AuditEntry> {
-  const entry = await db.transaction('rw', db.documents, db.cancellations, db.audit, async () => {
+  return db.transaction('rw', ledgerTables(db), async () => {
     const { before, after } = await writePatches(db, d, true);
     const e: AuditEntry = {
       id,
@@ -92,15 +99,26 @@ export async function applyDecision(db: EmidDB, d: Decision, id = newId()): Prom
       ...(d.note ? { note: d.note } : {}),
     };
     await db.audit.add(e);
+    await reconcileLedger(db);
     return e;
   });
-  await reconcileLedger(db);
-  return entry;
+}
+
+/**
+ * Row edits are built from the stored document, read again inside the decision's transaction, so a caller's stale
+ * snapshot never overwrites newer edits (QA E7). The nested applyDecision joins the same transaction.
+ */
+function withFreshDoc(db: EmidDB, docId: string, build: (fresh: SourceDocument) => Decision): Promise<AuditEntry> {
+  return db.transaction('rw', ledgerTables(db), async () => {
+    const fresh = await db.documents.get(docId);
+    if (!fresh) throw new Error(`document not found: ${docId}`);
+    return applyDecision(db, build(fresh));
+  });
 }
 
 /** Restore the values an entry replaced (spec §10.3.4: every decision can be undone). */
 export async function undo(db: EmidDB, auditId: string): Promise<void> {
-  await db.transaction('rw', db.documents, db.cancellations, db.audit, async () => {
+  await db.transaction('rw', ledgerTables(db), async () => {
     const e = await db.audit.get(auditId);
     if (!e || e.undoneAt || !e.before) return;
     // Restore verbatim (validation included), so no re-validation here.
@@ -117,8 +135,8 @@ export async function undo(db: EmidDB, auditId: string): Promise<void> {
       before: e.after,
       after: e.before,
     });
+    await reconcileLedger(db);
   });
-  await reconcileLedger(db);
 }
 
 // ---- the decisions offered by Review (spec §10.3.5) ----
@@ -219,12 +237,20 @@ function normalizeEdit(e: RowEdit): RowEdit {
   };
 }
 
+/** The row may have been deleted from another tab since the screen loaded; fail loudly instead of a no-op audit entry. */
+function assertRowExists(fresh: SourceDocument, rowId: string): void {
+  if (!(fresh.parsedRows ?? []).some((r) => r.id === rowId)) throw new Error(`row no longer exists: ${rowId}`);
+}
+
 /** F/H: correct values of one row. The original values stay in the audit log. */
 export function editRow(db: EmidDB, doc: SourceDocument, rowId: string, edit: RowEdit): Promise<AuditEntry> {
-  const rows = (doc.parsedRows ?? []).map((r) =>
-    r.id === rowId ? rederive({ ...r, ...normalizeEdit(edit), manualOverride: true }) : r,
-  );
-  return applyDecision(db, { action: 'EDIT', docs: { [doc.id]: { parsedRows: rows } }, txIds: [rowId] });
+  return withFreshDoc(db, doc.id, (fresh) => {
+    assertRowExists(fresh, rowId);
+    const rows = (fresh.parsedRows ?? []).map((r) =>
+      r.id === rowId ? rederive({ ...r, ...normalizeEdit(edit), manualOverride: true }) : r,
+    );
+    return { action: 'EDIT', docs: { [fresh.id]: { parsedRows: rows } }, txIds: [rowId] };
+  });
 }
 
 export interface NewRow {
@@ -241,39 +267,47 @@ export interface NewRow {
 }
 
 /** G/I: add a row the parser missed. */
-export function addRow(db: EmidDB, doc: SourceDocument, row: NewRow): Promise<AuditEntry> {
-  const rows: Transaction[] = doc.parsedRows ?? [];
-  const market = doc.docType === 'TH_CONFIRMATION_NOTE' ? 'TH' : 'OFFSHORE';
-  const zero: Money2 = { ccy: '0.00', thb: '0.00' };
-  const { tx } = buildTransaction({
-    taxInvoiceNo: doc.taxInvoiceNo ?? doc.docKey,
-    lineIdx: rows.length,
-    orderId: row.orderId,
-    market,
-    tradeDate: doc.effectiveDate ?? row.settlementDate,
-    settlementDate: row.settlementDate,
-    typeRaw: row.type,
-    symbol: row.symbol,
-    units: row.units,
-    unitPrice: row.unitPrice,
-    currency: market === 'TH' ? 'THB' : 'USD',
-    gross: normMoney(row.gross),
-    feeInclVat: normMoney(row.feeInclVat),
-    withholdingTax: row.withholdingTax ? normMoney(row.withholdingTax) : zero,
-    total: normMoney(row.total),
-    rowWarnings: ['added by hand in Review'],
-    source: { page: 1, y: 0 },
-  });
-  const added: Transaction = { ...tx, documentId: doc.id, manualOverride: true };
-  return applyDecision(db, {
-    action: 'ADD_ROW',
-    docs: { [doc.id]: { parsedRows: [...rows, added] } },
-    txIds: [added.id],
+export function addRow(db: EmidDB, snapshot: SourceDocument, row: NewRow): Promise<AuditEntry> {
+  return withFreshDoc(db, snapshot.id, (doc) => {
+    const rows: Transaction[] = doc.parsedRows ?? [];
+    const market = doc.docType === 'TH_CONFIRMATION_NOTE' ? 'TH' : 'OFFSHORE';
+    const zero: Money2 = { ccy: '0.00', thb: '0.00' };
+    const { tx } = buildTransaction({
+      taxInvoiceNo: doc.taxInvoiceNo ?? doc.docKey,
+      lineIdx: rows.length,
+      orderId: row.orderId,
+      market,
+      tradeDate: doc.effectiveDate ?? row.settlementDate,
+      settlementDate: row.settlementDate,
+      typeRaw: row.type,
+      symbol: row.symbol,
+      units: row.units,
+      unitPrice: row.unitPrice,
+      currency: market === 'TH' ? 'THB' : 'USD',
+      gross: normMoney(row.gross),
+      feeInclVat: normMoney(row.feeInclVat),
+      withholdingTax: row.withholdingTax ? normMoney(row.withholdingTax) : zero,
+      total: normMoney(row.total),
+      rowWarnings: ['added by hand in Review'],
+      source: { page: 1, y: 0 },
+    });
+    const added: Transaction = { ...tx, documentId: doc.id, manualOverride: true };
+    return {
+      action: 'ADD_ROW',
+      docs: { [doc.id]: { parsedRows: [...rows, added] } },
+      txIds: [added.id],
+    };
   });
 }
 
 /** Transactions tab (spec §8 "ลบ"): drop one row from its document. The row stays in the audit log for undo. */
 export function deleteRow(db: EmidDB, doc: SourceDocument, rowId: string): Promise<AuditEntry> {
-  const rows = (doc.parsedRows ?? []).filter((r) => r.id !== rowId);
-  return applyDecision(db, { action: 'DELETE_ROW', docs: { [doc.id]: { parsedRows: rows } }, txIds: [rowId] });
+  return withFreshDoc(db, doc.id, (fresh) => {
+    assertRowExists(fresh, rowId);
+    return {
+      action: 'DELETE_ROW',
+      docs: { [fresh.id]: { parsedRows: (fresh.parsedRows ?? []).filter((r) => r.id !== rowId) } },
+      txIds: [rowId],
+    };
+  });
 }

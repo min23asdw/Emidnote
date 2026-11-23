@@ -54,8 +54,10 @@ export interface ReviewInput {
 
 const SEVERITY_ORDER: Record<Severity, number> = { decide: 0, check: 1, info: 2 };
 
-const CHECK_RULES = new Set(['V1', 'V5', 'V6', 'P5', 'H1']);
-const UNREADABLE_RULES = new Set(['V8', 'P1', 'P3', 'P4', 'V7']);
+// P6 (rows may be missing on a header-less page) and P7 (a holdings row could not be read) are warnings the user
+// must be able to see and acknowledge; without an item here they would mark the file with nothing to act on.
+const CHECK_RULES = new Set(['V1', 'V5', 'V6', 'P5', 'H1', 'P6', 'P7']);
+const UNREADABLE_RULES = new Set(['V8', 'P1', 'P3', 'P4']);
 
 function excludedEffect(txs: readonly Transaction[], docId: string, reason: Transaction['excludedReason']) {
   const rows = txs.filter((t) => t.documentId === docId && t.excludedReason === reason);

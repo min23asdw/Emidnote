@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import PostalMime from 'postal-mime';
 import { htmlToText, parseCancellationText } from '@/email/cancellation';
 import { MboxSplitter, MAX_MESSAGE_BYTES } from '@/email/mbox';
 import { isDimeHeader, readDimeEmail, readEmlFile } from '@/email/dimeEmail';
@@ -95,6 +96,25 @@ describe('MboxSplitter', () => {
     expect(lf[1]).toBe('Subject: two\n\nbody 2\n');
   });
 
+  it('E2: splits on a strict From_ line even without a preceding blank line, but not on prose', () => {
+    const text = [
+      'From 1@xxx Fri Sep 04 10:47:05 +0000 2026',
+      'Subject: one',
+      '',
+      'body 1',
+      'From me to you',
+      'From MAILER-DAEMON Fri Sep  4 10:48:05 2026',
+      'Subject: two',
+      '',
+      'body 2',
+      '',
+    ].join('\n');
+    const out = split(text);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toBe('Subject: one\n\nbody 1\nFrom me to you\n');
+    expect(out[1]).toBe('Subject: two\n\nbody 2\n');
+  });
+
   it('un-escapes mboxrd ">From " lines and does not split on them', () => {
     expect(split(mbox('\n'))[0]).toBe('Subject: one\n\nbody 1\nFrom the start of a body line\n');
   });
@@ -102,7 +122,7 @@ describe('MboxSplitter', () => {
   it('skips messages over the size limit', () => {
     const out: Uint8Array[] = [];
     const s = new MboxSplitter((raw) => out.push(raw));
-    s.push(enc('From a\nSubject: big\n\n'));
+    s.push(enc('From a\nFrom: no-reply@dime.co.th\nSubject: big\n\n'));
     const line = new Uint8Array(1024 * 1024).fill(0x41);
     line[line.length - 1] = 0x0a;
     for (let i = 0; i <= MAX_MESSAGE_BYTES / line.length; i++) s.push(line);
@@ -206,6 +226,23 @@ describe('readDimeEmail (guide B3)', () => {
     expect(r.map((x) => x.kind)).toEqual(['pdfs', 'not_dime', 'pdfs']);
     if (r[0]?.kind !== 'pdfs') return;
     expect(r[0].pdfs[0]).toMatchObject({ fileName: 'a.pdf', emailDate: '2025-08-01T03:00:00.000Z' });
+  });
+
+  it('E1: one malformed inner e-mail is skipped and reported, the rest of the wrapper is kept', async () => {
+    const good = eml({ from: 'Dime! <no-reply@dime.co.th>', subject: '[Dime!] ok', body: 'x', pdfName: 'a.pdf' });
+    const bad = eml({ from: 'Dime! <no-reply@dime.co.th>', subject: '[Dime!] BOOM', body: 'x', pdfName: 'b.pdf' });
+    const realParse = PostalMime.parse.bind(PostalMime);
+    const spy = vi.spyOn(PostalMime, 'parse').mockImplementation((raw, opts) => {
+      const head = new TextDecoder('latin1').decode(raw as Uint8Array).slice(0, 200);
+      if (head.startsWith('From:') && head.includes('BOOM')) return Promise.reject(new Error('malformed'));
+      return realParse(raw, opts);
+    });
+    try {
+      const r = await readEmlFile(wrapper('w1', [good, bad, good]));
+      expect(r.map((x) => x.kind)).toEqual(['pdfs', 'unreadable', 'pdfs']);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('reads a plain .eml as one e-mail and stops unwrapping past two levels', async () => {

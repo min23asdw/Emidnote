@@ -249,6 +249,30 @@ function thSummary(w: Writer, s: ThNoteSpec): void {
   w.at('The above transaction is a transaction that KKP Dime Securities Company Limited has processed.', 21, 290, 6);
 }
 
+/**
+ * A terms/disclaimer page like the real notes carry: invented text, but the same trap. It has standalone 4+ digit
+ * numbers (years, phone-like, reference numbers) at x positions away from the Order ID column. A parser that treats
+ * any such number on a header-less page as an order id raises false warnings on every normal note.
+ */
+function termsPage(w: Writer): void {
+  w.at('Terms and Conditions (sample text for tests)', 36, 90, 8);
+  const lines: [string, number, number][] = [
+    ['This confirmation is issued under the 2024 customer agreement, revised 2025.', 36, 130],
+    ['Call the sample service desk on', 36, 160],
+    ['0212345678', 167, 160],
+    ['or quote reference', 181, 175],
+    ['20250601123', 264, 175],
+    ['Complaints must be filed within 30 days; policy version 2023 applies.', 36, 205],
+    ['Ref no.', 36, 235],
+    ['123456789', 295, 235],
+    ['Licence', 181, 250],
+    ['1999', 264, 250],
+    ['Hotline', 167, 265],
+    ['021234567', 295, 265],
+  ];
+  for (const [text, x, y] of lines) w.at(text, x, y, 6);
+}
+
 export interface BuildOptions {
   /** Encrypt with this user password (AES, like Dime's). */
   password?: string;
@@ -263,12 +287,13 @@ export async function buildNote(spec: NoteSpec, opts: BuildOptions = {}): Promis
   doc.setModificationDate(fixed);
   doc.setProducer(spec.producer ?? 'emidnote-fixture');
 
-  const pageCount =
+  const bodyPages =
     spec.kind === 'OS'
       ? 1 +
         (spec.rows.length > FIRST_PAGE_ROWS ? Math.ceil((spec.rows.length - FIRST_PAGE_ROWS) / NEXT_PAGE_ROWS) : 0) +
         1
       : 2;
+  const pageCount = bodyPages + 1; // plus the terms page
   const pages = Array.from({ length: pageCount }, () => doc.addPage([595, H]));
   const writers = pages.map((p) => new Writer(p, font));
 
@@ -284,7 +309,7 @@ export async function buildNote(spec: NoteSpec, opts: BuildOptions = {}): Promis
 
   if (spec.kind === 'OS') {
     let i = 0;
-    for (let p = 0; p < pageCount - 1; p++) {
+    for (let p = 0; p < pageCount - 2; p++) {
       const first = p === 0;
       const dy = first ? 0 : -255;
       osTableHeader(writers[p]!, dy);
@@ -292,12 +317,13 @@ export async function buildNote(spec: NoteSpec, opts: BuildOptions = {}): Promis
       for (let k = 0; k < capacity && i < spec.rows.length; k++, i++)
         osRow(writers[p]!, spec.rows[i]!, (first ? 385 : 130) + k * 25);
     }
-    osSummary(writers[pageCount - 1]!, spec);
+    osSummary(writers[pageCount - 2]!, spec);
   } else {
     thTableHeader(writers[0]!);
     spec.rows.forEach((r, k) => thRow(writers[0]!, r, 365 + k * 25));
     thSummary(writers[1]!, spec);
   }
+  termsPage(writers[pageCount - 1]!);
   writers.forEach((w, n) => footer(w, n + 1, pageCount));
 
   if (opts.password) doc.encrypt({ userPassword: opts.password, ownerPassword: `${opts.password}-owner` });

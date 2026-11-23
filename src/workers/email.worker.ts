@@ -7,10 +7,18 @@ declare const self: DedicatedWorkerGlobalScope;
 
 const post = (msg: EmailFromWorker, transfer: Transferable[] = []): void => self.postMessage(msg, transfer);
 
+// Oversized mails of the mbox being read are folded into `stats` at the end of the file; progress adds them live so
+// a crash mid-file still reports them.
+let liveOversized = () => 0;
+
 const stats = { emails: 0, dime: 0, pdfs: 0, cancellations: 0, otherNotices: 0, oversized: 0, unreadable: 0 };
 
 function emit(r: DimeEmailResult): void {
   if (r.kind === 'not_dime') return; // dropped unread: nothing is kept or logged (guide B3)
+  if (r.kind === 'unreadable') {
+    stats.unreadable++; // a malformed inner mail of an Outlook wrapper: not a Dime mail, not a notice
+    return;
+  }
   stats.dime++;
   if (r.kind === 'pdfs') {
     for (const pdf of r.pdfs) {
@@ -55,6 +63,7 @@ async function readFile(file: File, onBytes: (n: number) => void): Promise<void>
     stats.emails++;
     queue = queue.then(() => readOne(raw));
   });
+  liveOversized = () => splitter.stats.oversized;
   const reader = file.stream().getReader();
   for (;;) {
     const { done, value } = await reader.read();
@@ -66,6 +75,7 @@ async function readFile(file: File, onBytes: (n: number) => void): Promise<void>
   splitter.end();
   await queue;
   stats.oversized += splitter.stats.oversized;
+  liveOversized = () => 0;
 }
 
 self.onmessage = async (e: MessageEvent<EmailToWorker>) => {
@@ -80,7 +90,7 @@ self.onmessage = async (e: MessageEvent<EmailToWorker>) => {
         const now = Date.now();
         if (now - lastPost > 100) {
           lastPost = now; // at most ~10 progress messages per second (guide B7)
-          post({ type: 'PROGRESS', bytesRead: read, totalBytes: total, ...stats });
+          post({ type: 'PROGRESS', bytesRead: read, totalBytes: total, ...stats, oversized: stats.oversized + liveOversized() });
         }
       });
     }

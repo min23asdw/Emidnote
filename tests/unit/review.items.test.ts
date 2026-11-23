@@ -277,11 +277,12 @@ describe('F to I: validation issues of documents that count', () => {
     ['V6', 'H', 'check'],
     ['P5', 'H', 'check'],
     ['H1', 'H', 'check'],
+    ['P6', 'H', 'check'],
+    ['P7', 'H', 'check'],
     ['V8', 'I', 'decide'],
     ['P1', 'I', 'decide'],
     ['P3', 'I', 'decide'],
     ['P4', 'I', 'decide'],
-    ['V7', 'I', 'decide'],
   ])('rule %s becomes %s / %s', (rule, kind, severity) => {
     const [i, ...rest] = one(rule);
     expect(rest).toEqual([]);

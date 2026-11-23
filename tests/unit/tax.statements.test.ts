@@ -31,7 +31,12 @@ describe('monthly statement summary (M6)', () => {
       dividendsToDateTHB: '33333.89',
       fxBot: '32.14',
     });
-    expect(readStatementSummary('As of 30 September 2025')).toBeUndefined();
+    // No dividend phrase = no dividends yet (QA P5): the summary is kept with zero dividends.
+    expect(readStatementSummary('As of 30 September 2025')).toEqual({
+      asOf: '2025-09-30',
+      dividendsToDateUSD: '0',
+      dividendsToDateTHB: '0',
+    });
     expect(readStatementSummary('( ไม่รวมเงินปันผลตั้งแต่ลงทุน 1.00 USD ≈ 32.00 THB )')).toBeUndefined();
   });
 
