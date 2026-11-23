@@ -94,7 +94,7 @@ test('encryption at rest: unreadable in IndexedDB, locked after reload, opens wi
   // A reload forgets the key: nothing renders but the lock screen.
   await page.reload();
   await expect(page.getByTestId('lock-screen')).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'main' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toHaveCount(0);
   await page.getByTestId('vault-pass').fill('not the passphrase');
   await page.getByTestId('vault-unlock').click();
   await expect(page.getByTestId('vault-wrong')).toBeVisible();
@@ -103,7 +103,7 @@ test('encryption at rest: unreadable in IndexedDB, locked after reload, opens wi
   await expect(page.getByTestId('lock-screen')).toHaveCount(0);
 
   // Pages and workers read through the key: Dashboard (worker), Transactions (main thread), Tax (worker).
-  const nav = page.getByRole('navigation', { name: 'main' });
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   await nav.getByRole('link', { name: 'ภาพรวม', exact: true }).click();
   await expect(page.getByTestId('kpi-strip')).toBeVisible();
   await page.goto('/transactions');
@@ -166,7 +166,7 @@ test('forgotten passphrase: everything can still be wiped from the lock screen',
   await expect(page.getByTestId('vault-wipe')).toBeDisabled();
   await page.getByTestId('vault-wipe-confirm').fill('DELETE');
   await page.getByTestId('vault-wipe').click();
-  await expect(page.getByRole('navigation', { name: 'main' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'เมนูหลัก' })).toBeVisible();
   await expect(page.getByTestId('lock-screen')).toHaveCount(0);
 });
 
@@ -188,7 +188,7 @@ test('mask mode: glyph placeholders on the Dashboard, Transactions and Sales, bl
   await expect(page.getByTestId('kpi-invested')).toContainText(MONEY_MASK);
 
   // Transactions: glyph placeholders too, in the table and the flow summary, nothing blurred.
-  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'รายการ', exact: true }).click();
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'รายการ', exact: true }).click();
   const cell = page.locator('[data-testid=tx-row] .num').first();
   await expect(cell).toContainText(GLYPH);
   await expect(cell).not.toContainText(/[0-9]/);
@@ -210,7 +210,7 @@ test('mask mode: glyph placeholders on the Dashboard, Transactions and Sales, bl
   await expect(years).toContainText(new RegExp(`฿${g}{1,3}(,${g}{3})*\\.${g}{2}`, 'u'));
 
   // Other pages (Tax): amounts blurred lightly, not replaced.
-  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'ภาษี', exact: true }).click();
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'ภาษี', exact: true }).click();
   await expect(page.getByTestId('tax-summary')).toBeVisible({ timeout: 30_000 });
   const blurred = page.locator('[data-testid=tax-summary] .num').first();
   await expect(blurred).toBeVisible();
@@ -218,10 +218,10 @@ test('mask mode: glyph placeholders on the Dashboard, Transactions and Sales, bl
 
   await page.getByTestId('mask-toggle').click();
   expect(await blurred.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
-  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'รายการ', exact: true }).click();
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'รายการ', exact: true }).click();
   await expect(cell).toContainText(/[0-9]/);
   expect(shape(await cell.innerText())).toBe(maskedShape);
-  await page.getByRole('navigation', { name: 'main' }).getByRole('link', { name: 'ภาพรวม', exact: true }).click();
+  await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'ภาพรวม', exact: true }).click();
   await expect(page.getByTestId('kpi-invested')).not.toContainText(GLYPH);
 });
 

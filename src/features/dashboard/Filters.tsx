@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronDown, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
@@ -38,6 +38,18 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  const pickerId = useId();
+  const pickerButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      pickerButton.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
   const shown = useMemo(() => symbols.filter((s) => s.toLowerCase().includes(q.toLowerCase())), [symbols, q]);
   const setPreset = (p: Preset) => {
     const { from: _f, to: _t, ...rest } = value;
@@ -93,7 +105,10 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
         <button
           type="button"
           className="inline-flex min-h-10 items-center gap-1 rounded-xl border bg-background px-3 text-sm"
+          ref={pickerButton}
+          aria-haspopup="true"
           aria-expanded={open}
+          aria-controls={open ? pickerId : undefined}
           onClick={() => setOpen((v) => !v)}
           data-testid="ticker-picker"
         >
@@ -103,7 +118,10 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
           <ChevronDown className="size-4" aria-hidden />
         </button>
         {open && (
-          <div className="absolute z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border bg-card p-2 shadow-xl">
+          <div
+            id={pickerId}
+            className="absolute z-20 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border bg-card p-2 shadow-xl"
+          >
             <input
               className="mb-2 h-9 w-full rounded-lg border bg-background px-2 text-sm"
               placeholder={t('dash.filters.search')}

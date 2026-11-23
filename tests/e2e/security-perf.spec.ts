@@ -54,7 +54,7 @@ test(`encryption at rest with ${ROWS} rows: switch on, unlock, pages`, async ({ 
   await page.waitForTimeout(500);
   const dashLong = worst(await longTasks(page));
 
-  const nav = page.getByRole('navigation', { name: 'main' });
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   const t2 = Date.now();
   await nav.getByRole('link', { name: 'รายการ', exact: true }).click();
   await expect(page.locator('[data-testid=tx-row]').first()).toBeVisible({ timeout: 60_000 });

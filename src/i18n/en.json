@@ -22,6 +22,7 @@
     "tax": "Tax",
     "settings": "Settings",
     "experimental": "Experimental network use",
+    "main": "Main",
     "needsImport": "Import Dime documents to use {{page}}",
     "importing": "Importing — please wait"
   },
@@ -240,8 +241,8 @@
       "failed": "Could not save. Try again."
     },
     "export": {
-      "excel": "Excel ({{count, number}})",
-      "csv": "CSV ({{count, number}})",
+      "excel": "Excel · all ({{count, number}})",
+      "csv": "CSV · shown ({{count, number}})",
       "backup": "Backup/restore",
       "building": "Building the Excel file…",
       "done": "Exported {{count}} rows",
@@ -273,8 +274,8 @@
         ["Date", "The document's Effective Date, dd/mm/yyyy (Gregorian)."]
       ],
       "label": "Export:",
-      "excelHint": "Excel of every row (uncounted rows struck through) with a per-file summary",
-      "csvHint": "CSV of the rows shown, with current filters and sort"
+      "excelHint": "Excel exports every row regardless of filters, including uncounted rows (struck through) that this page hides, with a per-file summary, so its count can be higher than CSV",
+      "csvHint": "CSV exports only the rows shown now, with current filters and sort"
     },
     "resize": "Resize column {{column}}",
     "resizeHint": "Drag to resize · double-click to fit",
@@ -618,6 +619,7 @@
     "wipe": "Delete all data",
     "wipeConfirm": "Type \"{{word}}\" to confirm",
     "wipeDone": "All data deleted",
+    "wipeFailed": "Could not delete the data. Close other EmidNote tabs and try again.",
     "backup": "Backup and restore",
     "backupBody": "A backup holds all your data, including the original PDFs. Add a passphrase to encrypt it (recommended). Forget it and the backup can't be opened.",
     "backupPassphrase": "Backup passphrase (optional)",

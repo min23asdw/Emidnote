@@ -57,7 +57,7 @@ export function TreemapWidget({ m, theme, locale, phone }: WidgetProps) {
         c && (
           <span className="flex flex-wrap gap-1" data-testid="concentration-badges">
             <Badge tone={levelTone}>
-              HHI {Math.round(c.hhi).toLocaleString()} · {t(`dash.treemap.level.${c.level}`)}
+              HHI {Math.round(c.hhi).toLocaleString(locale)} · {t(`dash.treemap.level.${c.level}`)}
             </Badge>
             <Badge>N≈{maskCount(c.effectiveN.toFixed(1))}</Badge>
             <Badge>

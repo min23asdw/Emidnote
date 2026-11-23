@@ -48,6 +48,7 @@ export function useTileDrag(
 ): TileDrag {
   const [dragId, setDragId] = useState<string | null>(null);
   const session = useRef<Session | null>(null);
+  const settleTimer = useRef<number | undefined>(undefined);
   const onMoveRef = useRef(onMove);
   const onDropRef = useRef(onDrop);
   const positions = useRef(new Map<string, { x: number; y: number }>());
@@ -101,14 +102,21 @@ export function useTileDrag(
     const el = s.el;
     el.style.transition = reducedMotion() ? '' : `transform ${SETTLE_MS}ms ${EASE}`;
     el.style.transform = '';
-    window.setTimeout(() => {
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => {
       el.style.transition = '';
     }, SETTLE_MS);
     setDragId(null);
     onDropRef.current();
   }, []);
 
-  useEffect(() => end, [end]);
+  useEffect(
+    () => () => {
+      end();
+      window.clearTimeout(settleTimer.current);
+    },
+    [end],
+  );
 
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLElement>, id: string) => {

@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -73,6 +73,15 @@ export function Layout() {
   // Tour (user feedback): a page that needs documents opens before any import, on the demo database. Decided here,
   // before the page renders, so every getDb() in it reads the demo data; the key below remounts the page on a switch.
   const routeKey = useLocation().pathname.split('/')[1] ?? '';
+  const navRef = useRef<HTMLElement>(null);
+  // On a phone the tab bar scrolls sideways: keep the current tab in view.
+  useEffect(() => {
+    const el = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!el || !navRef.current) return;
+    const bar = navRef.current;
+    const left = el.offsetLeft - (bar.clientWidth - el.offsetWidth) / 2;
+    bar.scrollTo({ left: Math.max(0, left) });
+  }, [routeKey]);
   const onDemo = (key: string) => NEEDS_DOCUMENTS.has(key) && pageReady(key, imports) === false;
   const demo = !importing && onDemo(routeKey);
   setDemoActive(demo);
@@ -195,7 +204,11 @@ export function Layout() {
             </a>
           </div>
         </div>
-        <nav aria-label="main" className="mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2">
+        <nav
+          ref={navRef}
+          aria-label={t('nav.main')}
+          className="nav-scroll relative mx-auto flex max-w-[1440px] gap-1 overflow-x-auto px-2 pb-2"
+        >
           {NAV.map(({ to, key, icon: Icon }) =>
             importing ? (
               // Locked while an import runs (leaving would stop it).

@@ -35,7 +35,7 @@ async function ownCounts(page: Page): Promise<{ documents: number; transactions:
 }
 
 test('before any import, Transactions, Review and Tax open on demo data under a demo band', async ({ page }) => {
-  const nav = page.getByRole('navigation', { name: 'main' });
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   for (const key of TOURED) {
     // open, marked as a demo in the navigation
     await expect(page.getByTestId(`nav-${key}-disabled`)).toHaveCount(0);

@@ -136,3 +136,18 @@
     }
   }
 }
+
+/* Phone tab bar: scrolls sideways without a scrollbar; the right edge fades to show there is more. */
+.nav-scroll {
+  scrollbar-width: none;
+}
+.nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 640px) {
+  .nav-scroll {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+    padding-right: 2rem;
+  }
+}

@@ -4,7 +4,7 @@ import { E2E_PASSWORD, freshApp, pdfFixtures, submitPassword } from './helpers';
 /** While an import runs (here: waiting at the password prompt) the app must not be left by accident. */
 test.beforeEach(async ({ page }) => freshApp(page));
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'main' });
+const nav = (page: Page) => page.getByRole('navigation', { name: 'เมนูหลัก' });
 
 async function startImport(page: Page) {
   // Arrive in-app (not page.goto) so the browser history has a page to go Back to inside the app.

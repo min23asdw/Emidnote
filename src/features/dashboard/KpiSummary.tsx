@@ -216,14 +216,14 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: Locale }) {
         <Stat
           icon={ShoppingCart}
           label={t('dash.kpi.buys')}
-          value={maskCount(k.buys.toLocaleString())}
+          value={maskCount(k.buys.toLocaleString(locale))}
           sub={s.avgBuy === null ? undefined : t('dash.kpi.avgBuy', { amount: cash(s.avgBuy) })}
           testId="kpi-buys"
         />
         <Stat
           icon={Layers}
           label={t('dash.kpi.tickers')}
-          value={maskCount(k.tickers.toLocaleString())}
+          value={maskCount(k.tickers.toLocaleString(locale))}
           sub={
             s.top === null ? undefined : t('dash.kpi.top', { symbol: s.top.symbol, pct: pct(s.top.weight, locale, 0) })
           }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Copy, FileText, Mail, Search } from 'lucide-react';
 import type { SourceDocument } from '@/domain/types';
@@ -51,11 +51,14 @@ export function FileCard({ doc, label, onOpenPdf, highlight }: FileCardProps) {
   const { t } = useTranslation();
   const locale = usePrefs((s) => s.locale);
   const [copied, setCopied] = useState<'name' | 'gmail' | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const status = fileStatus(doc);
   const rows = doc.parsedRows?.length ?? 0;
   const flash = (what: 'name' | 'gmail') => {
     setCopied(what);
-    setTimeout(() => setCopied(null), 1500);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(null), 1500);
   };
   const tone =
     status === 'counted'

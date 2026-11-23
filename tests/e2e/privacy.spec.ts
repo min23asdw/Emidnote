@@ -19,14 +19,14 @@ test('makes no request outside its own origin, before or after load', async ({ p
   });
   const afterLoad = requests.length;
 
-  const nav = page.getByRole('navigation', { name: 'main' });
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   await nav.getByRole('link', { name: 'นำเข้า', exact: true }).click();
   await page.getByTestId('file-input').setInputFiles(pdfFixtures());
   await submitPassword(page, E2E_PASSWORD);
   await expect(page.getByTestId('import-summary')).toBeVisible();
   // Every page, once there is data (Transactions, Review and Tax are disabled before an import).
   // Experimental network use included: it must not fetch anything until the user enters a key and agrees.
-  for (const name of ['รายการ', 'ตรวจทาน', 'ภาษี', 'Experimental network use', 'ตั้งค่า', 'ภาพรวม']) {
+  for (const name of ['รายการ', 'ตรวจทาน', 'ภาษี', 'ใช้เครือข่าย (ทดลอง)', 'ตั้งค่า', 'ภาพรวม']) {
     await nav.getByRole('link', { name, exact: true }).click();
     // lazy chunks and workers start after the click: let each page settle before the next one, so late requests count
     await page.waitForLoadState('networkidle');

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Check, Copy, ExternalLink, FileUp, X, ZoomIn } from 'lucide-react';
@@ -87,11 +87,14 @@ export function Shot({
 export function CopyText({ text }: { text: string }) {
   const { t } = useTranslation();
   const [done, setDone] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
       setDone(true);
-      setTimeout(() => setDone(false), 1500);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setDone(false), 1500);
     } catch {
       // no clipboard (insecure context, permission): the text is selectable anyway
     }

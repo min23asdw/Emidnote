@@ -23,13 +23,13 @@ async function stubTwelveData(page: Page, delayMs = 0): Promise<URL[]> {
 
 async function importAndOpen(page: Page): Promise<void> {
   await freshApp(page);
-  const nav = page.getByRole('navigation', { name: 'main' });
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   await nav.getByRole('link', { name: 'นำเข้า', exact: true }).click();
   await page.getByTestId('file-input').setInputFiles(pdfFixtures());
   await submitPassword(page, E2E_PASSWORD);
   await expect(page.getByTestId('import-summary')).toBeVisible();
 
-  await nav.getByRole('link', { name: 'Experimental network use', exact: true }).click();
+  await nav.getByRole('link', { name: 'ใช้เครือข่าย (ทดลอง)', exact: true }).click();
   await expect(page.getByTestId('exp-network-note')).toBeVisible();
 }
 
@@ -124,7 +124,7 @@ test('keeps fetching on other pages, with a progress pill that leads back to the
   await expect(page.getByTestId('exp-stage')).toBeVisible();
   await expect(page.getByTestId('exp-progress')).toContainText('กำลังดึง');
 
-  const nav = page.getByRole('navigation', { name: 'main' });
+  const nav = page.getByRole('navigation', { name: 'เมนูหลัก' });
   await nav.getByRole('link', { name: 'ภาพรวม', exact: true }).click();
   const pill = page.getByTestId('exp-pill');
   await expect(pill).toContainText('ดึงราคา');

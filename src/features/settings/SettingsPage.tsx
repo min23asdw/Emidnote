@@ -35,7 +35,7 @@ export function SettingsPage() {
   const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
   const workerCsp = useWorkerCsp();
   const [confirm, setConfirm] = useState('');
-  const [wiped, setWiped] = useState(false);
+  const [wipeState, setWipe] = useState<'idle' | 'done' | 'failed'>('idle');
   const csp = cspContent();
   const { hash } = useLocation();
   // Links such as /settings#backup land on that card.
@@ -44,10 +44,17 @@ export function SettingsPage() {
   }, [hash]);
 
   const wipe = async () => {
-    await wipeEverything();
+    try {
+      await wipeEverything();
+    } catch {
+      // e.g. the database delete is blocked by another open tab
+      setWipe('failed');
+      return;
+    }
     setConfirm('');
-    setWiped(true);
-    location.assign('/');
+    setWipe('done');
+    // Leave the "done" message up for a moment before the reload.
+    setTimeout(() => location.assign('/'), 1200);
   };
 
   return (
@@ -155,7 +162,12 @@ export function SettingsPage() {
         <Button variant="danger" disabled={!isWipeConfirmed(confirm)} onClick={() => void wipe()}>
           {t('settings.wipe')}
         </Button>
-        {wiped && <p role="status">{t('settings.wipeDone')}</p>}
+        {wipeState === 'done' && <p role="status">{t('settings.wipeDone')}</p>}
+        {wipeState === 'failed' && (
+          <p role="alert" className="text-sm text-negative">
+            {t('settings.wipeFailed')}
+          </p>
+        )}
       </Card>
     </div>
   );
