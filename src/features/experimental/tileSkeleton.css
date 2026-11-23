@@ -1,5 +1,5 @@
 /*
- * Placeholder for an analytics tile while prices are still arriving, in the iOS manner: a borderless card with a
+ * Placeholder for an analytics tile while prices are still arriving, in the manner: a borderless card with a
  * large continuous-looking radius and a soft layered shadow, redacted capsules for text (SwiftUI's .redacted), Health
  * style rounded bars, a Stocks style line with a fading area, a slow light sweep and the system activity indicator.
  * Tokens only, so it follows light and dark mode; the global reduced-motion rule (index.css) stops the motion.
@@ -24,17 +24,15 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(
-    105deg,
-    transparent 35%,
-    color-mix(in oklch, var(--card) 65%, transparent) 50%,
-    transparent 65%
-  );
+  background: linear-gradient(105deg,
+      transparent 35%,
+      color-mix(in oklch, var(--card) 65%, transparent) 50%,
+      transparent 65%);
   transform: translateX(-100%);
   animation: ts-sweep 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
 
-/* iOS system fill: a neutral grey with alpha, so it sits on any card colour. */
+/* system fill: a neutral grey with alpha, so it sits on any card colour. */
 .ts-fill {
   background: color-mix(in oklch, var(--foreground) 7%, transparent);
 }
@@ -70,7 +68,7 @@
   height: 14px;
 }
 
-.ts-spinner > span {
+.ts-spinner>span {
   position: absolute;
   left: 6.25px;
   top: 0;
@@ -86,6 +84,7 @@
   0% {
     transform: translateX(-100%);
   }
+
   70%,
   100% {
     transform: translateX(100%);
@@ -96,6 +95,7 @@
   0% {
     opacity: 1;
   }
+
   100% {
     opacity: 0.15;
   }

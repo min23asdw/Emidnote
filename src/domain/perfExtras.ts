@@ -18,14 +18,22 @@ export interface MonthlyGrid {
   yearTotal: (number | null)[];
 }
 
+export type SplitPeriod = 'year' | 'quarter';
+
 export interface FxSplit {
-  years: number[];
+  /** "2025" by year, "2025-Q2" by quarter, oldest first. */
+  periods: string[];
   /** Portfolio return in THB. */
   total: number[];
   /** The same holdings' return in USD (price only). */
   price: number[];
   /** total − price: what the baht's move added (or took away), the cross term included. */
   fx: number[];
+  /** USD/THB when the period's first held week began, and at its last held week; null without a rate. */
+  rateFrom: (number | null)[];
+  rateTo: (number | null)[];
+  /** Every period chained into one split since the first holding (fx = total − price, as above). */
+  cumulative: { total: number; price: number; fx: number; rateFrom: number | null; rateTo: number | null };
 }
 
 /** A week counts when something was held at its start (its return is then a real return, not a first-buy zero). */
@@ -50,25 +58,57 @@ export function monthlyGrid(r: Pick<PerfResult, 'weeks' | 'value' | 'weekReturns
 }
 
 /**
- * Per year: (1 + r_THB) = (1 + r_USD)(1 + r_FX) each week, r_FX being the week's change in USD→THB (every holding
+ * Per year (or quarter): (1 + r_THB) = (1 + r_USD)(1 + r_FX) each week, r_FX being the week's change in USD→THB (every holding
  * here is priced in USD). The price part chains r_USD; the FX part is the rest, so the two bars add up to the total.
  */
-export function fxSplit(r: Pick<PerfResult, 'weeks' | 'value' | 'weekReturns' | 'fx'>): FxSplit {
-  const byYear = new Map<number, { thb: number; usd: number }>();
+/** A week's period: its Monday's year, or year and quarter. */
+const periodOf = (w: ISODate, by: SplitPeriod) =>
+  by === 'year' ? w.slice(0, 4) : `${w.slice(0, 4)}-Q${Math.floor((Number(w.slice(5, 7)) - 1) / 3) + 1}`;
+
+export function fxSplit(
+  r: Pick<PerfResult, 'weeks' | 'value' | 'weekReturns' | 'fx'>,
+  by: SplitPeriod = 'year',
+): FxSplit {
+  const rate = (v: number | undefined) => (v !== undefined && v > 0 ? v : null);
+  const byPeriod = new Map<string, { thb: number; usd: number; from: number | null; to: number | null }>();
   r.weeks.forEach((w, i) => {
     if (!heldAt(r, i)) return;
     const prev = r.fx[i - 1] ?? 0;
     const now = r.fx[i] ?? 0;
     const rFx = prev > 0 && now > 0 ? now / prev - 1 : 0;
     const rThb = r.weekReturns[i]!;
-    const y = Number(w.slice(0, 4));
-    const g = byYear.get(y) ?? { thb: 1, usd: 1 };
-    byYear.set(y, { thb: g.thb * (1 + rThb), usd: g.usd * ((1 + rThb) / (1 + rFx)) });
+    const y = periodOf(w, by);
+    const g = byPeriod.get(y) ?? { thb: 1, usd: 1, from: rate(prev) ?? rate(now), to: null };
+    byPeriod.set(y, {
+      thb: g.thb * (1 + rThb),
+      usd: g.usd * ((1 + rThb) / (1 + rFx)),
+      from: g.from ?? rate(prev) ?? rate(now),
+      to: rate(now) ?? g.to,
+    });
   });
-  const years = [...byYear.keys()].sort((a, b) => a - b);
-  const total = years.map((y) => byYear.get(y)!.thb - 1);
-  const price = years.map((y) => byYear.get(y)!.usd - 1);
-  return { years, total, price, fx: total.map((t, i) => t - price[i]!) };
+  const periods = [...byPeriod.keys()].sort();
+  const groups = periods.map((k) => byPeriod.get(k)!);
+  const total = groups.map((g) => g.thb - 1);
+  const price = groups.map((g) => g.usd - 1);
+  const rateFrom = groups.map((g) => g.from);
+  const rateTo = groups.map((g) => g.to);
+  const chainedTotal = groups.reduce((p, g) => p * g.thb, 1) - 1;
+  const chainedPrice = groups.reduce((p, g) => p * g.usd, 1) - 1;
+  return {
+    periods,
+    total,
+    price,
+    fx: total.map((t, i) => t - price[i]!),
+    rateFrom,
+    rateTo,
+    cumulative: {
+      total: chainedTotal,
+      price: chainedPrice,
+      fx: chainedTotal - chainedPrice,
+      rateFrom: rateFrom.find((v) => v !== null) ?? null,
+      rateTo: rateTo.findLast((v) => v !== null) ?? null,
+    },
+  };
 }
 
 export interface CashFlow {

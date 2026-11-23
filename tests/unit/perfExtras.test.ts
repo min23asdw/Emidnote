@@ -140,7 +140,7 @@ describe('fxSplit', () => {
       weekReturns: [0, thb],
       fx: [35, 36],
     });
-    expect(s.years).toEqual([2024]);
+    expect(s.periods).toEqual(['2024']);
     expect(s.total[0]).toBeCloseTo(thb, 12);
     expect(s.price[0]).toBeCloseTo(0.1, 12);
     expect(s.fx[0]! + s.price[0]!).toBeCloseTo(s.total[0]!, 12);
@@ -154,7 +154,58 @@ describe('fxSplit', () => {
   });
 
   it('is empty when nothing was ever held', () => {
-    expect(fxSplit({ weeks: ['2024-01-01'], value: [0], weekReturns: [0], fx: [35] }).years).toEqual([]);
+    expect(fxSplit({ weeks: ['2024-01-01'], value: [0], weekReturns: [0], fx: [35] }).periods).toEqual([]);
+  });
+
+  it("keeps each year's USD/THB start and end rate, and chains the years into a since-start split", () => {
+    // 2024: price +10%, baht 35 → 36. 2025: price −10%, baht 36 → 34.
+    const y1 = 1.1 * (36 / 35) - 1;
+    const y2 = 0.9 * (34 / 36) - 1;
+    const s = fxSplit({
+      weeks: ['2024-06-03', '2024-06-10', '2025-01-06'],
+      value: [100, 100 * (1 + y1), 100 * (1 + y1) * (1 + y2)],
+      weekReturns: [0, y1, y2],
+      fx: [35, 36, 34],
+    });
+    expect(s.periods).toEqual(['2024', '2025']);
+    expect(s.rateFrom).toEqual([35, 36]);
+    expect(s.rateTo).toEqual([36, 34]);
+    expect(s.cumulative.total).toBeCloseTo((1 + y1) * (1 + y2) - 1, 12);
+    expect(s.cumulative.price).toBeCloseTo(1.1 * 0.9 - 1, 12);
+    expect(s.cumulative.fx + s.cumulative.price).toBeCloseTo(s.cumulative.total, 12);
+    expect(s.cumulative.rateFrom).toBe(35);
+    expect(s.cumulative.rateTo).toBe(34);
+  });
+
+  it('splits by quarter, each with its own rates, and chains them to the same since-start split as the years', () => {
+    // Q1 2024: price +10%, baht 35 → 36. Q3 2024: price +5%, baht 36 → 35.
+    const q1 = 1.1 * (36 / 35) - 1;
+    const q3 = 1.05 * (35 / 36) - 1;
+    const r = {
+      weeks: ['2024-01-01', '2024-03-25', '2024-07-01'],
+      value: [100, 100 * (1 + q1), 100 * (1 + q1) * (1 + q3)],
+      weekReturns: [0, q1, q3],
+      fx: [35, 36, 35],
+    };
+    const q = fxSplit(r, 'quarter');
+    expect(q.periods).toEqual(['2024-Q1', '2024-Q3']);
+    expect(q.price[0]).toBeCloseTo(0.1, 12);
+    expect(q.price[1]).toBeCloseTo(0.05, 12);
+    expect([q.rateFrom, q.rateTo]).toEqual([
+      [35, 36],
+      [36, 35],
+    ]);
+    const y = fxSplit(r, 'year');
+    expect(y.periods).toEqual(['2024']);
+    expect(q.cumulative.total).toBeCloseTo(y.cumulative.total, 12);
+    expect(q.cumulative.price).toBeCloseTo(y.cumulative.price, 12);
+  });
+
+  it('leaves a rate null when it is missing, and the since-start split zero when empty', () => {
+    const s = fxSplit({ weeks: ['2024-01-01', '2024-01-08'], value: [100, 110], weekReturns: [0, 0.1], fx: [0, 0] });
+    expect([s.rateFrom[0], s.rateTo[0]]).toEqual([null, null]);
+    const e = fxSplit({ weeks: ['2024-01-01'], value: [0], weekReturns: [0], fx: [35] });
+    expect(e.cumulative).toEqual({ total: 0, price: 0, fx: 0, rateFrom: null, rateTo: null });
   });
 });
 

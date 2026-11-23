@@ -27,7 +27,7 @@ const notebook = (detail) =>
 
 /**
  * `rounded`: the app's own rounded tile (transparent corners). Otherwise full bleed, for launchers that cut their own
- * shape (Android maskable, iOS); the glyph is scaled into the maskable safe zone, the middle 80%.
+ * shape (Android maskable); the glyph is scaled into the maskable safe zone, the middle 80%.
  */
 function svg({ rounded, detail = true }) {
   const tile = `<rect width="${SIZE}" height="${SIZE}" rx="${rounded ? 116 : 0}" fill="url(#g)"/>`;

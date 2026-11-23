@@ -2,15 +2,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '@/features/dashboard/ChartCard';
 import { EChart } from '@/features/dashboard/charts/EChart';
-import {
-  axisLabelFmt,
-  axisStyle,
-  chartHeight,
-  monthLabel,
-  pct,
-  shadowTooltip,
-  tooltipStyle,
-} from '@/features/dashboard/fmt';
+import { axisLabelFmt, axisStyle, chartHeight, monthLabel, pct, tooltipStyle } from '@/features/dashboard/fmt';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { lineSeries, timeAxis, type ChartProps } from './PerfCharts';
 
@@ -19,11 +11,11 @@ import { lineSeries, timeAxis, type ChartProps } from './PerfCharts';
  * year's return came from the baht, and how concentrated the portfolio has been over time.
  */
 
-interface MoreProps extends ChartProps {
+export interface MoreProps extends ChartProps {
   a: PerfAnalytics;
 }
 
-const pctAxis = (theme: ChartProps['theme'], locale: ChartProps['locale']) => ({
+export const pctAxis = (theme: ChartProps['theme'], locale: ChartProps['locale']) => ({
   type: 'value',
   ...axisStyle(theme),
   axisLabel: axisLabelFmt(theme, (v: number) => pct(v, locale, 0)),
@@ -98,72 +90,6 @@ export function MonthlyGridChart({ a, theme, locale, phone }: MoreProps) {
           label={t('exp.grid.title')}
           theme={theme}
           testId="chart-exp-grid"
-        />
-      )}
-    </ChartCard>
-  );
-}
-
-/** #4 Each year's THB return split into the stocks' USD move and the baht's move. */
-export function FxSplitChart({ a, theme, locale, phone }: MoreProps) {
-  const { t } = useTranslation();
-  const s = a.fxSplit;
-  const option = useMemo(
-    () => ({
-      tooltip: { ...shadowTooltip(theme), valueFormatter: (v: number | null) => pct(v, locale) },
-      legend: { top: 0, textStyle: { color: theme.fg } },
-      grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-      xAxis: { type: 'category', data: s.years.map(String), ...axisStyle(theme) },
-      yAxis: pctAxis(theme, locale),
-      series: [
-        {
-          name: t('exp.fxSplit.price'),
-          type: 'bar',
-          stack: 'split',
-          data: s.price,
-          itemStyle: { color: theme.primary },
-          barMaxWidth: 36,
-        },
-        {
-          name: t('exp.fxSplit.fx'),
-          type: 'bar',
-          stack: 'split',
-          data: s.fx,
-          itemStyle: { color: theme.accent, decal: { symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [2, 4] } },
-          barMaxWidth: 36,
-        },
-        {
-          name: t('exp.fxSplit.total'),
-          type: 'scatter',
-          data: s.total,
-          symbol: 'diamond',
-          symbolSize: 12,
-          itemStyle: { color: theme.fg },
-          z: 5,
-        },
-      ],
-    }),
-    [s, theme, locale, t],
-  );
-  return (
-    <ChartCard
-      id="exp-fxsplit"
-      title={t('exp.fxSplit.title')}
-      info={t('exp.fxSplit.info')}
-      empty={s.years.length === 0 ? t('exp.noTrades') : null}
-      table={() => ({
-        columns: [t('exp.yearly.year'), t('exp.fxSplit.price'), t('exp.fxSplit.fx'), t('exp.fxSplit.total')],
-        rows: s.years.map((y, i) => [y, pct(s.price[i]!, locale), pct(s.fx[i]!, locale), pct(s.total[i]!, locale)]),
-      })}
-    >
-      {(ref) => (
-        <EChart
-          ref={ref}
-          option={option}
-          height={chartHeight(phone, 300)}
-          label={t('exp.fxSplit.title')}
-          theme={theme}
-          testId="chart-exp-fxsplit"
         />
       )}
     </ChartCard>

@@ -6,7 +6,8 @@ import type { TileWidth } from '@/features/layout/tileLayout';
 import { TileSkeleton, type SkeletonShape } from './TileSkeleton';
 import { EquityChart, StackChart, TwrChart, type ChartProps } from './PerfCharts';
 import { ChaseChart, CorrelationChart, RiskReturnChart } from './PerfRisk';
-import { ConcentrationChart, FxSplitChart, MonthlyGridChart } from './PerfMore';
+import { FxSplitChart } from './FxSplitChart';
+import { ConcentrationChart, MonthlyGridChart } from './PerfMore';
 import {
   BetaChart,
   ContributionChart,

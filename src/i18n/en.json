@@ -1442,7 +1442,22 @@
       "price": "Stock price (USD)",
       "fx": "Baht move",
       "total": "Total (THB)",
-      "info": "Each year's THB return split in two: the stocks' move in USD and the effect of USD/THB (currency part = total − price, so the two add up exactly). A weaker baht makes the currency part positive."
+      "info": "The total return above is time-weighted (TWR): what 100 baht at the start would be worth now with nothing added or taken out, so money you deposit is never counted as gain and it can differ from gain ÷ money put in. The chart splits each year's (or quarter's) THB return in two: the stocks' move in USD and the effect of USD/THB (currency part = total − price, so the two add up exactly). A weaker baht makes the currency part positive.",
+      "totalShort": "Total return (THB)",
+      "totalNote": "฿100 at start → ฿{{v}}",
+      "priceShort": "From stocks",
+      "fxShort": "From currency",
+      "sinceStart": "Since start",
+      "sinceStartRange": "Since start ({{from}}–{{to}})",
+      "rateFrom": "USD/THB start",
+      "rateTo": "USD/THB end",
+      "bahtWeaker": "Weaker baht ({{v}}) helped",
+      "bahtStronger": "Stronger baht ({{v}}) hurt",
+      "bahtFlat": "Baht barely moved",
+      "byYear": "Yearly",
+      "byQuarter": "Quarterly",
+      "periodAria": "Split by period",
+      "quarter": "Quarter"
     },
     "conc": {
       "title": "Concentration over time",

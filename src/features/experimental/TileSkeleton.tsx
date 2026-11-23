@@ -33,7 +33,7 @@ export function TileSkeleton({ title, shape }: TileSkeletonProps) {
   );
 }
 
-/** The iOS activity indicator. */
+/** The activity indicator. */
 function Spinner() {
   return (
     <span className="ts-spinner" aria-hidden>

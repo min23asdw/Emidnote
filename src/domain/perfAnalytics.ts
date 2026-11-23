@@ -61,6 +61,7 @@ export interface PerfAnalytics {
   monthly: MonthlyGrid;
   /** Yearly THB return split into USD price move and FX move. */
   fxSplit: FxSplit;
+  fxSplitQuarter: FxSplit;
   /** Money-weighted annual return (THB); null under a year of history. */
   xirr: number | null;
   /** Weekly weight of the largest holding and the top five. */
@@ -302,6 +303,7 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
     beta: { points, beta: fit?.beta ?? null, alpha: fit?.alpha ?? null, r2: fit?.r2 ?? null },
     monthly: monthlyGrid(r),
     fxSplit: fxSplit(r),
+    fxSplitQuarter: fxSplit(r, 'quarter'),
     xirr: portfolioXirr(trades, r),
     concentration: r.concentration,
   };

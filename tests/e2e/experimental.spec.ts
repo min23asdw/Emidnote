@@ -152,3 +152,34 @@ test('cancelling an update keeps what was fetched and draws from it', async ({ p
   await expect(page.getByTestId('exp-from-store')).toBeVisible();
   expect(asked.length).toBe(before);
 });
+
+test('the stock vs currency chart leads with the since-start split and the USD/THB move, by year or quarter @mobile', async ({
+  page,
+}) => {
+  await freshApp(page);
+  await page.goto('/experimental?sample=1');
+  const title = page.getByRole('heading', { name: 'กำไรจากหุ้น vs จากค่าเงิน' });
+  // The charts below the fold draw only once scrolled to.
+  for (let i = 0; i < 30 && !(await title.isVisible()); i++) await page.mouse.wheel(0, 600);
+  await title.scrollIntoViewIfNeeded();
+  const summary = page.getByTestId('fxsplit-summary');
+  await expect(summary).toContainText('ตั้งแต่เริ่ม (');
+  await expect(summary).toContainText('ผลตอบแทนรวม (บาท)');
+  await expect(summary).toContainText(/100 บาทตั้งต้น → [\d,]+\.\d บาท/);
+  await expect(summary).toContainText(/USD\/THB \d+\.\d{2} → \d+\.\d{2}/);
+  await expect(summary).toContainText(/บาท(อ่อน|แข็ง|แทบไม่ขยับ)/);
+  await expect(page.getByTestId('chart-exp-fxsplit')).toBeVisible();
+  // Quarterly: the same chart by quarter, and the table names quarters; the since-start split does not change.
+  const before = await summary.innerText();
+  await page.getByTestId('fxsplit-by-quarter').click();
+  await expect(page.getByTestId('fxsplit-by-quarter')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('toggle-table-exp-fxsplit').click();
+  await expect(
+    page
+      .getByTestId('widget-exp-fxsplit')
+      .getByRole('cell', { name: /^Q[1-4] \d{4}$/ })
+      .first(),
+  ).toBeVisible();
+  await page.getByTestId('toggle-table-exp-fxsplit').click();
+  expect(await summary.innerText()).toBe(before);
+});
