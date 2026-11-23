@@ -85,6 +85,9 @@ export class ImportCoordinator {
   private wakers: (() => void)[] = [];
   /** Set by stop(): no new file is started, and files not started yet end as 'skipped'. */
   private stopped = false;
+  /** Settles when stop() is called, so a prompt nobody answers cannot keep the batch alive. */
+  private readonly stopSignal: Promise<null>;
+  private signalStop: () => void = () => undefined;
 
   /**
    * Stop the batch (the user left the Import page): files in progress finish and are saved, the rest are skipped.
@@ -92,6 +95,7 @@ export class ImportCoordinator {
    */
   stop(): void {
     this.stopped = true;
+    this.signalStop();
     this.wake();
   }
 
@@ -120,7 +124,11 @@ export class ImportCoordinator {
     }
   }
 
-  constructor(private readonly opts: CoordinatorOptions) {}
+  constructor(private readonly opts: CoordinatorOptions) {
+    this.stopSignal = new Promise<null>((resolve) => {
+      this.signalStop = () => resolve(null);
+    });
+  }
 
   async run(items: readonly ImportItem[]): Promise<BatchSummary> {
     items.forEach((i) => this.setState(i.key, 'queued'));
@@ -169,7 +177,13 @@ export class ImportCoordinator {
     this.opts.onState?.(key, state);
   }
 
+  /** A file that ended without being stored gives its hash back, so an identical file later in the batch still runs. */
+  private release(key: string): void {
+    for (const [sha, owner] of this.seen) if (owner === key) this.seen.delete(sha);
+  }
+
   private fail(item: ImportItem, reason: 'PASSWORD' | 'CORRUPT'): void {
+    this.release(item.key);
     this.setState(item.key, reason === 'PASSWORD' ? 'skipped' : 'failed');
     const onFailed = this.opts.onFailed;
     if (onFailed) this.persistChain = this.persistChain.then(() => onFailed(item, reason)).catch(() => undefined);
@@ -201,8 +215,11 @@ export class ImportCoordinator {
     const persisted = this.persistChain.then(() => this.opts.onParsed(parsed));
     this.persistChain = persisted.catch(() => undefined);
     try {
-      this.setState(item.key, await persisted);
+      const state = await persisted;
+      if (state === 'failed' || state === 'skipped') this.release(item.key);
+      this.setState(item.key, state);
     } catch {
+      this.release(item.key);
       this.setState(item.key, 'failed');
     }
     return false;
@@ -269,7 +286,7 @@ export class ImportCoordinator {
         .finally(() => {
           this.prompt = null;
         });
-      const answer = await this.prompt;
+      const answer = await Promise.race([this.prompt, this.stopSignal.then(() => ({ password: null, key: item.key }))]);
       if (answer.password !== null || answer.key === item.key) return answer.password;
       if (this.batchPassword !== null) return this.batchPassword;
     }
@@ -313,9 +330,10 @@ export class ImportCoordinator {
   private async retryDeferred(workers: WorkerLike[]): Promise<void> {
     let pending = [...this.deferred];
     while (pending.length > 0) {
-      const password = await this.opts
-        .askPassword({ reason: 'OTHER', fileNames: pending.map((i) => i.fileName) })
-        .catch(() => null); // a rejected prompt is a skip, as for NEED_PASSWORD
+      const password = await Promise.race([
+        this.opts.askPassword({ reason: 'OTHER', fileNames: pending.map((i) => i.fileName) }).catch(() => null), // a rejected prompt is a skip, as for NEED_PASSWORD
+        this.stopSignal,
+      ]);
       if (password === null) {
         pending.forEach((i) => this.fail(i, 'PASSWORD'));
         return;

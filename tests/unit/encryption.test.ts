@@ -324,6 +324,7 @@ describe('encryption at rest (spec §9.3)', () => {
       { ...good, version: 1 },
       { ...good, salt: 1 },
       { ...good, iterations: 99_999 },
+      { ...good, iterations: 10_000_001 },
       { ...good, iterations: 100_000.5 },
       { ...good, iterations: '600000' },
       { ...good, check: undefined },

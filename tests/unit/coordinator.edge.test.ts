@@ -457,3 +457,46 @@ describe('ImportCoordinator late stop and stray messages', () => {
     expect(await c.run([item('a')])).toMatchObject({ ok: 1, failed: 0 });
   });
 });
+
+describe('claims on a hash and open prompts', () => {
+  const twin = (id: string, key: string, pw = '-'): ImportItem => ({ ...item(id, pw), key });
+
+  it('a file that failed to save does not make its identical twin a duplicate', async () => {
+    let calls = 0;
+    const { coordinator, parsed } = make({
+      onParsed: async (f) => {
+        if (calls++ === 0) throw new Error('disk full');
+        parsed.push(f.sha256);
+        return 'ok';
+      },
+    });
+    const s = await coordinator.run([twin('a', 'a1'), twin('a', 'a2')]);
+    expect(s).toMatchObject({ failed: 1, ok: 1, duplicate: 0 });
+  });
+
+  it('a skipped (password refused) file does not make a later identical file a duplicate', async () => {
+    const { coordinator, events } = make({ answers: [null, null] });
+    await coordinator.run([twin('a', 'a1', 'pw'), twin('a', 'a2', 'pw')]);
+    expect(events.filter(([, s]) => s === 'duplicate')).toEqual([]);
+  });
+
+  it('stop() ends a batch whose password prompt is still open', async () => {
+    const parsed: string[] = [];
+    const coordinator = new ImportCoordinator({
+      createWorker: () => new W(),
+      poolSize: 1,
+      isKnownId: () => false,
+      askPassword: () => new Promise<string | null>(() => undefined),
+      onParsed: async (f) => {
+        parsed.push(f.sha256);
+        return 'ok';
+      },
+    });
+    const run = coordinator.run([item('a', 'pw')]);
+    await new Promise((r) => setTimeout(r, 20));
+    coordinator.stop();
+    const s = await Promise.race([run, new Promise<'hung'>((r) => setTimeout(() => r('hung'), 500))]);
+    expect(s).not.toBe('hung');
+    expect(s).toMatchObject({ skipped: 1 });
+  });
+});

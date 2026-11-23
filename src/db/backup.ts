@@ -3,6 +3,7 @@ import { base64ToBytes, bytesToBase64 } from '@/lib/base64';
 import { plainBlob, storeBlob } from './blobCrypto';
 import { yieldToUi } from '@/lib/yieldToUi';
 import { VAULT_KEY } from './encryption';
+import { SEALED } from './encryptionMiddleware';
 import { sha256Hex } from '@/lib/hash';
 import { decryptBytes, encryptBytes, isEncrypted, isReadableHeader, PassphraseError } from './crypto';
 import { DB_VERSION, SCHEMA_V3, type EmidDB } from './dexie';
@@ -55,7 +56,8 @@ async function mapBlobs(value: unknown, onBlob: (b: Blob) => Promise<unknown>): 
 }
 
 function reviveBlobs(value: unknown): unknown {
-  if (isBlobMarker(value)) return new Blob([base64ToBytes(value.$blob)], { type: value.type });
+  // A backup only ever holds PDFs; the type is forced so a planted marker cannot pose as a sealed blob.
+  if (isBlobMarker(value)) return new Blob([base64ToBytes(value.$blob)], { type: 'application/pdf' });
   if (Array.isArray(value)) return value.map(reviveBlobs);
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, reviveBlobs(v)]));
@@ -214,6 +216,17 @@ const backupSchema = z.object({
   }),
 });
 
+/** Rows by primary key, the last one winning (bulkAdd would throw on a repeated key). Order of first sight is kept. */
+function primaryKey(table: TableName, row: Row): string {
+  const first = SCHEMA_V3[table].split(',')[0]!.trim();
+  const fields = first.replace(/^\[|\]$/g, '').split('+');
+  return JSON.stringify(fields.map((f) => row[f]));
+}
+
+function dedupeByKey(rows: Row[], key: (r: Row) => string): Row[] {
+  return [...new Map(rows.map((r) => [key(r), r] as const)).values()];
+}
+
 export class BackupFormatError extends Error {
   constructor(readonly issues: string[]) {
     super(`not a valid EmidNote backup: ${issues.slice(0, 3).join('; ')}`);
@@ -250,8 +263,15 @@ export async function readBackupFile(data: Uint8Array, passphrase?: string): Pro
     TABLES.map((t) => {
       const rows = (tables[t] ?? []).filter((r) => hasKey(t, r));
       if (KEYS[t]) skipped += (Array.isArray(raw[t]) ? raw[t].length : 0) - rows.length;
+      // Backups are exported decrypted, so a sealed envelope here is planted: stored as is it would break reads.
+      if (rows.some((r) => SEALED in r)) throw new BackupFormatError([`${t}: a row carries an encryption envelope`]);
       try {
-        return [t, rows.map((r) => reviveBlobs(r) as Row)];
+        const unique = dedupeByKey(
+          rows.map((r) => reviveBlobs(r) as Row),
+          (r) => primaryKey(t, r),
+        );
+        // `transactions` also has a unique dedupeKey index, which bulkAdd would trip over as well.
+        return [t, t === 'transactions' ? dedupeByKey(unique, (r) => String(r.dedupeKey)) : unique];
       } catch {
         // A `$blob` marker holding non-base64 text passes the schema; report a bad file instead of a raw atob error.
         throw new BackupFormatError([`${t}: a stored PDF is not valid base64`]);

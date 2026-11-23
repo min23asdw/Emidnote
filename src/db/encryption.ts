@@ -35,6 +35,9 @@ export interface VaultMeta {
  * Checked by hand rather than with zod: this runs on every start to learn whether the vault is locked, and the zod
  * schema alone pulled the whole library into the first download. Only the known fields are kept.
  */
+/** A tampered kv row must not make every start hang in PBKDF2. */
+const MAX_VAULT_ITERATIONS = 10_000_000;
+
 function parseVaultMeta(v: unknown): VaultMeta | null {
   if (typeof v !== 'object' || v === null) return null;
   const { version, salt, iterations, check, state } = v as Record<string, unknown>;
@@ -44,6 +47,7 @@ function parseVaultMeta(v: unknown): VaultMeta | null {
     typeof iterations === 'number' &&
     Number.isInteger(iterations) &&
     iterations >= 100_000 &&
+    iterations <= MAX_VAULT_ITERATIONS &&
     typeof check === 'string' &&
     VAULT_STATES.includes(state as VaultMeta['state']);
   return ok ? { version, salt, iterations, check, state: state as VaultMeta['state'] } : null;

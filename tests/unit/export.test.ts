@@ -213,14 +213,14 @@ describe('encryption (spec §9.3/§9.5)', () => {
     expect(new TextDecoder().decode(await decryptBytes(enc, 'correct horse'))).toBe('{"hello":"ไทย"}');
     await expect(decryptBytes(enc, 'wrong')).rejects.toBeInstanceOf(PassphraseError);
   });
-  it('writes 600,000 iterations and refuses a passphrase under 4 characters', async () => {
+  it('writes 600,000 iterations and refuses a passphrase under 8 characters', async () => {
     const plain = new TextEncoder().encode('{}');
-    await expect(encryptBytes(plain, 'abc', 1000)).rejects.toThrow('too short');
+    await expect(encryptBytes(plain, 'abcdefg', 1000)).rejects.toThrow('too short');
     expect(PBKDF2_ITERATIONS).toBe(600_000);
-    expect(MIN_BACKUP_PASSPHRASE).toBe(4);
+    expect(MIN_BACKUP_PASSPHRASE).toBe(8);
   });
   it('refuses a file asking for too many iterations before the passphrase is typed, keeps old files readable', async () => {
-    const enc = await encryptBytes(new TextEncoder().encode('{}'), 'abcd', 1000);
+    const enc = await encryptBytes(new TextEncoder().encode('{}'), 'abcd1234', 1000);
     const withIterations = (n: number) => {
       const copy = enc.slice();
       new DataView(copy.buffer).setUint32(9, n); // "EMIDNOTE" | version | iterations
@@ -231,7 +231,7 @@ describe('encryption (spec §9.3/§9.5)', () => {
     expect(isReadableHeader(withIterations(MAX_READ_ITERATIONS + 1))).toBe(false);
     expect(isReadableHeader(withIterations(0))).toBe(false);
     await expect(readBackupFile(withIterations(0xffffffff))).rejects.toBeInstanceOf(BackupFormatError);
-    await expect(decryptBytes(withIterations(0xffffffff), 'abcd')).rejects.toThrow('not an EmidNote');
+    await expect(decryptBytes(withIterations(0xffffffff), 'abcd1234')).rejects.toThrow('not an EmidNote');
   });
 });
 

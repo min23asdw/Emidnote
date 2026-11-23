@@ -6,7 +6,7 @@
 export const MAGIC = new TextEncoder().encode('EMIDNOTE');
 export const PBKDF2_ITERATIONS = 600_000;
 /** Shortest backup passphrase. The file is guarded by this alone once it leaves the device. */
-export const MIN_BACKUP_PASSPHRASE = 4;
+export const MIN_BACKUP_PASSPHRASE = 8;
 /**
  * The most iterations a file may ask for. The count is read from the file, so a damaged or hostile one could
  * otherwise keep "open file" busy for hours; this is 3× what we write, and older files (310,000) stay readable.
@@ -35,6 +35,8 @@ export function isReadableHeader(bytes: Uint8Array): boolean {
   return iterations >= 1 && iterations <= MAX_READ_ITERATIONS;
 }
 
+const normalize = (p: string): string => p.normalize('NFKC');
+
 async function deriveKey(passphrase: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, [
     'deriveKey',
@@ -56,7 +58,7 @@ export async function encryptBytes(
   if (passphrase.length < MIN_BACKUP_PASSPHRASE) throw new Error('backup passphrase too short');
   const salt = crypto.getRandomValues(new Uint8Array(SALT));
   const iv = crypto.getRandomValues(new Uint8Array(IV));
-  const key = await deriveKey(passphrase, salt, iterations);
+  const key = await deriveKey(normalize(passphrase), salt, iterations);
   const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain));
   const out = new Uint8Array(HEADER + ct.length);
   out.set(MAGIC, 0);
@@ -75,10 +77,16 @@ export async function decryptBytes(data: Uint8Array, passphrase: string): Promis
   const iterations = view.getUint32(MAGIC.length + 1);
   const salt = data.slice(MAGIC.length + 5, MAGIC.length + 5 + SALT);
   const iv = data.slice(MAGIC.length + 5 + SALT, HEADER);
-  const key = await deriveKey(passphrase, salt, iterations);
-  try {
-    return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data.slice(HEADER)));
-  } catch {
-    throw new PassphraseError('INCORRECT');
+  const body = data.slice(HEADER);
+  // New files use the NFKC form; files written before that used the passphrase as typed, so retry with it.
+  const candidates = [...new Set([normalize(passphrase), passphrase])];
+  for (const candidate of candidates) {
+    const key = await deriveKey(candidate, salt, iterations);
+    try {
+      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, body));
+    } catch {
+      // wrong key: try the next form
+    }
   }
+  throw new PassphraseError('INCORRECT');
 }
