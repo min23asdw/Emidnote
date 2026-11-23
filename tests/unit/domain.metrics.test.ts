@@ -93,17 +93,17 @@ describe('unrealized (spec §5.3): price source order and labels', () => {
       ['1', 'THB'],
     ]);
     eq(u[0]!.unrealizedCcy, '40'); // 2 × 120 − 200
-    eq(u[0]!.unrealizedTHB, '1400'); // 240 × 35 − 7000
-    eq(u[2]!.unrealizedTHB, '6'); // 2 × 33 − 60
+    eq(u[0]!.unrealizedTHB!, '1400'); // 240 × 35 − 7000
+    eq(u[2]!.unrealizedTHB!, '6'); // 2 × 33 − 60
   });
 
-  it('a manual FX rate wins; with no FX at all the value is 0, never a guess', () => {
+  it('a manual FX rate wins; with no FX at all the THB value is unknown (null), never a guess', () => {
     expect(unrealized(positions, { fxNow: '33.5' })[0]).toMatchObject({
       fx: '33.5',
       fxSource: 'MANUAL',
       marketValueTHB: '7370',
     }); // 2 × 110 × 33.5
-    expect(unrealized([pos({ lastFx: null })])[0]!.fx).toBe('0');
+    expect(unrealized([pos({ lastFx: null })])[0]!.fx).toBeNull();
   });
 });
 

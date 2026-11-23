@@ -1,6 +1,6 @@
 import { D, type Dec, str } from '@/domain/decimal';
 import type { DecStr, ISODate, Transaction } from './types';
-import type { Position } from './lots';
+import type { Position, Split } from './lots';
 import { mondayOf } from './performance';
 
 /**
@@ -248,6 +248,18 @@ export interface DipBuyTicker {
   investedTHB: DecStr;
 }
 
+/**
+ * Split-adjusted view of one trade: units and price on today's share count. A split dated after the trade scales it
+ * (a split on the trade date is already in the trade's own numbers, as in the lot ledger).
+ */
+function splitFactor(t: Transaction, splits: readonly Split[]): number {
+  let f = 1;
+  for (const s of splits) {
+    if (s.market === t.market && s.symbol === t.symbol && s.date > t.tradeDate) f *= Number(s.ratio);
+  }
+  return Number.isFinite(f) && f > 0 ? f : 1;
+}
+
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
 /**
@@ -257,6 +269,7 @@ const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((s, x) => s + x, 
 export function dipBuyIndex(
   txs: readonly Transaction[],
   theta = 0.02,
+  splits: readonly Split[] = [],
 ): { tickers: DipBuyTicker[]; overall: number | null; points: DipBuyPoint[] } {
   const tickers: DipBuyTicker[] = [];
   const points: DipBuyPoint[] = [];
@@ -274,7 +287,9 @@ export function dipBuyIndex(
     let invested = new D(0);
     let n = 0;
     for (const t of trades) {
-      const p = Number(t.effectivePrice);
+      const factor = splitFactor(t, splits);
+      const tUnits = new D(t.units).mul(factor);
+      const p = Number(t.effectivePrice) / factor;
       if (t.type === 'BUY') {
         n++;
         invested = invested.plus(thb(t.total.thb));
@@ -296,10 +311,10 @@ export function dipBuyIndex(
       }
       // Moving average cost (sells don't change it, spec §5.1 AVERAGE).
       if (t.type === 'BUY' || t.type === 'REW') {
-        units = units.plus(t.units);
+        units = units.plus(tUnits);
         cost = cost.plus(t.gross.ccy).plus(t.feeInclVat.ccy);
       } else if (units.gt(0)) {
-        const sold = D.min(units, t.units);
+        const sold = D.min(units, tUnits);
         cost = cost.minus(cost.mul(sold).div(units));
         units = units.minus(sold);
       }
@@ -333,10 +348,11 @@ export function dipBuyIndex(
 /** Where each buy's price sits between the cheapest (0) and dearest (1) price the user ever paid for it. */
 export function buyPricePercentiles(
   txs: readonly Transaction[],
+  splits: readonly Split[] = [],
 ): { txId: string; symbol: string; percentile: number }[] {
   const out: { txId: string; symbol: string; percentile: number }[] = [];
   for (const xs of groupBy(buys(txs), (x) => `${x.market}|${x.symbol}`).values()) {
-    const prices = xs.map((x) => Number(x.effectivePrice));
+    const prices = xs.map((x) => Number(x.effectivePrice) / splitFactor(x, splits));
     const lo = Math.min(...prices);
     const hi = Math.max(...prices);
     xs.forEach((x, i) =>

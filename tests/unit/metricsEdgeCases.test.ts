@@ -14,7 +14,7 @@ import { tx } from './domain.helpers';
 
 /* Hand-calculated cases added after mutation testing showed these boundaries were unpinned. */
 
-const latestFxOf = (u: { fx: string }[]) => u[0]!.fx;
+const latestFxOf = (u: { fx: string | null }[]) => u[0]!.fx;
 
 const buy = (date: string, symbol: string, ccy: string, thb: string, units = '1', extra: object = {}) => ({
   ...tx({ date, type: 'BUY', symbol, units, gross: [ccy, thb] }),

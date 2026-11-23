@@ -192,10 +192,12 @@ function chronological(txs: readonly Transaction[]): Transaction[] {
   const rank = (t: Transaction) => (OPENS.has(t.type) ? 0 : 1);
   const placed = sameDayOrderRanks(txs);
   const orderRank = (t: Transaction) => placed.get(`${t.market}|${t.tradeDate}|${Number(t.orderId)}`);
+  // Rows without a counter-style number go after those with one: a missing rank is not a tie, or the comparator
+  // would not be transitive (A < C by order, but both tie with B).
   const byOrder = (a: Transaction, b: Transaction) => {
-    const ra = orderRank(a);
-    const rb = orderRank(b);
-    return ra === undefined || rb === undefined ? 0 : ra - rb;
+    const ra = orderRank(a) ?? Infinity;
+    const rb = orderRank(b) ?? Infinity;
+    return ra === rb ? 0 : ra < rb ? -1 : 1;
   };
   return [...txs].sort(
     (a, b) =>
@@ -301,7 +303,11 @@ export function runLedger(input: LedgerInput): LedgerResult {
       const b = books.get(positionKey(s.market, s.symbol));
       if (!b) continue;
       const r = new D(s.ratio);
-      for (const l of b.lots) l.units = l.units.mul(r);
+      for (const l of b.lots) {
+        l.units = l.units.mul(r);
+        // unitsOpen follows the same scale as unitsRemaining, so remaining never exceeds open.
+        l.lot.unitsOpen = str(new D(l.lot.unitsOpen).mul(r));
+      }
       b.pool.units = b.pool.units.mul(r);
     }
   };

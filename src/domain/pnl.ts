@@ -36,7 +36,12 @@ function total(ms: readonly RealizedMatch[]): RealizedTotals {
 
 function groupBy<K>(ms: readonly RealizedMatch[], key: (m: RealizedMatch) => K): Map<K, RealizedMatch[]> {
   const out = new Map<K, RealizedMatch[]>();
-  for (const m of ms) out.set(key(m), [...(out.get(key(m)) ?? []), m]);
+  for (const m of ms) {
+    const k = key(m);
+    const list = out.get(k);
+    if (list) list.push(m);
+    else out.set(k, [m]);
+  }
   return out;
 }
 
@@ -66,6 +71,10 @@ export function realizedSummary(matches: readonly RealizedMatch[]): {
 /** Where a price came from (spec §5.3) — always shown next to unrealized figures. */
 export type PriceSource = 'MANUAL' | 'MARKET' | 'STATEMENT' | 'LAST_TRADE';
 
+/**
+ * Price maps are looked up by `<market>|<symbol>` first (so a Thai and an offshore ticker with the same symbol do
+ * not share a price), then by plain symbol for sources that carry no market.
+ */
 export interface PriceInputs {
   /** 1. Prices the user typed, by symbol. */
   manual?: Readonly<Record<string, DecStr>>;
@@ -84,12 +93,13 @@ export interface Unrealized {
   price: DecStr;
   priceSource: PriceSource;
   priceAsOf: ISODate;
-  fx: DecStr;
+  /** null when an offshore holding has no known FX: the THB fields are unknown, not 0. */
+  fx: DecStr | null;
   fxSource: 'MANUAL' | 'LAST_TRADE' | 'THB';
   marketValueCcy: DecStr;
-  marketValueTHB: DecStr;
+  marketValueTHB: DecStr | null;
   unrealizedCcy: DecStr;
-  unrealizedTHB: DecStr;
+  unrealizedTHB: DecStr | null;
 }
 
 /** Latest FX among all positions' last trades, as the default valuation rate. */
@@ -108,9 +118,11 @@ function latestFx(positions: readonly Position[]): DecStr | null {
 export function unrealized(positions: readonly Position[], prices: PriceInputs = {}): Unrealized[] {
   const fallbackFx = prices.fxNow ?? latestFx(positions);
   return positions.map((p) => {
-    const manual = prices.manual?.[p.symbol];
-    const market = prices.market?.[p.symbol];
-    const statement = prices.statement?.[p.symbol];
+    const pick = <T>(map: Readonly<Record<string, T>> | undefined): T | undefined =>
+      map?.[`${p.market}|${p.symbol}`] ?? map?.[p.symbol];
+    const manual = pick(prices.manual);
+    const market = pick(prices.market);
+    const statement = pick(prices.statement);
     const [price, priceSource, priceAsOf]: [DecStr, PriceSource, ISODate] = manual
       ? [manual, 'MANUAL', '']
       : market
@@ -119,10 +131,10 @@ export function unrealized(positions: readonly Position[], prices: PriceInputs =
           ? [statement.price, 'STATEMENT', statement.asOf]
           : [p.lastPrice, 'LAST_TRADE', p.lastTradeDate];
     const thb = p.market === 'TH' || p.currency === 'THB';
-    const fx = thb ? '1' : (fallbackFx ?? '0');
+    const fx: DecStr | null = thb ? '1' : (fallbackFx ?? null);
     const fxSource = thb ? 'THB' : prices.fxNow ? 'MANUAL' : 'LAST_TRADE';
     const value = new D(p.units).mul(price);
-    const valueTHB = value.mul(fx);
+    const valueTHB = fx === null ? null : value.mul(fx);
     return {
       market: p.market,
       symbol: p.symbol,
@@ -133,9 +145,9 @@ export function unrealized(positions: readonly Position[], prices: PriceInputs =
       fx,
       fxSource,
       marketValueCcy: str(value),
-      marketValueTHB: str(valueTHB),
+      marketValueTHB: valueTHB && str(valueTHB),
       unrealizedCcy: str(value.minus(p.costBasisCcy)),
-      unrealizedTHB: str(valueTHB.minus(p.costBasisTHB)),
+      unrealizedTHB: valueTHB && str(valueTHB.minus(p.costBasisTHB)),
     };
   });
 }

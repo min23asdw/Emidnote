@@ -31,6 +31,11 @@ afterEach(async () => {
 });
 
 describe('tax store', () => {
+  it('a restored SPECIFIC_ID cost method is read as FIFO (the ledger gets no lot choices)', async () => {
+    await db.kv.put({ key: TAX_SETTINGS_KEY, value: { costMethod: 'SPECIFIC_ID', policy: 'PRO_RATA' } });
+    expect(await readTaxSettings(db)).toMatchObject({ costMethod: 'FIFO', policy: 'PRO_RATA' });
+  });
+
   it('settings: defaults, validated patches, malformed record falls back', async () => {
     expect(await readTaxSettings(db)).toEqual(DEFAULT_TAX_SETTINGS);
     await saveTaxSettings(db, { policy: 'PRO_RATA', pre2024USD: '1200.50' });

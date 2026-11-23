@@ -348,7 +348,7 @@ export function buildDashboard(
     costHeld: new Map(pnl.held.map((h) => [h.symbol, h.cost])),
   });
 
-  const dbi = once('dbi', () => dipBuyIndex(trades));
+  const dbi = once('dbi', () => dipBuyIndex(trades, undefined, ledgerInput(upTo).splits ?? []));
   const dca = once('dca', () => dcaConsistency(trades));
   const identity = buildIdentity(pnl.sells);
   // Holdings and cash are whole-account totals: with a ticker filter the capital line (filtered) is not comparable.

@@ -219,6 +219,8 @@ function settingsFrom(stored: unknown): TaxSettings {
     const r = schema.safeParse(raw[k]);
     if (r.success && r.data !== undefined) out[k] = r.data;
   }
+  // The ledger is never given per-sale lot choices, so SPECIFIC_ID would run as FIFO under a wrong label.
+  if (out.costMethod === 'SPECIFIC_ID') out.costMethod = 'FIFO';
   return out as unknown as TaxSettings;
 }
 

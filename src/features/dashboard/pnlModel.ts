@@ -182,17 +182,17 @@ export function buildPnl(p: PnlInput): PnlModel {
   const statementPrices: Record<string, { price: string; asOf: ISODate }> = {};
   for (const h of statement?.holdings ?? []) {
     if (!statement) continue;
-    const pos = p.ledger.positions.find((x) => x.symbol === h.symbol);
+    const pos = p.ledger.positions.find((x) => x.market === 'OFFSHORE' && x.symbol === h.symbol);
     // An own trade after the statement is newer than its month-end price.
     if (h.priceUSD && pos && statement.asOf >= pos.lastTradeDate) {
-      statementPrices[h.symbol] = { price: h.priceUSD, asOf: statement.asOf };
+      statementPrices[`OFFSHORE|${h.symbol}`] = { price: h.priceUSD, asOf: statement.asOf };
     }
   }
   // A fetched close beats the statement only when it is newer than both the statement and the last own trade.
   const marketPrices: Record<string, { price: string; asOf: ISODate }> = {};
   for (const pos of p.ledger.positions) {
     const c = closeOn(p.market?.stocks[pos.symbol], p.asOf);
-    const st = statementPrices[pos.symbol];
+    const st = statementPrices[`${pos.market}|${pos.symbol}`];
     if (c && c.asOf >= pos.lastTradeDate && (!st || c.asOf > st.asOf)) {
       marketPrices[pos.symbol] = { price: String(c.price), asOf: c.asOf };
     }
@@ -215,7 +215,8 @@ export function buildPnl(p: PnlInput): PnlModel {
       const pos = p.ledger.positions[i]!;
       return {
         symbol: u.symbol,
-        value: Number(thb ? u.marketValueTHB : u.marketValueCcy),
+        // THB value unknown (no FX): 0 here, the row's returnPct is in the trade currency and still valid.
+        value: Number((thb ? u.marketValueTHB : u.marketValueCcy) ?? 0),
         cost: Number(thb ? pos.costBasisTHB : pos.costBasisCcy),
         returnPct: ratio(Number(u.unrealizedCcy), Number(pos.costBasisCcy)),
         priceSource: u.priceSource,
@@ -227,7 +228,13 @@ export function buildPnl(p: PnlInput): PnlModel {
   const sells = sellPoints(p.ledger.matches, thb, p.from);
   const realizedBy = new Map<string, number>();
   for (const s of sells) realizedBy.set(s.symbol, (realizedBy.get(s.symbol) ?? 0) + s.gain);
-  const unrealizedBy = new Map(open.map((u) => [u.symbol, Number(thb ? u.unrealizedTHB : u.unrealizedCcy)]));
+  // A holding whose THB value is unknown (no FX) is left out of THB totals rather than counted as a loss.
+  const unrealizedBy = new Map(
+    open.flatMap((u): [string, number][] => {
+      const v = thb ? u.unrealizedTHB : u.unrealizedCcy;
+      return v === null ? [] : [[u.symbol, Number(v)]];
+    }),
+  );
   const tickers = [...new Set([...realizedBy.keys(), ...unrealizedBy.keys()])]
     .map((symbol) => {
       const r = realizedBy.get(symbol) ?? 0;
@@ -250,7 +257,9 @@ export function buildPnl(p: PnlInput): PnlModel {
   const types = new Map<AssetType, number>();
   open.forEach((u, i) => {
     const pos = p.ledger.positions[i]!;
-    const value = Number(thb ? u.marketValueTHB : u.marketValueCcy);
+    const v = thb ? u.marketValueTHB : u.marketValueCcy;
+    if (v === null) return;
+    const value = Number(v);
     const k = assetTypeOf(pos, themeOf(pos.symbol));
     types.set(k, (types.get(k) ?? 0) + value);
   });
