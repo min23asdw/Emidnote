@@ -101,10 +101,11 @@ export function TaxPage() {
                 type="button"
                 onClick={() => open('settings')}
                 aria-label={t('tax.tools.settings')}
-                className="inline-flex size-11 items-center justify-center rounded-lg border bg-background hover:bg-muted"
+                className="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg border bg-background px-3 text-sm hover:bg-muted"
                 data-testid="tax-tool-settings"
               >
                 <Settings2 className="size-5" aria-hidden />
+                <span className="hidden min-[400px]:inline">{t('tax.sum.settingsLabel')}</span>
               </button>
             )}
           </div>

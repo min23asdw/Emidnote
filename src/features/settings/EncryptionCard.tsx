@@ -22,6 +22,7 @@ export function EncryptionCard() {
   const [ack, setAck] = useState(false);
   const [work, setWork] = useState<{ on: boolean; done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [done, setDone] = useState<boolean | null>(null);
 
   const short = pass.length > 0 && pass.length < MIN_PASSPHRASE;
   const mismatch = again.length > 0 && again !== pass;
@@ -29,6 +30,7 @@ export function EncryptionCard() {
 
   const run = async (on: boolean) => {
     setFailed(false);
+    setDone(null);
     setWork({ on, done: 0, total: 1 });
     try {
       const progress = (done: number, total: number) => setWork({ on, done, total });
@@ -40,6 +42,7 @@ export function EncryptionCard() {
       setAgain('');
       setAck(false);
       useVault.getState().set({ enabled: on, status: 'open' });
+      setDone(on);
     } catch {
       setFailed(true);
     } finally {
@@ -106,6 +109,11 @@ export function EncryptionCard() {
             />
             {mismatch && <span className="mt-1.5 block text-xs text-danger">{t('vault.card.mismatch')}</span>}
           </label>
+          <p className="text-sm">
+            <a className="text-primary underline" href="#backup" data-testid="encryption-backup-first">
+              {t('vault.card.backupFirst')}
+            </a>
+          </p>
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -116,6 +124,7 @@ export function EncryptionCard() {
             />
             <span>{t('vault.card.ack')}</span>
           </label>
+          <p className="text-sm text-muted-foreground">{t('vault.card.managerTip')}</p>
           <Button type="submit" disabled={!canEnable} data-testid="encryption-on">
             {t('vault.card.enable')}
           </Button>
@@ -124,6 +133,9 @@ export function EncryptionCard() {
       <p role="status" aria-live="polite" className="text-sm" data-testid="encryption-progress">
         {work && t(work.on ? 'vault.card.working' : 'vault.card.workingOff', { done: work.done, total: work.total })}
         {failed && <span className="text-danger">{t('vault.card.failed')}</span>}
+        {!work && done !== null && (
+          <span className="text-positive">{t(done ? 'vault.card.doneOn' : 'vault.card.doneOff')}</span>
+        )}
       </p>
       <p className="text-xs text-muted-foreground">{t('vault.card.backupNote')}</p>
     </Card>

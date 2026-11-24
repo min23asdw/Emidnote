@@ -3,6 +3,7 @@ import type { ISODate } from '@/domain/types';
 import { readPref, writePref } from '@/lib/safeStorage';
 import { mondayOf } from '@/domain/performance';
 import { perMinuteLimiter } from './rateLimit';
+import { guardSignal, isOffline } from './fetchGuard';
 import { exchangeParam, seriesKey } from './priceKey';
 import { clearPrices, readSeriesMany, writeSeries, type PriceSeriesRow } from './priceStore';
 
@@ -29,7 +30,7 @@ const errorSchema = z.object({ status: z.literal('error'), code: z.number(), mes
 
 export class PriceError extends Error {
   constructor(
-    readonly kind: 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE',
+    readonly kind: 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'TIMEOUT' | 'OFFLINE',
     message: string,
   ) {
     super(message);
@@ -194,13 +195,18 @@ async function request(
     adjust: o.adjust,
     apikey: o.apiKey,
   }).toString();
+  if (isOffline()) throw new PriceError('OFFLINE', 'Offline');
   let body: unknown;
+  const guard = guardSignal(o.signal);
   try {
-    const res = await fetch(url, { signal: o.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const res = await fetch(url, { signal: guard.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     body = await res.json();
   } catch (e) {
     if (o.signal?.aborted) throw e;
+    if (guard.timedOut()) throw new PriceError('TIMEOUT', 'Timed out');
     throw new PriceError('NETWORK', e instanceof Error ? e.message : 'Network error');
+  } finally {
+    guard.release();
   }
   return parseResponse(body);
 }

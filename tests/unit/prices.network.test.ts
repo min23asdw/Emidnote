@@ -29,6 +29,57 @@ const tdOptions = (over: Partial<import('@/features/experimental/twelveData').Fe
   ...over,
 });
 
+const hangs = () =>
+  vi.fn(
+    (_u: unknown, init: RequestInit) =>
+      new Promise<Response>((_, reject) =>
+        init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+      ),
+  );
+
+describe('request timeout and offline', () => {
+  const want = [{ symbol: 'A', start: '2026-11-02', through: '2026-11-02' }];
+  // The 15 s limit runs at once; every other timer is left alone.
+  const shortTimeout = () => {
+    const real = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number, ...a: unknown[]) =>
+      real(fn, ms === 15_000 ? 0 : ms, ...a)) as typeof setTimeout);
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it('Twelve Data: a stalled request becomes TIMEOUT after 15 s', async () => {
+    vi.stubGlobal('fetch', hangs());
+    shortTimeout();
+    await expect(td.weeklyCloses('A', tdOptions())).rejects.toMatchObject({ kind: 'TIMEOUT' });
+  });
+
+  it('Twelve Data: a user cancel stays an abort, not a timeout', async () => {
+    const ctl = new AbortController();
+    vi.stubGlobal('fetch', hangs());
+    const p = td.weeklyCloses('A', tdOptions({ signal: ctl.signal }));
+    const seen = expect(p).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+    ctl.abort();
+    await seen;
+  });
+
+  it('Twelve Data: offline fails with OFFLINE without calling fetch', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal('navigator', { onLine: false });
+    await expect(td.weeklyCloses('A', tdOptions())).rejects.toMatchObject({ kind: 'OFFLINE' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('Massive: a stalled request becomes TIMEOUT after 15 s', async () => {
+    vi.stubGlobal('fetch', hangs());
+    shortTimeout();
+    await expect(ms.bulkWeekly(want, { apiKey: 'K', todayNY: '2026-11-20' })).rejects.toMatchObject({
+      kind: 'TIMEOUT',
+    });
+  });
+});
+
 describe('Twelve Data weeklyCloses', () => {
   const ok = (values: { datetime: string; close: string }[]) => reply({ status: 'ok', values });
 

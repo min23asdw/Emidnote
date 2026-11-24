@@ -47,12 +47,12 @@ export type PerfStatus =
       /** Tickers whose exchange the provider refused: priced by ticker alone, which may be another listing. */
       tickerOnly: string[];
       /** A Massive key is set but its grouped update failed; Twelve Data fetched those tickers instead. */
-      bulkError: 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE' | null;
+      bulkError: 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE' | 'TIMEOUT' | null;
     }
   | { kind: 'error'; error: PerfErrorKind; message: string };
 
 /** Why a fetch failed (mirrors PriceError's kinds, plus anything unexpected). */
-type PerfErrorKind = 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'UNKNOWN';
+type PerfErrorKind = 'KEY' | 'LIMIT' | 'NOT_FOUND' | 'NETWORK' | 'BAD_RESPONSE' | 'TIMEOUT' | 'OFFLINE' | 'UNKNOWN';
 
 let status: PerfStatus = { kind: 'idle' };
 /** What the page last drew, kept through a cancel or an error so the charts stay up. */

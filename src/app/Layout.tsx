@@ -23,6 +23,8 @@ import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { UpdatePrompt } from './UpdatePrompt';
+import { OfflinePill } from './OfflinePill';
+import { useRouteChrome } from './useRouteChrome';
 import { useDecideCount } from '@/features/review/useDecideCount';
 import { useImportState } from './useHasDocuments';
 import { useImportBusy } from '@/features/import/importBusy';
@@ -61,6 +63,10 @@ export function Layout() {
   const { theme, setTheme, locale, setLocale, mask, setMask } = usePrefs();
   const vaultOn = useVault((v) => v.enabled);
   const [update, setUpdate] = useState<(() => Promise<void>) | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useRouteChrome(mainRef);
+  const updateShowing = update !== null && !updateDismissed;
   useEffect(() => initPwa((fn) => setUpdate(() => fn)), []);
   // Fetch the main pages' code ahead of time, so the first tap on a tab doesn't wait for the network (phones have no
   // hover, so this matters most there).
@@ -98,7 +104,7 @@ export function Layout() {
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-card focus:p-2"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-card focus:p-2 focus:ring-2 focus:ring-ring focus:outline-none"
       >
         {t('app.skip')}
       </a>
@@ -123,7 +129,7 @@ export function Layout() {
             <Lock className="size-3" aria-hidden /> {t('app.localOnly')}
           </span>
           {/* Phones (user feedback): the buttons sit tighter and flush right, leaving the app name its room. */}
-          <div className="ml-auto flex items-center gap-1 max-sm:-mr-2 max-sm:gap-0 max-sm:[&>*]:min-w-9 max-sm:[&>*]:px-2!">
+          <div className="ml-auto flex items-center gap-1 max-sm:-mr-2 max-sm:gap-0 max-sm:[&>*]:min-w-9 max-sm:[&>*]:px-2! pointer-coarse:max-sm:[&>*]:min-w-10">
             {!importing && (
               <Button
                 variant="ghost"
@@ -165,7 +171,8 @@ export function Layout() {
             <Button
               variant="ghost"
               size="sm"
-              aria-label={`${t('theme.label')}: ${t(`theme.${theme}`)}`}
+              aria-label={t(`theme.next.${NEXT_THEME[theme]}`)}
+              title={t(`theme.next.${NEXT_THEME[theme]}`)}
               onClick={() => setTheme(NEXT_THEME[theme])}
             >
               <ThemeIcon className="size-4" aria-hidden />
@@ -197,7 +204,7 @@ export function Layout() {
               rel="noopener noreferrer"
               aria-label={t('app.source')}
               title={t('app.source')}
-              className="inline-flex h-9 min-w-11 items-center justify-center rounded-xl px-3 transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="inline-flex h-9 min-w-11 pointer-coarse:h-11 items-center justify-center rounded-xl px-3 transition hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               data-testid="source-link"
             >
               <GithubMark className="size-4" />
@@ -271,16 +278,22 @@ export function Layout() {
       </header>
       {/* At least a screen tall: the footer starts below the fold, so the Dashboard filling in after its first
           paint doesn't push a visible footer down (Lighthouse CLS). */}
-      <main id="main" className="mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6">
+      <main
+        ref={mainRef}
+        id="main"
+        tabIndex={-1}
+        className="mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6 focus:outline-none"
+      >
         <Fragment key={demo ? 'demo' : 'own'}>
           <Outlet />
         </Fragment>
       </main>
       {/* Bottom-right stack: the "new version" card, then the price-fetch pill (when running), then the support button. */}
       <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-40 flex flex-col items-end gap-2">
-        {update && <UpdatePrompt update={update} />}
+        {update && <UpdatePrompt update={update} onDismiss={() => setUpdateDismissed(true)} />}
+        <OfflinePill />
         <PerfJobPill />
-        <SupportBubble />
+        {!updateShowing && <SupportBubble />}
       </div>
       {touring && !importing && (
         <Suspense fallback={null}>

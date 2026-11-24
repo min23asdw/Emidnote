@@ -3,6 +3,7 @@ import type { ISODate } from '@/domain/types';
 import { mondayOf } from '@/domain/performance';
 import { readPref, writePref } from '@/lib/safeStorage';
 import { perMinuteLimiter } from './rateLimit';
+import { guardSignal } from './fetchGuard';
 import type { WeeklyRows } from './twelveData';
 
 /**
@@ -24,7 +25,7 @@ const DAY_MS = 86_400_000;
 export const readMassiveKey = (): string => readPref<string>(KEY_PREF, '');
 export const writeMassiveKey = (key: string): void => writePref(KEY_PREF, key.trim());
 
-export type BulkErrorKind = 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE';
+export type BulkErrorKind = 'KEY' | 'LIMIT' | 'NETWORK' | 'BAD_RESPONSE' | 'UNAVAILABLE' | 'TIMEOUT';
 
 export class BulkError extends Error {
   constructor(
@@ -85,12 +86,16 @@ async function grouped(day: ISODate, o: BulkOptions): Promise<Map<string, number
   url.search = new URLSearchParams({ adjusted: 'false', apiKey: o.apiKey }).toString();
   let res: Response;
   let body: unknown;
+  const guard = guardSignal(o.signal);
   try {
-    res = await fetch(url, { signal: o.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    res = await fetch(url, { signal: guard.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     body = await res.json();
   } catch (e) {
     if (o.signal?.aborted) throw e;
+    if (guard.timedOut()) throw new BulkError('TIMEOUT', 'Timed out');
     throw new BulkError('NETWORK', e instanceof Error ? e.message : 'Network error');
+  } finally {
+    guard.release();
   }
   return parseGrouped(res.status, body);
 }

@@ -285,14 +285,14 @@ export function Note({
 }
 
 /** Spec §7.9: shown on every Tax tab, always. */
-export function TaxDisclaimer() {
+export function TaxDisclaimer({ large = false }: { large?: boolean } = {}) {
   const { t } = useTranslation();
   return (
     // Always on screen, but quiet: a slim line rather than a warning box above everything (user feedback: too busy).
     <p
-      className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+      className={`flex items-start gap-2 leading-relaxed text-muted-foreground ${large ? 'text-sm' : 'text-xs'}`}
       role="note"
-      data-testid="tax-disclaimer"
+      data-testid={large ? 'tax-disclaimer-report' : 'tax-disclaimer'}
     >
       <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <span>{t('tax.disclaimer')}</span>

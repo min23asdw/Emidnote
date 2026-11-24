@@ -14,6 +14,7 @@ import { readApiKey, readConsent, TWELVE_DATA_ORIGIN } from './twelveData';
 import { readMassiveKey } from './massive';
 import { autoUpdateHeld, holdAutoUpdate, shouldAutoUpdate } from './autoUpdate';
 import { usePerfLedger } from './usePerformance';
+import { isOffline } from './fetchGuard';
 import { cancelPerfJob, lastDrawn, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
 import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
@@ -63,6 +64,7 @@ export function ExperimentalPage() {
       sample ||
       autoRan.current ||
       !ledger?.trades.length ||
+      isOffline() ||
       !shouldAutoUpdate(perfJobStatus(), keys, autoUpdateHeld())
     )
       return;

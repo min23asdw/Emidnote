@@ -66,6 +66,13 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
   const [showInfo, setShowInfo] = useState(false);
   const [chart, setChart] = useState<EChartHandle | null>(null);
   const [observe, seen] = useNearViewport();
+  // Escape closes the info panel, wherever the focus is.
+  useEffect(() => {
+    if (!showInfo) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setShowInfo(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showInfo]);
 
   const png = () => {
     const url = chart?.toPng();
@@ -89,9 +96,10 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
           </h2>
           <button
             type="button"
-            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+            className="inline-flex size-8 pointer-coarse:size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
             aria-label={t('dash.info')}
             aria-expanded={showInfo}
+            aria-controls={`info-${id}`}
             onClick={() => setShowInfo((v) => !v)}
           >
             <Info className="size-4" aria-hidden />
@@ -106,7 +114,7 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
           <div className="ms-auto flex shrink-0 items-center gap-1">
             <button
               type="button"
-              className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"
+              className="inline-flex h-8 pointer-coarse:h-11 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"
               onClick={() => setAsTable((v) => !v)}
               aria-pressed={asTable}
               data-testid={`toggle-table-${id}`}
@@ -117,7 +125,7 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
             {!asTable && (
               <button
                 type="button"
-                className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+                className="inline-flex size-8 pointer-coarse:size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
                 onClick={png}
                 aria-label={t('dash.png')}
                 title={t('dash.png')}
@@ -128,7 +136,11 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
           </div>
         )}
       </header>
-      {showInfo && <p className="mb-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">{info}</p>}
+      {showInfo && (
+        <p id={`info-${id}`} className="mb-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">
+          {info}
+        </p>
+      )}
       {empty ? (
         <p
           className="flex min-h-32 items-center justify-center rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground"

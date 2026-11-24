@@ -92,7 +92,15 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
       data-testid="tax-summary"
     >
       <div className="space-y-1">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t('tax.sum.kicker')}</p>
+        <p className="flex flex-wrap items-center gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t('tax.sum.kicker')}
+          <span
+            className="rounded-full bg-warn/20 px-2 py-0.5 tracking-normal text-foreground normal-case"
+            data-testid="tax-estimate-badge"
+          >
+            {t('tax.sum.badge', { year })}
+          </span>
+        </p>
         <p className="text-2xl leading-snug font-semibold" data-testid="tax-headline" data-money>
           {headline}
         </p>

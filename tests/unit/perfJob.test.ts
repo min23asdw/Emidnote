@@ -110,6 +110,16 @@ describe('startPerfJob update run', () => {
     await clearPrices();
   });
 
+  it('offline: stops with an OFFLINE error before any request, but still draws from the store', async () => {
+    const { startPerfJob, perfJobStatus } = await load();
+    vi.stubGlobal('navigator', { onLine: false });
+    await startPerfJob(ledger, 'KEY', TODAY);
+    expect(perfJobStatus()).toMatchObject({ kind: 'error', error: 'OFFLINE' });
+    expect(asked).toEqual([]);
+    await startPerfJob(ledger, '', TODAY, { storedOnly: true });
+    expect(perfJobStatus().kind).not.toBe('error');
+  });
+
   it('asks only for what is missing, and counts progress over those requests', async () => {
     const m = await load();
     // Stored a week ago: everything up to then.

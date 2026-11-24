@@ -30,6 +30,8 @@ const ORDER: FileState[] = [
   'ok',
 ];
 const MAX_ROWS = 60;
+/** States that tell the user what to do next (translation key import.hint.<state>). */
+const HINTED = new Set<FileState>(['warn', 'error', 'failed']);
 
 export function FileQueue({ entries, states }: { entries: QueueEntry[]; states: Map<string, FileState> }) {
   const { t } = useTranslation();
@@ -38,10 +40,11 @@ export function FileQueue({ entries, states }: { entries: QueueEntry[]; states: 
     const s = states.get(e.key) ?? 'queued';
     counts.set(s, (counts.get(s) ?? 0) + 1);
   }
-  const rows = [...entries]
+  const sorted = [...entries]
     .map((e) => ({ ...e, state: states.get(e.key) ?? ('queued' as FileState) }))
-    .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state))
-    .slice(0, MAX_ROWS);
+    .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state));
+  const rows = sorted.slice(0, MAX_ROWS);
+  const hidden = sorted.length - rows.length;
 
   return (
     <div className="mt-4">
@@ -55,13 +58,19 @@ export function FileQueue({ entries, states }: { entries: QueueEntry[]; states: 
       {rows.length > 0 && (
         <ul className="mt-3 max-h-72 divide-y overflow-auto rounded-lg border text-sm">
           {rows.map((r) => (
-            <li key={r.key} className="flex items-center justify-between gap-2 px-3 py-1.5">
-              <span className="truncate">{r.fileName}</span>
-              <Badge tone={TONE[r.state]}>{t(`import.state.${r.state}`)}</Badge>
+            <li key={r.key} className="px-3 py-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate">{r.fileName}</span>
+                <Badge tone={TONE[r.state]}>{t(`import.state.${r.state}`)}</Badge>
+              </div>
+              {HINTED.has(r.state) && (
+                <p className="mt-0.5 text-xs text-muted-foreground">{t(`import.hint.${r.state}`)}</p>
+              )}
             </li>
           ))}
         </ul>
       )}
+      {hidden > 0 && <p className="mt-2 text-sm text-muted-foreground">{t('import.moreFiles', { count: hidden })}</p>}
     </div>
   );
 }

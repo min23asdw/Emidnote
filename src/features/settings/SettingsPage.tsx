@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, ShieldAlert } from 'lucide-react';
-import { wipeEverything } from '@/app/wipe';
+import { countWipeTargets, wipeEverything, type WipeCounts } from '@/app/wipe';
 import { isWipeConfirmed, WIPE_WORD } from '@/lib/wipeConfirm';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -36,6 +36,10 @@ export function SettingsPage() {
   const workerCsp = useWorkerCsp();
   const [confirm, setConfirm] = useState('');
   const [wipeState, setWipe] = useState<'idle' | 'done' | 'failed'>('idle');
+  const [counts, setCounts] = useState<WipeCounts | null>(null);
+  useEffect(() => {
+    void countWipeTargets().then(setCounts);
+  }, []);
   const csp = cspContent();
   const { hash } = useLocation();
   // Links such as /settings#backup land on that card.
@@ -54,7 +58,7 @@ export function SettingsPage() {
     setConfirm('');
     setWipe('done');
     // Leave the "done" message up for a moment before the reload.
-    setTimeout(() => location.assign('/'), 1200);
+    setTimeout(() => location.assign('/'), 2000);
   };
 
   return (
@@ -149,9 +153,24 @@ export function SettingsPage() {
 
       <Card className="space-y-3">
         <CardTitle>{t('settings.data')}</CardTitle>
+        <p id="wipe-warning" className="text-sm" data-testid="wipe-warning">
+          {t('settings.wipeWarn')}
+          {counts && (
+            <>
+              {' '}
+              <span className="num font-medium" data-testid="wipe-counts">
+                {t('settings.wipeCounts', { docs: counts.documents, tx: counts.transactions })}
+              </span>
+            </>
+          )}
+        </p>
+        <a className="inline-block text-sm text-primary underline" href="#backup" data-testid="wipe-backup-first">
+          {t('settings.wipeBackupFirst')}
+        </a>
         <label className="block text-sm">
           {t('settings.wipeConfirm', { word: WIPE_WORD })}
           <input
+            aria-describedby="wipe-warning"
             className="mt-1 h-11 w-full rounded-xl border bg-background px-3"
             value={confirm}
             autoCapitalize="characters"

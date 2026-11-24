@@ -2,6 +2,8 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
 import { NeedsDocuments } from './NeedsDocuments';
+import { NotFoundPage } from './NotFoundPage';
+import { RouteError } from './RouteError';
 import { VaultGate } from './VaultGate';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
@@ -31,6 +33,8 @@ const router = createBrowserRouter([
   {
     path: '/',
     element: <Layout />,
+    // Stands alone (no Layout state): a crash above a page still leaves a way out.
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'import', element: page(<ImportPage />) },
@@ -66,6 +70,7 @@ const router = createBrowserRouter([
       { path: 'experimental', element: page(<ExperimentalPage />) },
       { path: 'settings', element: page(<SettingsPage />) },
       { path: 'legal', element: page(<LegalPage />) },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]);

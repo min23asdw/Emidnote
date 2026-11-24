@@ -24,6 +24,7 @@ import {
 } from './massive';
 import { chooseBulkFirsts } from './bulkPlan';
 import { sparkOf } from './showcase';
+import { isOffline } from './fetchGuard';
 import { forgetDrawn, getController, setController, setPerfStatus as set, type TrailItem } from './perfJobStore';
 
 export {
@@ -369,6 +370,10 @@ export async function startPerfJob(
   { storedOnly = false }: { storedOnly?: boolean } = {},
 ): Promise<void> {
   if (!ledger.trades.length) return;
+  if (!storedOnly && isOffline()) {
+    set({ kind: 'error', error: 'OFFLINE', message: 'Offline' });
+    return;
+  }
   getController()?.abort();
   const ctl = new AbortController();
   setController(ctl);

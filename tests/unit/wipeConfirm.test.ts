@@ -20,3 +20,10 @@ describe('wipe confirmation word', () => {
     expect(isWipeConfirmed('\tdelete\n')).toBe(true);
   });
 });
+
+describe('wipe counts', () => {
+  it('counts documents and transactions on a fresh database', async () => {
+    const { countWipeTargets } = await import('@/app/wipe');
+    expect(await countWipeTargets()).toEqual({ documents: 0, transactions: 0 });
+  });
+});

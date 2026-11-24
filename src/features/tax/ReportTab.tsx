@@ -9,7 +9,7 @@ import { pnd90Lines } from '@/domain/tax/pnd90';
 import { saveFile } from '@/export/download';
 import type { PackFormat } from '@/export/taxPack/make';
 import { requestTaxPack, type TaxData } from './useTaxData';
-import { Field, Note, SimpleTable, thb, TitleInfo, yearLabel } from './ui';
+import { Field, Note, SimpleTable, TaxDisclaimer, thb, TitleInfo, yearLabel } from './ui';
 
 /**
  * "Report": the figures for ภ.ง.ด.90 (spec §7.6 item 10) and the tax pack (M7). Both read `pnd90Lines`, so the PDF
@@ -25,6 +25,7 @@ export function ReportTab({ data, result }: { data: TaxData; result: TaxYearResu
   ]);
   return (
     <div className="space-y-4">
+      <TaxDisclaimer large />
       <Card className="space-y-3" data-testid="report-card">
         <TitleInfo
           as="h2"

@@ -56,8 +56,8 @@ export function ImportDone({ report, onAgain }: ImportDoneProps) {
       </div>
 
       {decide > 0 ? (
-        <p role="status" className="mt-4 rounded-lg bg-danger/10 p-3 text-sm font-medium" data-testid="decide-banner">
-          ⛔ {t('review.banner', { count: decide })} — {t('import.decideHint')}
+        <p role="status" className="mt-4 rounded-lg bg-primary/10 p-3 text-sm font-medium" data-testid="decide-banner">
+          {t('import.decideBanner', { count: decide })} {t('import.decideHint')}
         </p>
       ) : (
         <p className="mt-4 text-sm text-muted-foreground">
@@ -67,7 +67,7 @@ export function ImportDone({ report, onAgain }: ImportDoneProps) {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {decide > 0 ? (
-          <Link to="/review" className={`${primary} bg-danger text-danger-foreground`} data-testid="next-review">
+          <Link to="/review" className={`${primary} bg-primary text-primary-foreground`} data-testid="next-review">
             <ListChecks className="size-5" aria-hidden /> {t('import.toReviewCount', { count: decide })}
             <ArrowRight className="size-5" aria-hidden />
           </Link>

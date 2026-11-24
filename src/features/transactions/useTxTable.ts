@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   getCoreRowModel,
@@ -22,6 +22,7 @@ import type { TxRow } from '@/export/txRows';
 import { globalMatch, groupSum, isEmptyFilter, matchesFilter, sortKey, type FilterValue } from './filters';
 import { DEFAULT_PREFS, useTablePrefs } from './tablePrefs';
 import { canvasMeasure, fitWidths } from './autoWidth';
+import { loadTxView, saveTxView } from './txViewState';
 import { usePrefs } from '@/app/prefs';
 
 const filterFn: FilterFn<TxRow> = (row, id, value: FilterValue) => matchesFilter(row.getValue(id), value);
@@ -90,8 +91,13 @@ export interface TxTableInit {
 
 export function useTxTable(rows: readonly TxRow[], init: TxTableInit = {}): TxTableState {
   const prefs = useTablePrefs();
-  const [search, setSearch] = useState(init.search ?? '');
-  const [filters, setFilters] = useState<ColumnFiltersState>(init.filters ?? []);
+  // Where the view starts: a drill-down link replaces what this tab last had, whole. Mixing them would keep an old
+  // search under a new date filter and hide rows the link was meant to show.
+  const drillDown = init.search !== undefined || init.filters !== undefined;
+  const [kept] = useState(() => (drillDown ? { search: '', filters: [] } : loadTxView()));
+  const [search, setSearch] = useState(init.search ?? kept.search);
+  const [filters, setFilters] = useState<ColumnFiltersState>(init.filters ?? kept.filters);
+  useEffect(() => saveTxView(search, filters), [search, filters]);
   const [expanded, setExpanded] = useState<ExpandedState>({});
 
   // The box shows each key at once; filtering every row follows in a render React can drop for the next key.

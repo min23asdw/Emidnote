@@ -1,10 +1,10 @@
 import { useState, type ChangeEvent } from 'react';
+import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { DatabaseBackup, Fingerprint, Upload } from 'lucide-react';
 import { getRealDb } from '@/db/dexie';
 import {
   backupFile,
-  BackupFormatError,
   exportBackup,
   hashDatabase,
   planRestore,
@@ -20,6 +20,8 @@ import { fileDate, saveFile } from '@/export/download';
 import { useVault } from '@/app/vaultState';
 import { formatDateTime } from '@/lib/format';
 import { usePrefs } from '@/app/prefs';
+import { daysSince, readLastBackup, recordBackup } from '@/lib/lastBackup';
+import { classifyBackupError, overwriteCount, restoreCounts, type RestoreCounts } from './backupInfo';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 
@@ -34,8 +36,13 @@ function size(bytes: number): string {
 type Restore =
   | { step: 'locked'; bytes: Uint8Array; wrong: boolean }
   | { step: 'plan'; backup: Backup; plan: RestorePlan }
-  | { step: 'done' }
+  | ({ step: 'done' } & RestoreCounts)
   | { step: 'error'; message: string };
+
+function openErrorKey(kind: ReturnType<typeof classifyBackupError>): string {
+  if (kind === 'invalid') return 'settings.restoreInvalid';
+  return kind === 'quota' ? 'settings.restoreQuota' : 'settings.restoreFailed';
+}
 
 /** Spec §9.5: JSON backup (optionally encrypted `.emidnote`), restore with zod check → diff → merge, fingerprint. */
 export function BackupCard() {
@@ -48,6 +55,7 @@ export function BackupCard() {
   const [restore, setRestore] = useState<Restore | null>(null);
   const [unlock, setUnlock] = useState('');
   const [policy, setPolicy] = useState<ConflictPolicy>('keep');
+  const [lastBackup, setLastBackup] = useState(() => readLastBackup());
   // M8: with encryption at rest on, a backup without its own passphrase would hold everything in the clear.
   const vaultOn = useVault((v) => v.enabled);
   const [plainOk, setPlainOk] = useState(false);
@@ -60,14 +68,14 @@ export function BackupCard() {
     try {
       const bytes = await backupFile(await exportBackup(getRealDb()), passphrase || undefined);
       const ext = passphrase ? 'emidnote' : 'json';
-      saveFile(
-        bytes,
-        `emidnote-backup-${fileDate()}.${ext}`,
-        passphrase ? 'application/octet-stream' : 'application/json',
-      );
-      setStatus(t('settings.backupDone', { size: size(bytes.length) }));
-    } catch {
-      setStatus(t('settings.backupFailed'));
+      const name = `emidnote-backup-${fileDate()}.${ext}`;
+      saveFile(bytes, name, passphrase ? 'application/octet-stream' : 'application/json');
+      recordBackup();
+      setLastBackup(readLastBackup());
+      const enc = t(passphrase ? 'settings.backupEncrypted' : 'settings.backupUnencrypted');
+      setStatus(t('settings.backupDone', { name, size: size(bytes.length), enc }));
+    } catch (e) {
+      setStatus(t(classifyBackupError(e) === 'quota' ? 'settings.backupQuota' : 'settings.backupFailed'));
     } finally {
       setBusy(false);
     }
@@ -81,8 +89,7 @@ export function BackupCard() {
       setUnlock('');
     } catch (e) {
       if (e instanceof PassphraseError) setRestore({ step: 'locked', bytes, wrong: e.reason === 'INCORRECT' });
-      else if (e instanceof BackupFormatError) setRestore({ step: 'error', message: t('settings.restoreInvalid') });
-      else setRestore({ step: 'error', message: t('settings.restoreFailed') });
+      else setRestore({ step: 'error', message: t(openErrorKey(classifyBackupError(e))) });
     } finally {
       setBusy(false);
     }
@@ -99,11 +106,12 @@ export function BackupCard() {
   const apply = async (backup: Backup) => {
     setBusy(true);
     try {
-      await restoreBackup(getRealDb(), backup, policy);
-      setRestore({ step: 'done' });
+      const plan = await restoreBackup(getRealDb(), backup, policy);
+      setRestore({ step: 'done', ...restoreCounts(plan, policy) });
       setFingerprint(null);
-    } catch {
-      setRestore({ step: 'error', message: t('settings.restoreFailed') });
+    } catch (e) {
+      const key = classifyBackupError(e) === 'quota' ? 'settings.restoreQuota' : 'settings.restoreFailed';
+      setRestore({ step: 'error', message: t(key) });
     } finally {
       setBusy(false);
     }
@@ -113,6 +121,13 @@ export function BackupCard() {
     <Card className="space-y-4" id="backup">
       <CardTitle>{t('settings.backup')}</CardTitle>
       <p className="text-sm text-muted-foreground">{t('settings.backupBody')}</p>
+      <p className="text-sm font-medium" data-testid="backup-last">
+        {lastBackup === null
+          ? t('settings.backupNever')
+          : daysSince(lastBackup) === 0
+            ? t('settings.backupLastToday')
+            : t('settings.backupLastAgo', { days: daysSince(lastBackup) })}
+      </p>
 
       <div className="flex flex-wrap items-end gap-2">
         <label className="block min-w-0 flex-1 basis-60 text-sm">
@@ -135,6 +150,11 @@ export function BackupCard() {
       {short && (
         <p id="backup-passphrase-short" className="-mt-2 text-sm text-danger" data-testid="backup-passphrase-short">
           {t('settings.backupPassphraseShort', { min: MIN_BACKUP_PASSPHRASE })}
+        </p>
+      )}
+      {passphrase.length > 0 && !short && (
+        <p className="-mt-2 text-sm font-medium" data-testid="backup-passphrase-note">
+          {t('settings.backupPassNote')}
         </p>
       )}
       {vaultOn && !passphrase && (
@@ -269,6 +289,11 @@ export function BackupCard() {
                     {t(p === 'keep' ? 'settings.restoreKeep' : 'settings.restoreReplace')}
                   </label>
                 ))}
+                {policy === 'replace' && overwriteCount(restore.plan) > 0 && (
+                  <p className="text-sm font-medium text-danger" data-testid="restore-overwrite">
+                    {t('settings.restoreOverwrite', { count: overwriteCount(restore.plan) })}
+                  </p>
+                )}
               </fieldset>
             )}
             <div className="flex justify-end gap-2">
@@ -282,9 +307,12 @@ export function BackupCard() {
           </div>
         )}
         {restore?.step === 'done' && (
-          <p role="status" className="text-sm font-medium text-positive" data-testid="restore-done">
-            {t('settings.restoreDone')}
-          </p>
+          <div role="status" className="space-y-1 text-sm font-medium text-positive" data-testid="restore-done">
+            <p>{t('settings.restoreDoneCounts', { added: restore.added, replaced: restore.replaced })}</p>
+            <Link className="underline" to="/">
+              {t('settings.restoreToDashboard')}
+            </Link>
+          </div>
         )}
         {restore?.step === 'error' && (
           <p role="alert" className="text-sm text-danger">

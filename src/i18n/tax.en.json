@@ -389,6 +389,8 @@
     "homeMixed": "In {{year}} you brought home {{home}}: {{principal}} principal (no tax) and {{income}} gains/dividends (income).",
     "principalCaveat": "Counting money brought home as principal first is a self-assessment on the facts, which the Revenue Department can challenge. The pro-rata view is under \"Calculation details\".",
     "kicker": "Estimated tax result",
+    "badge": "Estimate · tax year {{year}}",
+    "settingsLabel": "Tax settings",
     "how": "How this is worked out"
   },
   "step": {

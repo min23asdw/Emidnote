@@ -2,7 +2,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { lazyPage, loadSalesView } from '@/app/routeLoaders';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { Columns3, Filter, Rows3, Rows4, Search, X } from 'lucide-react';
+import { Columns3, FileUp, Filter, FlaskConical, Rows3, Rows4, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { Card } from '@/components/ui/card';
@@ -14,7 +14,7 @@ import { TX_COLUMNS } from '@/export/columns';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
 import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
 import { flowSums } from './filters';
-import { useTablePrefs, type GroupBy } from './tablePrefs';
+import { DEFAULT_PREFS, useTablePrefs, type GroupBy } from './tablePrefs';
 import { useTxData } from './useTxData';
 import { useTxTable } from './useTxTable';
 import { TxTable } from './TxTable';
@@ -105,10 +105,18 @@ function TxList() {
   const open = openId ? rows.find((r) => r.id === openId) : undefined;
   const activeFilters = filters.length + (search ? 1 : 0);
 
+  const clearAll = () => {
+    setFilters([]);
+    setSearch('');
+  };
+  // Sort and grouping are only inside the filter sheet on a phone: the button says when they are not the default.
+  const viewTweaks =
+    (JSON.stringify(prefs.sorting) !== JSON.stringify(DEFAULT_PREFS.sorting) ? 1 : 0) +
+    (prefs.groupBy !== 'none' ? 1 : 0);
+  const filterBadge = filters.length + (phone ? viewTweaks : 0);
+
   if (!data) return null;
-  if (rows.length === 0) {
-    return <Card className="text-center text-muted-foreground">{t('tx.empty')}</Card>;
-  }
+  if (rows.length === 0) return <EmptyLedger />;
 
   const sortSelect = (
     <label className="block text-sm">
@@ -201,7 +209,11 @@ function TxList() {
           data-testid="toggle-filters"
         >
           <Filter className="size-4" aria-hidden /> {t('tx.filters')}
-          {filters.length > 0 && <span className="num">({filters.length})</span>}
+          {filterBadge > 0 && (
+            <span className="num" data-testid="filters-badge">
+              ({filterBadge})
+            </span>
+          )}
         </Button>
         {!phone && (
           <>
@@ -225,14 +237,7 @@ function TxList() {
           </>
         )}
         {activeFilters > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setFilters([]);
-              setSearch('');
-            }}
-          >
+          <Button variant="ghost" size="sm" onClick={clearAll}>
             <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
           </Button>
         )}
@@ -246,7 +251,10 @@ function TxList() {
 
       {leaves.length === 0 ? (
         <Card className="text-center text-muted-foreground" data-testid="tx-no-match">
-          {t('tx.noMatch')}
+          <p>{t('tx.noMatch')}</p>
+          <Button variant="secondary" className="mt-3" onClick={clearAll} data-testid="tx-no-match-clear">
+            <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
+          </Button>
         </Card>
       ) : phone ? (
         <TxCards table={table} locale={locale} onOpen={(r) => setOpenId(r.id)} />
@@ -254,6 +262,10 @@ function TxList() {
         <TxTable table={table} density={prefs.density} locale={locale} onOpen={(r) => setOpenId(r.id)} />
       )}
       <p className="text-xs text-muted-foreground">{t('tx.note')}</p>
+      {/* Also a title on the sum; a tooltip never opens on touch. */}
+      <p className="text-xs text-muted-foreground" data-testid="tx-flow-hint">
+        {t('tx.flowHint')}
+      </p>
 
       <Sheet
         open={phone && panel === 'filters'}
@@ -290,5 +302,31 @@ function TxList() {
       )}
       <PasswordDialog request={prompt.request} onAnswer={prompt.answer} />
     </div>
+  );
+}
+
+/** Nothing imported yet: the way forward is a click away (import, or look around with sample data). */
+function EmptyLedger() {
+  const { t } = useTranslation();
+  return (
+    <Card className="space-y-4 text-center" data-testid="tx-empty">
+      <p className="text-muted-foreground">{t('tx.empty')}</p>
+      <div className="flex flex-wrap justify-center gap-3">
+        <Link
+          to="/import"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2 font-medium text-primary-foreground"
+          data-testid="tx-empty-import"
+        >
+          <FileUp className="size-5 shrink-0" aria-hidden /> {t('tx.emptyImport')}
+        </Link>
+        <Link
+          to="/?sample=1"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-medium text-primary hover:bg-primary/10"
+          data-testid="tx-empty-sample"
+        >
+          <FlaskConical className="size-5 shrink-0" aria-hidden /> {t('dash.trySample')}
+        </Link>
+      </div>
+    </Card>
   );
 }

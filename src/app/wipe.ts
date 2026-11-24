@@ -5,6 +5,22 @@ import { setVaultKeys } from '@/db/vault';
 import { announceVaultChange } from './vaultState';
 import { deletePriceDb } from '@/features/experimental/priceStore';
 
+export interface WipeCounts {
+  documents: number;
+  transactions: number;
+}
+
+/** What a wipe would delete, for the confirmation text. Index counts only; null when the database can't be read. */
+export async function countWipeTargets(): Promise<WipeCounts | null> {
+  try {
+    const db = getRealDb();
+    const [documents, transactions] = await Promise.all([db.documents.count(), db.transactions.count()]);
+    return { documents, transactions };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Spec §9.5 "Wipe all": the database, localStorage, the service worker and its caches. Works while locked too: a
  * forgotten passphrase leaves no other way back (spec §9.3), and deleting needs no key.

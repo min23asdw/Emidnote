@@ -6,8 +6,7 @@ import { FolderOpen, Upload } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { Button } from '@/components/ui/button';
-import { Card, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { Card } from '@/components/ui/card';
 import type { FileState } from '@/import/coordinator';
 import type { EmailStats } from '@/workers/emailProtocol';
 import { runImport, type ImportReport, type QueueEntry } from './importService';
@@ -17,9 +16,12 @@ import { ImportDone } from './ImportDone';
 import { PasswordDialog } from './PasswordDialog';
 import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
 import { FileQueue } from './FileQueue';
+import { ImportProgress } from './ImportProgress';
+import { ImportFailed, ImportStopped } from './ImportOutcome';
+import { classifyImportError, type ImportFailure } from './importErrors';
 import { FromMail } from './guide/FromMail';
 
-type Phase = 'idle' | 'running' | 'done' | 'error';
+type Phase = 'idle' | 'running' | 'done' | 'error' | 'stopped';
 type MailProgress = { bytesRead: number; totalBytes: number } & EmailStats;
 
 /** File states change thousands of times per batch; React only sees them a few times per second. */
@@ -58,6 +60,11 @@ export function ImportPage() {
   const [mail, setMail] = useState<MailProgress | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [failure, setFailure] = useState<ImportFailure>('generic');
+  const [stopping, setStopping] = useState(false);
+  const [busyDrop, setBusyDrop] = useState(false);
+  const pickButton = useRef<HTMLButtonElement>(null);
+  const wasActive = useRef(false);
   const controller = useRef<AbortController | null>(null);
   // After the user left (import stopped) there is no dialog to answer: skip at once, or the batch would wait
   // forever for a second file's prompt (found by the import-lock e2e test).
@@ -77,8 +84,14 @@ export function ImportPage() {
   const setBusy = useImportBusy((s) => s.setBusy);
   const start = async (files: File[]) => {
     // A previous import may still be finishing in the background after the user left and came back.
-    if (files.length === 0 || running.current || useImportBusy.getState().busy) return;
+    if (files.length === 0) return;
+    if (running.current || useImportBusy.getState().busy) {
+      setBusyDrop(true);
+      return;
+    }
     running.current = true;
+    setBusyDrop(false);
+    setStopping(false);
     controller.current = new AbortController();
     setBusy(true);
     resetStates();
@@ -95,17 +108,37 @@ export function ImportPage() {
         signal: controller.current.signal,
       });
       flushStates();
+      // Stopping is not a failure: runImport simply returns what was saved before the abort.
+      if (controller.current.signal.aborted) {
+        setPhase('stopped');
+        return;
+      }
       setReport(r);
       if (r.mail) setMail({ ...r.mail, bytesRead: 1, totalBytes: 1 });
       setPhase('done');
-    } catch {
+    } catch (e) {
       flushStates();
+      setFailure(classifyImportError(e));
       setPhase('error');
     } finally {
       running.current = false;
       setBusy(false);
+      setBusyDrop(false);
     }
   };
+
+  const stop = () => {
+    setStopping(true);
+    controller.current?.abort();
+    answer(null); // an open password question has nobody left to wait for it
+  };
+  const backToIdle = () => setPhase('idle');
+
+  // Back at the start (after "import more", retry or stop) the keyboard lands on the main action.
+  useEffect(() => {
+    if (phase === 'idle' && wasActive.current) pickButton.current?.focus();
+    wasActive.current = phase !== 'idle';
+  }, [phase]);
 
   // Leaving while importing (after confirming): stop the batch; the prompt hook skips any open password prompt, so
   // nothing waits for a dialog that is gone. Files already saved stay; importing again later skips them.
@@ -154,7 +187,7 @@ export function ImportPage() {
   const pct = queue.length
     ? (finished / queue.length) * 100
     : mail
-      ? (mail.bytesRead / Math.max(1, mail.totalBytes)) * 100
+      ? Math.min(100, (mail.bytesRead / Math.max(1, mail.totalBytes)) * 100)
       : 0;
 
   return (
@@ -167,7 +200,7 @@ export function ImportPage() {
       {phase === 'idle' && <FromMail />}
       {phase !== 'done' && <WhatToImport />}
 
-      {phase === 'done' && report && <ImportDone report={report} onAgain={() => setPhase('idle')} />}
+      {phase === 'done' && report && <ImportDone report={report} onAgain={backToIdle} />}
 
       <div
         hidden={phase === 'done'}
@@ -189,13 +222,30 @@ export function ImportPage() {
         <p className="font-medium text-balance">{touch ? t('import.dropTouch') : t('import.drop')}</p>
         {!touch && <p className="text-sm text-muted-foreground">{t('import.or')}</p>}
         <div className="flex flex-wrap justify-center gap-2">
-          <Button onClick={() => fileInput.current?.click()} disabled={phase === 'running'}>
+          <Button
+            ref={pickButton}
+            className="min-h-11"
+            onClick={() => fileInput.current?.click()}
+            disabled={phase === 'running'}
+          >
             {t('import.pick')}
           </Button>
-          <Button variant="secondary" onClick={() => folderInput.current?.click()} disabled={phase === 'running'}>
-            <FolderOpen className="size-4" aria-hidden /> {t('import.pickFolder')}
-          </Button>
+          {!touch && (
+            <Button
+              variant="secondary"
+              className="min-h-11"
+              onClick={() => folderInput.current?.click()}
+              disabled={phase === 'running'}
+            >
+              <FolderOpen className="size-4" aria-hidden /> {t('import.pickFolder')}
+            </Button>
+          )}
         </div>
+        {busyDrop && (
+          <p role="status" className="text-sm font-medium text-primary" data-testid="busy-drop">
+            {t('import.busyDrop')}
+          </p>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -246,34 +296,30 @@ export function ImportPage() {
         </details>
       )}
 
-      {(phase === 'running' || phase === 'error') && (
-        <Card aria-live="polite">
-          <div className="mb-2 flex items-center justify-between text-sm">
-            <span>{phase === 'running' ? t('import.busy') : t('import.progress')}</span>
-            <span className="num">
-              {finished} / {queue.length}
-            </span>
-          </div>
-          <Progress value={pct} label={t('import.progress')} />
-          {mail && (
-            <p className="mt-2 text-sm text-muted-foreground" data-testid="mail-stats">
-              {t('import.mailStats', { emails: mail.emails, pdfs: mail.pdfs, cancellations: mail.cancellations })}
-            </p>
-          )}
-          <FileQueue entries={queue} states={states} />
-        </Card>
-      )}
+      <div aria-live="polite" data-testid="import-progress">
+        {(phase === 'running' || phase === 'error') && (
+          <ImportProgress
+            running={phase === 'running'}
+            stopping={stopping}
+            finished={finished}
+            total={queue.length}
+            pct={pct}
+            onStop={stop}
+          >
+            {mail && (
+              <p className="mt-2 text-sm text-muted-foreground" data-testid="mail-stats">
+                {t('import.mailStats', { emails: mail.emails, pdfs: mail.pdfs, cancellations: mail.cancellations })}
+              </p>
+            )}
+            <FileQueue entries={queue} states={states} />
+          </ImportProgress>
+        )}
+      </div>
 
-      {phase === 'error' && (
-        <Card role="alert" className="border-danger/40">
-          <CardTitle>{t('import.failed')}</CardTitle>
-          <Button className="mt-3" variant="secondary" onClick={() => setPhase('idle')}>
-            {t('import.again')}
-          </Button>
-        </Card>
-      )}
+      {phase === 'error' && <ImportFailed reason={failure} onRetry={backToIdle} />}
+      {phase === 'stopped' && <ImportStopped onAgain={backToIdle} />}
 
-      <PasswordDialog request={request} onAnswer={answer} />
+      <PasswordDialog request={request} onAnswer={answer} onClose={stop} />
     </div>
   );
 }

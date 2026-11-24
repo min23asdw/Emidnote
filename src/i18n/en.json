@@ -12,7 +12,19 @@
     "promptpay": "PromptPay QR, scan with a Thai banking app",
     "kofi": "Support me on Ko-fi",
     "close": "Close",
-    "legal": "Privacy & terms"
+    "legal": "Privacy & terms",
+    "home": "Back to home",
+    "offline": "Offline · your data on this device works as usual",
+    "notFound": {
+      "title": "Page not found",
+      "body": "The link may be mistyped or the page has moved. Your data is all still here."
+    },
+    "crash": {
+      "title": "This page could not be shown",
+      "body": "Your data is still on this device. Try reloading, or back it up first.",
+      "reload": "Reload page",
+      "backup": "Go to backup"
+    }
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -30,7 +42,12 @@
     "light": "Light",
     "dark": "Dark",
     "system": "System",
-    "label": "Theme"
+    "label": "Theme",
+    "next": {
+      "light": "Switch to light mode",
+      "dark": "Switch to dark mode",
+      "system": "Follow the system theme"
+    }
   },
   "lang": {
     "label": "Language",
@@ -69,7 +86,26 @@
     "toTransactions": "View transactions",
     "again": "Import more",
     "failed": "Import stopped. Files read so far are kept. Try again.",
+    "failReason": {
+      "storage": "Browser storage is full. Clear some unused site data, then try again.",
+      "memory": "Not enough memory for this set of files. Try importing fewer at a time.",
+      "generic": "Something unexpected went wrong during the import."
+    },
+    "retry": "Try again",
+    "seeImported": "See what was imported",
     "busy": "Importing…",
+    "stop": "Stop import",
+    "stopNote": "Files already saved stay; import the rest later.",
+    "keepOpen": "Keep this tab open until it finishes",
+    "stopping": "Stopping…",
+    "stopped": "Import stopped. Files already saved are kept; import the rest later without duplicates.",
+    "busyDrop": "An import is running. Please wait for it to finish.",
+    "moreFiles": "and {{count}} more files",
+    "hint": {
+      "warn": "Open Review to see what needs fixing.",
+      "error": "Try this file again, or check it is a file downloaded from Dime!",
+      "failed": "Try the password again, or download the file again from the email."
+    },
     "state": {
       "queued": "Waiting",
       "reading": "Reading",
@@ -84,6 +120,7 @@
     },
     "toDashboard": "See your portfolio",
     "toReviewCount": "Review {{count}} items",
+    "decideBanner": "{{count}} item(s) are waiting for your choice",
     "decideHint": "decide these first so totals are right",
     "checkHint": "Ready. {{count}} files are worth a look later.",
     "allGood": "Ready. Go see your portfolio.",
@@ -115,20 +152,25 @@
     "label": "Password",
     "show": "Show password",
     "hide": "Hide password",
-    "useForBatch": "Use for all files in this batch",
+    "useForBatch": "This password will be tried automatically on the other files in this run.",
+    "forFile": "File: {{name}}",
+    "example": "For example 01021990",
     "incorrect": "Wrong password. Try again",
     "otherTitle": "These files use a different password",
     "otherBody": "The previous password didn't open these files ({{count}})",
     "submit": "Open files",
     "skip": "Skip this file",
     "skipAll": "Skip these files",
+    "close": "Close and stop importing",
     "notStored": "Your date of birth is personal data: it stays in memory during the import only and is never saved.",
+    "weakSummary": "About PDF password security",
     "weak": "A birth-date password is easy to guess, so PDF encryption isn't real protection"
   },
   "tx": {
     "title": "Transactions",
     "showExcluded": "Show rows that don't count",
     "empty": "No transactions yet. Import files first.",
+    "emptyImport": "Import files",
     "count": "{{count}} rows",
     "showing": "Showing {{shown}} of {{total}} rows",
     "noMatch": "No rows match the filters",
@@ -619,7 +661,21 @@
     "data": "Data",
     "wipe": "Delete all data",
     "wipeConfirm": "Type \"{{word}}\" to confirm",
-    "wipeDone": "All data deleted",
+    "wipeDone": "Data deleted. Restarting the app.",
+    "wipeWarn": "This cannot be undone. All documents, transactions and settings on this device will be removed, and the app restarts as if new.",
+    "wipeCounts": "Right now: {{docs}} documents and {{tx}} transactions.",
+    "wipeBackupFirst": "Create a backup first",
+    "backupLastAgo": "Last backup: {{days}} days ago",
+    "backupLastToday": "Last backup: today",
+    "backupNever": "No backup yet",
+    "backupPassNote": "Write this passphrase down. If you forget it, the backup cannot be opened.",
+    "backupEncrypted": "encrypted",
+    "backupUnencrypted": "not encrypted",
+    "backupQuota": "Browser storage is full, so the backup could not be created. Free some space and try again.",
+    "restoreQuota": "Browser storage is full, so the restore failed. Your data was not changed. Free some space and pick the file again.",
+    "restoreOverwrite": "{{count}} rows on this device will be overwritten",
+    "restoreDoneCounts": "Restored: {{added}} rows added, {{replaced}} overwritten",
+    "restoreToDashboard": "Go to the dashboard",
     "wipeFailed": "Could not delete the data. Close other EmidNote tabs and try again.",
     "backup": "Backup and restore",
     "backupBody": "A backup holds all your data, including the original PDFs. Add a passphrase to encrypt it (recommended). Forget it and the backup can't be opened.",
@@ -627,7 +683,7 @@
     "backupPassphraseShort": "Use at least {{min}} characters, or leave it empty.",
     "backupCreate": "Create backup",
     "backupBuilding": "Creating backup…",
-    "backupDone": "Backup created ({{size}})",
+    "backupDone": "Backup created: {{name}} ({{size}}), {{enc}}",
     "backupFailed": "Could not create the backup",
     "fingerprint": "Data fingerprint",
     "fingerprintHint": "Same value = identical data. Use it to confirm a restore is complete.",
@@ -1197,12 +1253,16 @@
       "confirm": "Type it again",
       "short": "At least {{min}} characters",
       "mismatch": "The two passphrases differ",
-      "ack": "I understand the data cannot be recovered if I forget the passphrase",
+      "ack": "I understand that if I forget the passphrase, a backup file is the only way to get my data back",
+      "backupFirst": "Create a backup first (recommended)",
+      "managerTip": "Keep the passphrase in a password manager so it is not lost.",
+      "doneOn": "Encryption is on. The app will ask for the passphrase next time you open it.",
+      "doneOff": "Encryption is off. Your data is stored unencrypted again.",
       "enable": "Turn on encryption",
       "disable": "Turn off encryption",
       "working": "Encrypting… {{done}}/{{total}}",
       "workingOff": "Decrypting… {{done}}/{{total}}",
-      "failed": "That did not work. Try again.",
+      "failed": "Not finished. Your data is not lost. Try again; if you reopen the app it will carry on where it stopped.",
       "backupNote": "Backups use their own passphrase, set under Backup."
     },
     "corrupt": "The encryption record is damaged, so the data can't be opened safely. Delete everything and import again (or restore a backup)."
@@ -1217,7 +1277,9 @@
     "body": "All figures are made up. Click around freely; your own data isn't touched.",
     "import": "Import your documents",
     "reset": "Restart the demo",
-    "seeding": "Preparing the sample data…"
+    "seeding": "Preparing the sample data…",
+    "seedFailed": "Could not prepare the sample data. Please try again.",
+    "retry": "Try again"
   },
   "layout": {
     "customize": "Arrange",
@@ -1269,6 +1331,7 @@
         "LIMIT": "Massive quota reached (5/min); used Twelve Data instead.",
         "NETWORK": "Couldn't reach Massive; used Twelve Data instead.",
         "BAD_RESPONSE": "Unexpected reply from Massive; used Twelve Data instead.",
+        "TIMEOUT": "Massive took too long to answer; used Twelve Data instead.",
         "UNAVAILABLE": "The Massive plan doesn't cover these days; used Twelve Data instead."
       }
     },
@@ -1312,6 +1375,8 @@
       "NOT_FOUND": "Ticker not found",
       "NETWORK": "Could not reach Twelve Data (offline or blocked)",
       "BAD_RESPONSE": "Twelve Data answered in an unknown format",
+      "TIMEOUT": "The connection was too slow. Please try again.",
+      "OFFLINE": "You are offline. Connect to the internet to fetch prices.",
       "UNKNOWN": "Something went wrong while fetching prices"
     },
     "portfolio": "Portfolio",

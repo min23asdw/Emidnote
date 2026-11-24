@@ -21,7 +21,7 @@ function presetRange(p: Preset, today: ISODate): { from?: ISODate; to?: ISODate 
   return {};
 }
 
-const seg = 'min-h-9 rounded-lg px-3 text-sm whitespace-nowrap';
+const seg = 'min-h-9 pointer-coarse:min-h-11 rounded-lg px-3 text-sm whitespace-nowrap';
 const segOn = 'bg-card font-medium shadow-sm';
 
 interface FiltersProps {
@@ -85,7 +85,7 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
         <span className="flex items-center gap-1">
           <input
             type="date"
-            className="h-10 rounded-lg border bg-background px-2 text-sm"
+            className="h-10 pointer-coarse:h-11 rounded-lg border bg-background px-2 text-sm"
             value={value.from ?? ''}
             aria-label={t('dash.filters.from')}
             onChange={(e) => onChange({ ...value, from: e.target.value || undefined }, 'custom')}
@@ -93,7 +93,7 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
           –
           <input
             type="date"
-            className="h-10 rounded-lg border bg-background px-2 text-sm"
+            className="h-10 pointer-coarse:h-11 rounded-lg border bg-background px-2 text-sm"
             value={value.to ?? ''}
             aria-label={t('dash.filters.to')}
             onChange={(e) => onChange({ ...value, to: e.target.value || undefined }, 'custom')}
@@ -104,7 +104,7 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
       <div className="relative">
         <button
           type="button"
-          className="inline-flex min-h-10 items-center gap-1 rounded-xl border bg-background px-3 text-sm"
+          className="inline-flex min-h-10 pointer-coarse:min-h-11 items-center gap-1 rounded-xl border bg-background px-3 text-sm"
           ref={pickerButton}
           aria-haspopup="true"
           aria-expanded={open}
@@ -134,7 +134,7 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
                 <li key={s}>
                   <button
                     type="button"
-                    className="flex min-h-9 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-muted"
+                    className="flex min-h-9 pointer-coarse:min-h-11 w-full items-center justify-between rounded-lg px-2 text-left text-sm hover:bg-muted"
                     aria-pressed={value.symbols.includes(s)}
                     onClick={() => toggle(s)}
                   >
@@ -163,7 +163,7 @@ export function Filters({ value, preset, symbols, hasThai, today, onChange }: Fi
         <button
           key={s}
           type="button"
-          className="inline-flex h-8 items-center gap-1 rounded-full bg-primary/10 px-2 text-xs text-primary"
+          className="inline-flex h-8 pointer-coarse:h-11 items-center gap-1 rounded-full bg-primary/10 px-2 pointer-coarse:px-3 text-xs text-primary"
           onClick={() => toggle(s)}
           aria-label={t('dash.filters.remove', { symbol: s })}
         >

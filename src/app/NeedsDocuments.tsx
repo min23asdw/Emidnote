@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { FileUp } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useImportState, type ImportState } from './useHasDocuments';
 
@@ -17,7 +18,8 @@ export function pageReady(key: string, s: ImportState | undefined): boolean | un
   return key === 'review' ? s.documents || s.notices : s.documents;
 }
 
-const skeleton = <div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" />;
+/** The demo is usually ready from an earlier visit in a moment; the "preparing" card shows only past this wait. */
+const SLOW_MS = 400;
 
 /**
  * Route wrapper. With the user's own documents the page shows them; before any import it shows the demo data (user
@@ -25,7 +27,7 @@ const skeleton = <div className="h-64 animate-pulse rounded-card bg-muted" aria-
  */
 export function NeedsDocuments({ page, children }: { page: 'transactions' | 'review' | 'tax'; children: ReactNode }) {
   const ready = pageReady(page, useImportState());
-  if (ready === undefined) return skeleton;
+  if (ready === undefined) return null; // a quick local read: no skeleton flash (user feedback)
   if (ready) return children;
   return <DemoData page={page}>{children}</DemoData>;
 }
@@ -34,6 +36,16 @@ export function NeedsDocuments({ page, children }: { page: 'transactions' | 'rev
 function DemoData({ page, children }: { page: 'transactions' | 'review' | 'tax'; children: ReactNode }) {
   const { t } = useTranslation();
   const [state, setState] = useState<'seeding' | 'ready' | 'failed'>('seeding');
+  const [attempt, setAttempt] = useState(0);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(id);
+  }, []);
+  const retry = () => {
+    setState('seeding');
+    setAttempt((n) => n + 1);
+  };
   useEffect(() => {
     let live = true;
     import('@/features/demo/demoSeed')
@@ -45,8 +57,9 @@ function DemoData({ page, children }: { page: 'transactions' | 'review' | 'tax';
     return () => {
       live = false;
     };
-  }, []);
+  }, [attempt]);
   if (state === 'ready') return children;
+  if (state === 'seeding' && !slow) return null;
   const name = t(`nav.${page}`);
   return (
     <div className="mx-auto max-w-4xl space-y-4">
@@ -54,11 +67,14 @@ function DemoData({ page, children }: { page: 'transactions' | 'review' | 'tax';
       {state === 'seeding' ? (
         <Card className="space-y-3 text-center" aria-busy="true" data-testid="demo-seeding">
           <p className="text-muted-foreground">{t('demo.seeding')}</p>
-          {skeleton}
         </Card>
       ) : (
         // The demo could not be prepared: the page still says how to get going.
         <Card className="space-y-3 text-center" data-testid={`${page}-gate`}>
+          <p role="alert">{t('demo.seedFailed')}</p>
+          <Button variant="secondary" className="min-h-11" onClick={retry} data-testid="demo-retry">
+            {t('demo.retry')}
+          </Button>
           <p>{t('nav.needsImport', { page: name })}</p>
           <Link
             to="/import"

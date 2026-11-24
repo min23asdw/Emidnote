@@ -15,7 +15,11 @@ const VARIANTS: Record<Variant, string> = {
   ghost: 'hover:bg-muted',
   danger: 'bg-danger text-danger-foreground hover:opacity-90',
 };
-const SIZES: Record<Size, string> = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-4', lg: 'h-12 px-6 text-base' };
+const SIZES: Record<Size, string> = {
+  sm: 'h-9 px-3 text-sm pointer-coarse:h-11',
+  md: 'h-11 px-4',
+  lg: 'h-12 px-6 text-base',
+};
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { className, variant = 'primary', size = 'md', type = 'button', ...props },

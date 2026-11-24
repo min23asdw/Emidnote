@@ -32,7 +32,7 @@ test('A: duplicate invoices name both files; "use A" keeps the total; undo; keep
     reviewFixture(fileOf(dupOriginal.taxInvoiceNo)),
     reviewFixture(fileOf(dupCopy.taxInvoiceNo)),
   ]);
-  await expect(page.getByTestId('decide-banner')).toContainText('1 เรื่องต้องตัดสินใจ');
+  await expect(page.getByTestId('decide-banner')).toContainText('มี 1 เรื่องรอให้คุณเลือก');
   await expect(page.getByTestId('nav-review-badge')).toHaveText('1');
 
   await openIssue(page, 'A');
