@@ -12,6 +12,8 @@ export interface TrailItem {
   /** NET: asked the provider · STORED: already on this device · MISSING: the provider doesn't have it ·
    * TICKER: it refused the exchange, so the price is the ticker's alone. */
   source: 'NET' | 'STORED' | 'MISSING' | 'TICKER';
+  /** The closes fetched, thinned for the progress view's showcase chart; absent when there is no series. */
+  spark?: readonly number[];
 }
 
 export type PerfStatus =

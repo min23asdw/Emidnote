@@ -1,8 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, CloudDownload, TriangleAlert, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import type { PerfStatus, TrailItem } from './perfJobStore';
+import type { PerfStatus } from './perfJobStore';
+import { PriceShowcase } from './PriceShowcase';
 import './fetchStage.css';
 
 type Loading = Extract<PerfStatus, { kind: 'loading' }>;
@@ -12,7 +13,9 @@ export function useCountdown(until: number | null): number | null {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (until === null) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const left = (t: number) => Math.ceil((until - t) / 1000);
+    // Checks every 250 ms but keeps the old time while the whole second is unchanged, so it re-renders once a second.
+    const id = setInterval(() => setNow((prev) => (left(Date.now()) === left(prev) ? prev : Date.now())), 250);
     return () => clearInterval(id);
   }, [until]);
   return until === null ? null : Math.max(0, Math.ceil((until - now) / 1000));
@@ -100,79 +103,59 @@ export function ProgressRing({ size, stroke, value, waitUntil, className }: Ring
   );
 }
 
-function Chip({ item }: { item: TrailItem }) {
-  const { t } = useTranslation();
-  return (
-    <span
-      className={cn(
-        'fs-chip inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium',
-        item.source === 'MISSING' && 'text-muted-foreground line-through',
-      )}
-      title={t(`exp.stage.source.${item.source}`)}
-    >
-      {item.source === 'NET' && <CloudDownload className="size-3 text-primary" aria-hidden />}
-      {item.source === 'TICKER' && <TriangleAlert className="size-3 text-warn" aria-hidden />}
-      {item.source === 'STORED' && <Check className="size-3 text-muted-foreground" aria-hidden />}
-      {item.symbol}
-    </span>
-  );
-}
-
-/** The fetch in progress: aurora behind glass, the ring, the current ticker and a trail of the ones done. */
+/** The fetch in progress: aurora behind glass, a compact ring and status, the showcase playing each series fetched,
+ * with the ones fetched queueing beside it. */
 export function FetchStage({ status, onCancel }: { status: Loading; onCancel: () => void }) {
   const { t } = useTranslation();
   const seconds = useCountdown(status.waitUntil);
   const waiting = seconds !== null && seconds > 0;
   return (
-    <section className="fs-stage px-6 py-10 sm:py-14" aria-labelledby="fs-title" data-testid="exp-stage">
+    <section className="fs-stage px-2.5 py-8 sm:px-6 sm:py-10" aria-labelledby="fs-title" data-testid="exp-stage">
       <div className="fs-blob fs-blob-a" aria-hidden />
       <div className="fs-blob fs-blob-b" aria-hidden />
       <div className="fs-blob fs-blob-c" aria-hidden />
       <div className="fs-glass" aria-hidden />
 
       <div className="flex flex-col items-center text-center">
-        <p id="fs-title" className="text-sm font-medium text-muted-foreground">
-          {t('exp.stage.title')}
-        </p>
-        <div className="relative mt-6">
-          <ProgressRing
-            key={status.waitUntil ?? 'run'}
-            size={196}
-            stroke={10}
-            value={status.done / status.total}
-            waitUntil={waiting ? status.waitUntil : null}
-          />
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="num text-5xl font-semibold tracking-tight tabular-nums" data-unmasked>
+        <div className="flex w-full items-center gap-4 text-left">
+          <div className="relative shrink-0">
+            <ProgressRing
+              key={status.waitUntil ?? 'run'}
+              size={72}
+              stroke={6}
+              value={status.done / status.total}
+              waitUntil={waiting ? status.waitUntil : null}
+            />
+            <span
+              className="num absolute inset-0 flex items-center justify-center text-base font-semibold tabular-nums"
+              data-unmasked
+            >
               {status.done}
-              <span className="text-xl font-medium text-muted-foreground">/{status.total}</span>
+              <span className="text-[0.7rem] font-medium text-muted-foreground">/{status.total}</span>
             </span>
-            <span className="mt-1 text-xs text-muted-foreground">{t('exp.stage.done')}</span>
+          </div>
+          <div className="min-w-0 flex-1" aria-live="polite" data-testid="exp-progress">
+            <p id="fs-title" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {t('exp.stage.title')}
+            </p>
+            <p key={status.current} className="fs-rise truncate text-lg font-semibold">
+              {t('exp.stage.fetching', { symbol: status.current })}
+            </p>
+            <p
+              key={waiting ? 'wait' : 'go'}
+              className={cn('fs-rise text-sm', waiting ? 'text-foreground/80' : 'text-muted-foreground')}
+            >
+              {waiting ? t('exp.waiting', { s: seconds }) : t('exp.stage.hint')}
+            </p>
+            <span className="sr-only">
+              {t('exp.progress', { done: status.done, total: status.total, symbol: status.current })}
+            </span>
           </div>
         </div>
 
-        <div className="mt-6 h-14" aria-live="polite" data-testid="exp-progress">
-          <p key={status.current} className="fs-rise text-lg font-semibold">
-            {t('exp.stage.fetching', { symbol: status.current })}
-          </p>
-          <p
-            key={waiting ? 'wait' : 'go'}
-            className={cn('fs-rise mt-1 text-sm', waiting ? 'text-foreground/80' : 'text-muted-foreground')}
-          >
-            {waiting ? t('exp.waiting', { s: seconds }) : t('exp.stage.hint')}
-          </p>
-          <span className="sr-only">
-            {t('exp.progress', { done: status.done, total: status.total, symbol: status.current })}
-          </span>
+        <div className="mt-6 flex w-full justify-center">
+          <PriceShowcase trail={status.trail} />
         </div>
-
-        {status.trail.length > 0 && (
-          <div className="fs-trail mt-4 flex max-w-full justify-end gap-1.5 overflow-hidden" aria-hidden>
-            {status.trail.map((item) => (
-              <Chip key={item.symbol} item={item} />
-            ))}
-          </div>
-        )}
 
         <button
           type="button"

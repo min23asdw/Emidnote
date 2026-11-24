@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, RouterProvider } from 'react-router';
 import { Layout } from './Layout';
 import { NeedsDocuments } from './NeedsDocuments';
@@ -70,7 +70,22 @@ const router = createBrowserRouter([
   },
 ]);
 
+/**
+ * Dev server only: /dev/showcase plays the price fetch's wait screen on made-up series, outside the vault and the
+ * router. `import.meta.env.DEV` is false in a build, so the bundler drops this import and the page with it.
+ */
+const ShowcasePlayground = import.meta.env.DEV
+  ? lazy(() => import('@/dev/ShowcasePlayground').then((m) => ({ default: m.ShowcasePlayground })))
+  : null;
+
 export function App() {
+  if (ShowcasePlayground && window.location.pathname === '/dev/showcase') {
+    return (
+      <Suspense fallback={null}>
+        <ShowcasePlayground />
+      </Suspense>
+    );
+  }
   return (
     <VaultGate>
       <RouterProvider router={router} />

@@ -24,10 +24,12 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(105deg,
-      transparent 35%,
-      color-mix(in oklch, var(--card) 65%, transparent) 50%,
-      transparent 65%);
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    color-mix(in oklch, var(--card) 65%, transparent) 50%,
+    transparent 65%
+  );
   transform: translateX(-100%);
   animation: ts-sweep 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
@@ -68,7 +70,7 @@
   height: 14px;
 }
 
-.ts-spinner>span {
+.ts-spinner > span {
   position: absolute;
   left: 6.25px;
   top: 0;

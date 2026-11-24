@@ -136,6 +136,30 @@ test('keeps fetching on other pages, with a progress pill that leads back to the
   await expect(pill).toHaveCount(0);
 });
 
+test('while fetching, each series plays on a fixed-height chart and the rest queue beside it', async ({ page }) => {
+  test.setTimeout(60_000);
+  // Slow answers: the first series is on the chart while the next ones are still on their way.
+  await stubTwelveData(page, 1500);
+  await importAndOpen(page);
+  await page.getByTestId('exp-api-key').fill('test-key');
+  await page.getByTestId('exp-consent').check();
+  await page.getByTestId('exp-run').click();
+
+  const showcase = page.getByTestId('exp-showcase');
+  await expect(showcase).toBeVisible();
+  const symbol = page.getByTestId('exp-showcase-symbol');
+  await expect(symbol).toBeVisible({ timeout: 10_000 });
+  await expect(showcase.locator('svg path').first()).toBeAttached();
+  await expect(page.getByTestId('exp-showcase-queue').locator('li').first()).toBeVisible();
+  await expect(page.getByTestId('exp-showcase-tip')).toHaveText(/\d/);
+
+  // The next one goes in after its 7.5 s, and the card keeps its height.
+  const first = await symbol.textContent();
+  const height = (await showcase.boundingBox())!.height;
+  await expect(symbol).not.toHaveText(first!, { timeout: 12_000 });
+  expect((await showcase.boundingBox())!.height).toBe(height);
+});
+
 test('cancelling an update keeps what was fetched and draws from it', async ({ page }) => {
   const asked = await stubTwelveData(page, 300);
   await importAndOpen(page);

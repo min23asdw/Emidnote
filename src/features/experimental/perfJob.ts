@@ -23,6 +23,7 @@ import {
   type BulkWant,
 } from './massive';
 import { chooseBulkFirsts } from './bulkPlan';
+import { sparkOf } from './showcase';
 import { forgetDrawn, getController, setController, setPerfStatus as set, type TrailItem } from './perfJobStore';
 
 export {
@@ -335,21 +336,22 @@ async function bulkPhase(
   }
 }
 
-/** One series into `got`; a ticker the provider doesn't know (delisted, renamed) is valued at own trade prices. */
+/** One series into `got` (its trail item carries the closes for the showcase); a ticker the provider doesn't know
+ * (delisted, renamed) is valued at own trade prices. */
 async function read(
   job: PriceJob,
   fetchRows: () => Promise<WeeklyRows>,
   got: Map<string, WeeklyRows>,
   tickerOnly: ReadonlySet<PriceJob>,
-): Promise<TrailItem['source']> {
+): Promise<TrailItem> {
   try {
     const rows = await fetchRows();
     if (job.primary) got.set(job.symbol, rows);
-    if (tickerOnly.has(job)) return 'TICKER';
-    return job.pending ? 'NET' : 'STORED';
+    const source = tickerOnly.has(job) ? 'TICKER' : job.pending ? 'NET' : 'STORED';
+    return { symbol: job.symbol, source, spark: sparkOf(rows) };
   } catch (e) {
     if (!(e instanceof PriceError && e.kind === 'NOT_FOUND')) throw e;
-    return 'MISSING';
+    return { symbol: job.symbol, source: 'MISSING' };
   }
 }
 
@@ -420,7 +422,7 @@ export async function startPerfJob(
       const twelve = async (list: readonly PriceJob[]) => {
         for (const job of list) {
           view.show(job.symbol);
-          view.finish({ symbol: job.symbol, source: await read(job, () => closes(job, view), got, tickerOnly) });
+          view.finish(await read(job, () => closes(job, view), got, tickerOnly));
           redraw?.request();
         }
       };

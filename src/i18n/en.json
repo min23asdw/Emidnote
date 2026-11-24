@@ -1344,6 +1344,11 @@
       "fetching": "Fetching {{symbol}}",
       "hint": "Weekly closes, stored on this device as they arrive",
       "background": "You can leave this page; fetching continues in the background",
+      "showcase": {
+        "first": "Waiting for the first price…",
+        "since": "Weekly closes since your first trade",
+        "queue": "Up next · {{n}} waiting"
+      },
       "source": {
         "NET": "from Twelve Data",
         "STORED": "already on this device",
