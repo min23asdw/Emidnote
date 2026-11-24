@@ -155,7 +155,7 @@ function ShowcaseChart({ values, drawMs, unit }: ChartProps) {
       </div>
       {/* A fixed height on a phone, the card's fixed height from md up: a steep series rescales the line, never the
           page (user feedback: the screen grew taller on a stock that shot up). */}
-      <div className="relative mt-4 mr-2 h-60 shrink-0 md:mr-0 md:h-auto md:min-h-0 md:flex-1">
+      <div className="relative mt-4 mr-2 h-50 shrink-0 md:mr-0 md:h-auto md:min-h-0 md:flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden>
           <defs>
             <linearGradient id={`${id}-fill`} x1="0" y1="0" x2="0" y2="1">

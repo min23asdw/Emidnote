@@ -49,9 +49,17 @@ function maskOption(option: ChartOption): ChartOption {
     ...o,
     ...(o['xAxis'] ? { xAxis: axes('xAxis') } : {}),
     ...(o['yAxis'] ? { yAxis: axes('yAxis') } : {}),
-    ...(tooltip && !tooltip['formatter'] ? { tooltip: { ...tooltip, valueFormatter: (v: unknown) => maskMoney(v) } } : {}),
+    ...(tooltip && !tooltip['formatter']
+      ? { tooltip: { ...tooltip, valueFormatter: (v: unknown) => maskMoney(v) } }
+      : {}),
     ...(o['visualMap']
-      ? { visualMap: list(o['visualMap']).map((v) => ({ ...v, formatter: (v: unknown) => maskAxis(v), text: undefined })) }
+      ? {
+          visualMap: list(o['visualMap']).map((v) => ({
+            ...v,
+            formatter: (v: unknown) => maskAxis(v),
+            text: undefined,
+          })),
+        }
       : {}),
     series: list(o['series']).map((s) => {
       const label = s['label'] as Obj | undefined;
@@ -69,7 +77,15 @@ function maskOption(option: ChartOption): ChartOption {
         ...s,
         ...masked,
         ...(markLine
-          ? { markLine: { ...markLine, label: { ...(markLine['label'] as Obj | undefined), formatter: (p: { value?: unknown }) => maskAxis(p.value) } } }
+          ? {
+              markLine: {
+                ...markLine,
+                label: {
+                  ...(markLine['label'] as Obj | undefined),
+                  formatter: (p: { value?: unknown }) => maskAxis(p.value),
+                },
+              },
+            }
           : {}),
       };
     }),
@@ -96,7 +112,13 @@ function touchTooltip(option: ChartOption, dom: () => HTMLElement | null): Chart
     size: { contentSize: [number, number] },
   ) => {
     const r = dom()?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    return touchTooltipPosition(point, size.contentSize, r, { width: innerWidth, height: innerHeight });
+    // Not `innerWidth`: on mobile Chrome it grows with any content that sticks out past the screen, so a tooltip
+    // clamped to it can itself stick out and widen the page further (user feedback: the page scrolled sideways).
+    // The root's clientWidth is the screen width the page was laid out for and does not grow.
+    return touchTooltipPosition(point, size.contentSize, r, {
+      width: document.documentElement.clientWidth || innerWidth,
+      height: innerHeight,
+    });
   };
   // Empty rows dropped — but not in mask mode, where which rows are empty is itself something the mask hides.
   const valueFormatter = tooltip['valueFormatter'];
@@ -116,6 +138,8 @@ function touchTooltip(option: ChartOption, dom: () => HTMLElement | null): Chart
       confine: false,
       position,
       padding: [6, 8],
+      // A tooltip wider than the screen wraps instead of running off it.
+      extraCssText: `${(tooltip['extraCssText'] as string | undefined) ?? ''};max-width:calc(100vw - 16px);white-space:normal;`,
       textStyle: { ...(tooltip['textStyle'] as Obj | undefined), fontSize: 11 },
     },
   } as ChartOption;

@@ -94,6 +94,12 @@
     font-size: 15px;
     line-height: 1.6; /* Thai needs taller lines */
   }
+  /* Nothing (a chart tooltip floating past the edge, a wide widget) may make the whole page scroll sideways.
+     `clip`, not `hidden`: it creates no scroll container, so the sticky header keeps working. Wide content that
+     should scroll (tables, the tab bar) has its own overflow-x: auto. */
+  body {
+    overflow-x: clip;
+  }
   .num {
     font-variant-numeric: tabular-nums;
   }
