@@ -10,6 +10,7 @@ import { formatDate } from '@/lib/formatDate';
 import { clearPriceCache, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
 import { readMassiveKey, writeMassiveKey } from './massive';
 import { countPrices } from './priceStore';
+import { releaseAutoUpdate } from './autoUpdate';
 import { resetPerfJob, startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
 
 interface PriceSourceCardProps {
@@ -53,6 +54,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale, onSetti
     writeApiKey(apiKey);
     writeMassiveKey(massiveKey);
     setOpen(false);
+    releaseAutoUpdate();
     if (ledger) void startPerfJob(ledger, apiKey.trim(), today);
   };
 

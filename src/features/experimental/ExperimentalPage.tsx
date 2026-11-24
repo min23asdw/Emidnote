@@ -12,7 +12,7 @@ import { readColorStore } from '@/features/colors/colorStore';
 import { resolveColors } from '@/features/colors/tickerColors';
 import { readApiKey, readConsent, TWELVE_DATA_ORIGIN } from './twelveData';
 import { readMassiveKey } from './massive';
-import { shouldAutoUpdate } from './autoUpdate';
+import { autoUpdateHeld, holdAutoUpdate, shouldAutoUpdate } from './autoUpdate';
 import { usePerfLedger } from './usePerformance';
 import { cancelPerfJob, lastDrawn, markPerfSeen, perfJobStatus, startPerfJob, usePerfJob } from './perfJob';
 import { FetchStage } from './FetchStage';
@@ -59,7 +59,13 @@ export function ExperimentalPage() {
   const autoRan = useRef(false);
   const maybeAutoUpdate = useCallback(() => {
     const keys = { twelveKey: readApiKey(), massiveKey: readMassiveKey(), consent: readConsent() };
-    if (sample || autoRan.current || !ledger?.trades.length || !shouldAutoUpdate(perfJobStatus(), keys)) return;
+    if (
+      sample ||
+      autoRan.current ||
+      !ledger?.trades.length ||
+      !shouldAutoUpdate(perfJobStatus(), keys, autoUpdateHeld())
+    )
+      return;
     autoRan.current = true;
     void startPerfJob(ledger, keys.twelveKey.trim(), today);
   }, [ledger, today, sample]);
@@ -69,6 +75,7 @@ export function ExperimentalPage() {
   // Every series is stored as it arrives: a cancelled update falls back to the charts drawn from the store (user
   // feedback: cancelling looked like it threw away everything fetched before).
   const cancel = () => {
+    holdAutoUpdate();
     cancelPerfJob();
     if (ledger?.trades.length) void startPerfJob(ledger, '', today, { storedOnly: true });
   };
