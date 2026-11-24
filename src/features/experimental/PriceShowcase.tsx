@@ -29,9 +29,16 @@ const TIP_EDGE = 12;
 const easeInOut = (t: number) => (1 - Math.cos(Math.PI * t)) / 2;
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-function fmtPrice(v: number): string {
-  return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: v < 10 ? 3 : 2 });
+/** Decimals for a whole series, fixed by its highest close: a per-value choice flipped 1.65 → 1.147 as the price
+ * crossed 10, the price changed width and the change pill beside it jumped (user feedback). */
+function decimalsFor(values: readonly number[]): number {
+  return Math.max(...values) < 10 ? 3 : 2;
 }
+function fmtPrice(v: number, decimals: number): string {
+  return v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+/** The longer of two labels: the invisible text that sizes a slot so it never resizes while the numbers count. */
+const longer = (a: string, b: string) => (b.length > a.length ? b : a);
 function fmtChange(c: number): string {
   return `${c >= 0 ? '+' : '−'}${Math.abs(c * 100).toFixed(2)}%`;
 }
@@ -82,13 +89,26 @@ function ShowcaseChart({ values, drawMs, unit }: ChartProps) {
     return { y, line, area: `${line}L${W},${H}L0,${H}Z`, base: y(values[0]!) };
   }, [values]);
 
+  /** One decimal count for the series, and the widest price and change it can show: the header never goes past the
+   * series' own min and max, so sizing to those keeps the price and the pill still (tabular digits are equal width). */
+  const fmt = useMemo(() => {
+    const decimals = decimalsFor(values);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    return {
+      decimals,
+      widestPrice: fmtPrice(max, decimals),
+      widestChange: longer(fmtChange(changeFrom(values, min)), fmtChange(changeFrom(values, max))),
+    };
+  }, [values]);
+
   useEffect(() => {
     const n = values.length - 1;
     const last = values[n]!;
     /** The big price and its change: they glide behind the tip (the bubble carries the exact price). */
     const head = (v: number) => {
       const c = changeFrom(values, v);
-      if (price.current) price.current.textContent = fmtPrice(v);
+      if (price.current) price.current.textContent = fmtPrice(v, fmt.decimals);
       if (change.current) {
         change.current.textContent = fmtChange(c);
         change.current.dataset.dir = c >= 0 ? 'up' : 'down';
@@ -116,7 +136,7 @@ function ShowcaseChart({ values, drawMs, unit }: ChartProps) {
         el.style.left = `${p * 100}%`;
         el.style.top = `${top}%`;
       }
-      if (tipText.current) tipText.current.textContent = fmtPrice(v);
+      if (tipText.current) tipText.current.textContent = fmtPrice(v, fmt.decimals);
       return v;
     };
     if (reducedMotion()) {
@@ -142,16 +162,24 @@ function ShowcaseChart({ values, drawMs, unit }: ChartProps) {
     head(shown);
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [values, drawMs, geo]);
+  }, [values, drawMs, geo, fmt]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-baseline gap-3 whitespace-nowrap">
         <span className="text-4xl font-semibold tracking-tight tabular-nums sm:text-6xl">
-          <span ref={price} />
+          {/* The live number over an invisible copy of the widest one: the slot keeps that width, so the unit and the
+              pill after it stay put while the digits count. */}
+          <span className="inline-grid">
+            <span className="invisible col-start-1 row-start-1">{fmt.widestPrice}</span>
+            <span ref={price} className="col-start-1 row-start-1" />
+          </span>
           {unit && <span className="ml-1 text-xl font-medium text-muted-foreground sm:text-3xl">{unit}</span>}
         </span>
-        <span ref={change} className="fs-show-change rounded-full px-2.5 py-0.5 text-base font-semibold tabular-nums" />
+        <span className="fs-show-change inline-grid rounded-full px-2.5 py-0.5 text-center text-base font-semibold tabular-nums">
+          <span className="invisible col-start-1 row-start-1">{fmt.widestChange}</span>
+          <span ref={change} className="col-start-1 row-start-1" />
+        </span>
       </div>
       {/* A fixed height on a phone, the card's fixed height from md up: a steep series rescales the line, never the
           page (user feedback: the screen grew taller on a stock that shot up). */}
