@@ -16,6 +16,7 @@ import {
 } from '@/features/dashboard/fmt';
 import { colorOf, topAndBottom } from '@/features/dashboard/widgets/types';
 import { TIMING_WEEKS, type PerfAnalytics } from '@/domain/perfAnalytics';
+import { mondayOf } from '@/domain/performance';
 import { BENCH_COLOR, lineSeries, timeAxis, type ChartProps } from './PerfCharts';
 
 /**
@@ -193,6 +194,23 @@ export function DrawdownChart({ a, r, theme, locale, phone }: InsightProps) {
   );
 }
 
+type PathTrade = PerfAnalytics['paths'][number]['trades'][number];
+
+/** Each trade filed under the week closest to its date, so hovering a week shows the trades made in it. */
+function tradesByWeek(trades: PathTrade[], weeks: string[]): Map<number, PathTrade[]> {
+  // Weeks are Mondays: a trade belongs to the Monday of its own week, as the performance maths files it.
+  const index = new Map(weeks.map((w, i) => [w, i]));
+  const out = new Map<number, PathTrade[]>();
+  for (const x of trades) {
+    const i = index.get(mondayOf(x.date));
+    if (i !== undefined) out.set(i, [...(out.get(i) ?? []), x]);
+  }
+  return out;
+}
+
+const dotMarker = (color: string) =>
+  `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:6px"></span>`;
+
 /** One ticker's weekly price (today's share terms) with every own buy and sale on it. */
 export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightProps) {
   const { t } = useTranslation();
@@ -210,12 +228,28 @@ export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightP
           amount: x.amountTHB,
         }));
     const color = colorOf(colors, theme, path.symbol);
+    const byWeek = tradesByWeek(path.trades, r.weeks);
     return {
       tooltip: {
         ...tooltipStyle(theme),
-        trigger: 'item',
-        formatter: (p: { seriesName: string; value: [string, number]; data: { amount?: number } }) =>
-          `${p.seriesName} · ${p.value[0]}<br/>$${money(p.value[1], locale)}${p.data.amount ? ` · ฿${money(p.data.amount, locale, 0)}` : ''}`,
+        trigger: 'axis',
+        axisPointer: { type: 'line', snap: true },
+        formatter: (ps: { seriesIndex: number; dataIndex: number; marker: string }[]) => {
+          const line = ps.find((p) => p.seriesIndex === 0);
+          if (!line) return '';
+          const i = line.dataIndex;
+          const close = path.close[i];
+          const avg = path.avgCost[i];
+          const head = `<b>${r.weeks[i]}</b><br/>${line.marker}${t('exp.path.price')} $${close == null ? '–' : money(close, locale)}`;
+          const vs = avg == null || close == null ? '' : ` · ${t('exp.path.vsCost')} ${pct(close / avg - 1, locale)}`;
+          const cost =
+            avg == null ? [] : [`${dotMarker(theme.accent)}${t('exp.path.avgCost')} $${money(avg, locale)}${vs}`];
+          const rows = (byWeek.get(i) ?? []).map((x) => {
+            const buy = x.type === 'BUY';
+            return `${dotMarker(buy ? theme.positive : theme.negative)}${t(buy ? 'exp.path.buy' : 'exp.path.sell')} · ${x.date} · $${money(x.price, locale)} · ฿${money(x.amountTHB, locale, 0)}`;
+          });
+          return [head, ...cost, ...rows].join('<br/>');
+        },
       },
       legend: { top: 0, textStyle: { color: theme.fg } },
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
@@ -226,15 +260,27 @@ export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightP
           areaStyle: { color, opacity: 0.08 },
           lineStyle: { color, width: 2 },
         }),
+        // Steps at each trade: the price above this line is a paper gain, below it a paper loss.
+        lineSeries(t('exp.path.avgCost'), path.avgCost, r.weeks, theme.accent, {
+          step: 'end',
+          lineStyle: { color: theme.accent, width: 1.5, type: 'dashed' },
+          tooltip: { show: false },
+        }),
         {
           name: t('exp.path.buy'),
           type: 'scatter',
+          // Out of the axis tooltip: ECharts keeps only the series nearest the cursor, so a dot nearer than the
+          // weekly point dropped the price line and the tooltip blinked. The formatter lists the week's trades itself.
+          tooltip: { show: false },
           data: dot('BUY'),
           itemStyle: { color: theme.positive, borderColor: theme.card, borderWidth: 1.5 },
         },
         {
           name: t('exp.path.sell'),
           type: 'scatter',
+          // Out of the axis tooltip: ECharts keeps only the series nearest the cursor, so a dot nearer than the
+          // weekly point dropped the price line and the tooltip blinked. The formatter lists the week's trades itself.
+          tooltip: { show: false },
           data: dot('SEL'),
           symbol: 'diamond',
           itemStyle: { color: theme.negative, borderColor: theme.card, borderWidth: 1.5 },

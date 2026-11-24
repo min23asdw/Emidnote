@@ -29,6 +29,7 @@ const result = (over: Partial<PerfResult> & Pick<PerfResult, 'weeks' | 'twr'>): 
   fx: over.weeks.map(() => 1),
   market: {},
   netFlow: {},
+  gainBySymbol: {},
   concentration: { top1: [], top5: [], leader: [], count: [] },
   ...over,
 });

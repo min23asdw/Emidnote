@@ -1446,13 +1446,27 @@
     },
     "path": {
       "title": "{{symbol}} price and your trades",
-      "info": "Weekly closes (USD), split-adjusted. Green dots = buys, red diamonds = sales, sized by amount, at the prices you got. Pick a ticker above.",
+      "info": "Weekly closes (USD), split-adjusted. Green dots = buys, red diamonds = sales, sized by amount, at the prices you got. The dashed orange line is your average cost per share (USD), moving with each buy: price above it is a paper gain, below it a paper loss (before FX). Pick a ticker above.",
       "price": "Weekly close",
       "buy": "Buy",
       "sell": "Sale",
       "side": "Side",
       "priceUsd": "Price (USD)",
-      "pick": "Pick a ticker"
+      "pick": "Pick a ticker",
+      "avgCost": "Average cost",
+      "vsCost": "vs cost"
+    },
+    "gain": {
+      "title": "Gain per ticker over time",
+      "info": "Each week, how much each ticker has made you in baht = value held that week + sale proceeds − money spent so far, FX included. Above zero is a gain, below a loss. Shows the {{n}} tickers with the largest gain or loss now; the last week matches “Who moved the portfolio”."
+    },
+    "capital": {
+      "title": "Money in vs money back, per ticker",
+      "info": "Grey bar: everything spent buying the ticker (baht). Paired bar: sale proceeds, then what is still held is worth now. When the paired bar is longer, the ticker made money. Shows the {{n}} tickers you put the most into; holdings without a market price are left out.",
+      "bought": "Bought",
+      "proceeds": "Sale proceeds",
+      "now": "Worth now",
+      "gain": "Gain/loss"
     },
     "contrib": {
       "title": "Who moved the portfolio (market prices)",
@@ -1463,6 +1477,28 @@
       "proceeds": "Received when sold",
       "worth": "Worth today if kept",
       "info": "Sold tickers: today's value of the shares sold (split-adjusted) minus what the sales brought in. Amber = sold too early, green = good sale. Ignores what the money did next."
+    },
+    "flows": {
+      "title": "Money in and out by month",
+      "info": "Upper bar: money spent buying that month (baht). Lower bar: sale proceeds. The line is the portfolio value at month end (right axis). It shows whether the portfolio grew from steady saving or from prices rising. Baht amounts come from the documents; without them, USD x that week's rate.",
+      "in": "Bought",
+      "out": "Sale proceeds",
+      "value": "Value at month end"
+    },
+    "rolling": {
+      "title": "Rolling 12-month return vs QQQ",
+      "info": "For each week, the return over the previous 52 weeks (baht) = (1 + cumulative return now) / (1 + cumulative return 52 weeks ago) - 1, for the portfolio and for QQQ, SPY and GLD. The portfolio line above an index line means you beat it over the past year. Starts once there is a full year of data.",
+      "portfolio": "Portfolio",
+      "empty": "Needs at least a year of holdings."
+    },
+    "sales": {
+      "title": "Outcome of each sale",
+      "info": "One dot per sale. Across: days held (average weighted by the shares sold). Up: return on the shares sold (USD) = proceeds / cost - 1. Lots are matched first in, first out (FIFO), adjusted for splits. Dot size follows the sale amount; green is a gain, red a loss.",
+      "empty": "No sales yet.",
+      "badge": "{{n}} of sales made money, median {{d}} days held",
+      "days": "Days held",
+      "ret": "Return",
+      "amount": "Sale amount (THB)"
     },
     "timing": {
       "title": "Buy timing: the next quarter vs QQQ",

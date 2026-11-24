@@ -9,6 +9,8 @@ import { EquityChart, StackChart, TwrChart, type ChartProps } from './PerfCharts
 import { ChaseChart, CorrelationChart, RiskReturnChart } from './PerfRisk';
 import { FxSplitChart } from './FxSplitChart';
 import { ConcentrationChart, MonthlyGridChart } from './PerfMore';
+import { MonthlyFlowsChart, RollingChart, SalesChart } from './PerfFlows';
+import { CapitalChart, GainByTickerChart } from './PerfHoldings';
 import {
   BetaChart,
   ContributionChart,
@@ -41,6 +43,7 @@ const TILES: readonly ExpTile[] = [
   { id: 'exp-twr', w: 6, title: 'exp.twr.title', Chart: TwrChart },
   { id: 'exp-equity', w: 6, title: 'exp.equity.title', Chart: EquityChart },
   { id: 'exp-stack', w: 12, title: 'exp.stack.title', Chart: StackChart },
+  { id: 'exp-gain', w: 12, title: 'exp.gain.title', Chart: GainByTickerChart },
   { id: 'exp-grid', w: 12, title: 'exp.grid.title', Analytics: MonthlyGridChart, skeleton: 'heatmap' },
   { id: 'exp-yearly', w: 6, title: 'exp.yearly.title', Analytics: YearlyChart, skeleton: 'bars' },
   { id: 'exp-fxsplit', w: 6, title: 'exp.fxSplit.title', Analytics: FxSplitChart, skeleton: 'bars' },
@@ -50,6 +53,10 @@ const TILES: readonly ExpTile[] = [
   { id: 'exp-path', w: 12, title: 'layout.tiles.expPath', Analytics: TickerPathChart, skeleton: 'line' },
   { id: 'exp-contrib', w: 6, title: 'exp.contrib.title', Analytics: ContributionChart, skeleton: 'bars' },
   { id: 'exp-hindsight', w: 6, title: 'exp.hind.title', Analytics: HindsightChart, skeleton: 'bars' },
+  { id: 'exp-capital', w: 12, title: 'exp.capital.title', Analytics: CapitalChart, skeleton: 'bars' },
+  { id: 'exp-flows', w: 12, title: 'exp.flows.title', Analytics: MonthlyFlowsChart, skeleton: 'bars' },
+  { id: 'exp-rolling', w: 12, title: 'exp.rolling.title', Chart: RollingChart },
+  { id: 'exp-sales', w: 12, title: 'exp.sales.title', Analytics: SalesChart, skeleton: 'scatter' },
   { id: 'exp-timing', w: 12, title: 'exp.timing.title', Analytics: TimingChart, skeleton: 'bars' },
   { id: 'exp-corr', w: 6, title: 'exp.corr.title', Analytics: CorrelationChart, skeleton: 'heatmap' },
   { id: 'exp-chase', w: 6, title: 'exp.chase.title', Analytics: ChaseChart, skeleton: 'scatter' },

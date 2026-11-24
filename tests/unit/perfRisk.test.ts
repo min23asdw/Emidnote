@@ -25,6 +25,7 @@ const path = (
   close,
   trades,
   heldNow,
+  avgCost: close.map(() => null),
 });
 
 describe('weeklyReturns / pearson', () => {

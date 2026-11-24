@@ -1,6 +1,7 @@
-import { mondayOf, weeklyPerformance, type PerfResult, type PerfSplit, type PerfTrade } from '@/domain/performance';
+import { mondayOf, type PerfResult, type PerfTrade } from '@/domain/performance';
 import type { ISODate } from '@/domain/types';
-import { perfAnalytics, type PerfAnalytics } from '@/domain/perfAnalytics';
+import { BENCHMARKS, FX_SYMBOL, type PerfLedger } from './perfCompute';
+import { drawAsync, previewAsync } from './perfClient';
 import {
   exchangeParam,
   PER_MINUTE,
@@ -43,18 +44,12 @@ export {
  * is on other pages (a pill in the layout shows its progress) and its result is there when they come back.
  */
 
-/** Benchmarks: Nasdaq-100, S&P 500 and gold (GLD tracks the gold price in USD). */
-export const BENCHMARKS = ['QQQ', 'SPY', 'GLD'] as const;
-export const FX_SYMBOL = 'USD/THB';
 /** How many finished symbols the progress view keeps for its chip trail. */
 const TRAIL = 14;
 /** Fewest ms between preview redraws: a grouped Massive week lands many tickers at once. */
 export const PREVIEW_EVERY_MS = 1500;
 
-export interface PerfLedger {
-  trades: PerfTrade[];
-  splits: PerfSplit[];
-}
+export { BENCHMARKS, draw, FX_SYMBOL, type PerfLedger } from './perfCompute';
 
 /**
  * Each ticker's last needed day: today while any is held, else its last trade (prices after that never matter).
@@ -101,8 +96,6 @@ export function exchangesOf(trades: readonly PerfTrade[]): Map<string, (string |
   }
   return out;
 }
-
-const toMap = (rows: WeeklyRows) => new Map(rows.map(([d, c]) => [mondayOf(d), c]));
 
 interface PriceJob {
   symbol: string;
@@ -420,10 +413,14 @@ export async function startPerfJob(
       const twelveOnly = pending.filter((j) => !bulked(j));
       const view = progressView(mine, bulkCalls + twelveOnly.length);
       // Charts from the first click: what the store holds (or own trade prices alone), redrawn as series arrive.
-      view.preview(performanceOf(ledger, symbols, got, today));
-      redraw = throttled(() => {
-        if (mine()) view.preview(performanceOf(ledger, symbols, got, today));
-      }, PREVIEW_EVERY_MS);
+      const showPreview = async () => {
+        // Off the main thread; null = a newer draw replaced this one. A failed preview is skipped: the final draw
+        // below computes again and reports its own error.
+        const drawn = await previewAsync(ledger, symbols, got, today).catch(() => null);
+        if (drawn && mine()) view.preview(drawn.result);
+      };
+      await showPreview();
+      redraw = throttled(() => void showPreview(), PREVIEW_EVERY_MS);
       const twelve = async (list: readonly PriceJob[]) => {
         for (const job of list) {
           view.show(job.symbol);
@@ -461,17 +458,30 @@ export async function startPerfJob(
   }
   redraw?.stop();
   if (!mine()) return;
-  setController(null);
   if (storedOnly && got.size === 0) {
+    setController(null);
     // Nothing stored for these trades: an older ledger's charts must not stay up.
     forgetDrawn();
     set({ kind: 'idle' });
     return;
   }
   const left = storedOnly ? (ahead?.pending ?? 0) : 0;
+  // The job stays current while the worker draws, so a cancel or a newer job still wins.
+  let drawn: Awaited<ReturnType<typeof drawAsync>>;
+  try {
+    drawn = await drawAsync(ledger, symbols, got, today);
+  } catch (e) {
+    if (!mine()) return;
+    setController(null);
+    set({ kind: 'error', error: 'UNKNOWN', message: e instanceof Error ? e.message : String(e) });
+    return;
+  }
+  // null: replaced by a newer draw. Not mine: cancelled or superseded meanwhile.
+  if (!drawn || !mine()) return;
+  setController(null);
   set({
     kind: 'ready',
-    ...draw(ledger, symbols, got, today),
+    ...drawn,
     requests,
     seen: storedOnly,
     fromStore: storedOnly,
@@ -480,35 +490,5 @@ export async function startPerfJob(
     etaMin: left ? (ahead?.eta ?? 0) : 0,
     bulkError,
     tickerOnly: [...new Set([...tickerOnly].map((j) => j.symbol))].sort(),
-  });
-}
-
-/** Performance and analytics from the series in hand. */
-export function draw(
-  ledger: PerfLedger,
-  symbols: string[],
-  got: ReadonlyMap<string, WeeklyRows>,
-  today: ISODate,
-): { result: PerfResult | null; analytics: PerfAnalytics | null } {
-  const result = performanceOf(ledger, symbols, got, today);
-  const analytics = result ? perfAnalytics({ trades: ledger.trades, splits: ledger.splits, result }) : null;
-  return { result, analytics };
-}
-
-/** Weekly performance alone (the preview while fetching); a series not in hand is valued at own trade prices. */
-function performanceOf(
-  ledger: PerfLedger,
-  symbols: string[],
-  got: ReadonlyMap<string, WeeklyRows>,
-  today: ISODate,
-): PerfResult | null {
-  const fx = got.get(FX_SYMBOL);
-  return weeklyPerformance({
-    trades: ledger.trades,
-    splits: ledger.splits,
-    prices: new Map(symbols.filter((s) => got.has(s)).map((s) => [s, toMap(got.get(s)!)])),
-    fx: fx ? toMap(fx) : null,
-    benchmarks: new Map(BENCHMARKS.filter((s) => got.has(s)).map((s) => [s, toMap(got.get(s)!)])),
-    until: mondayOf(today),
   });
 }

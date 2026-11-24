@@ -70,6 +70,11 @@ export interface PerfResult {
   market: Record<string, (number | null)[]>;
   /** Net THB put into each symbol over the whole period (buys − sale proceeds). */
   netFlow: Record<string, number>;
+  /**
+   * Per symbol, aligned to `weeks`: value held that week + money taken out − money put in so far (THB). Its last week
+   * is the ticker's whole gain at market prices. Only the `top` symbols with the largest gain or loss now.
+   */
+  gainBySymbol: Record<string, number[]>;
   /** Weekly concentration over every held ticker (not the folded stack); null weights in weeks with nothing held. */
   concentration: WeeklyConcentration;
 }
@@ -171,6 +176,7 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
   const ownPrice = new Map<string, number>();
   let ownFx: number | null = null;
   const perSymbol = new Map(symbols.map((s) => [s, weeks.map(() => 0)]));
+  const gain = new Map(symbols.map((s) => [s, weeks.map(() => 0)]));
   const value: number[] = [];
   const invested: number[] = [];
   const twr: number[] = [];
@@ -209,11 +215,13 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
     let total = 0;
     for (const s of symbols) {
       const u = units.get(s) ?? 0;
+      gain.get(s)![i] = -(netFlow[s] ?? 0);
       if (u <= 0) continue;
       const p = market.get(s)![i] ?? ownPrice.get(s) ?? 0;
       if (market.get(s)![i] === null) ownPriceOnly.add(s);
       const v = u * p * fx;
       perSymbol.get(s)![i] = v;
+      gain.get(s)![i] = v - (netFlow[s] ?? 0);
       total += v;
     }
     cumInvested += flow;
@@ -250,8 +258,11 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
     .filter((s) => (units.get(s) ?? 0) > 0)
     .sort((a, b) => perSymbol.get(b)![last]! - perSymbol.get(a)![last]!)
     .slice(0, top);
-  const other = weeks.map((_, i) =>
-    symbols.filter((s) => !named.includes(s)).reduce((t, s) => t + perSymbol.get(s)![i]!, 0),
+  const rest = symbols.filter((s) => !named.includes(s));
+  const other = weeks.map((_, i) => rest.reduce((t, s) => t + perSymbol.get(s)![i]!, 0));
+  // Only the tickers the gain chart draws: one array per symbol traded would double the result for nothing.
+  const gainBySymbol = Object.fromEntries(
+    [...gain].sort((a, b) => Math.abs(b[1][last]!) - Math.abs(a[1][last]!) || a[0].localeCompare(b[0])).slice(0, top),
   );
   const stack = [
     ...named.map((symbol) => ({ symbol, values: perSymbol.get(symbol)! })),
@@ -270,6 +281,7 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
     fx: fxs,
     market: Object.fromEntries(market),
     netFlow,
+    gainBySymbol,
     concentration: weeklyConcentration(perSymbol, weeks.length),
   };
 }

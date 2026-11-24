@@ -1,3 +1,4 @@
+import { monthlyFlows, sellOutcomes, type MonthlyFlows, type SellOutcome } from './perfFlows';
 import type { ISODate } from './types';
 import { mondayOf, type PerfResult, type PerfSplit, type PerfTrade, type WeeklyConcentration } from './performance';
 import { fxSplit, monthlyGrid, portfolioXirr, type FxSplit, type MonthlyGrid } from './perfExtras';
@@ -33,6 +34,19 @@ export interface TickerPath {
   trades: { date: ISODate; type: 'BUY' | 'SEL'; price: number; amountTHB: number }[];
   /** Units still held after every trade (IN / OUT included), in today's share terms. */
   heldNow: boolean;
+  /**
+   * Average cost per share at each week's end (USD, today's share terms); null while nothing is held. Buys and units
+   * moved in add their cost; a sale or move out takes its share of the cost away, so it leaves the average as it was.
+   */
+  avgCost: (number | null)[];
+}
+
+/** Per ticker traded: THB put in, THB taken out, and what is still held is worth now. */
+export interface CapitalRow {
+  symbol: string;
+  bought: number;
+  proceeds: number;
+  valueNow: number;
 }
 
 export interface TimingPoint {
@@ -66,6 +80,12 @@ export interface PerfAnalytics {
   xirr: number | null;
   /** Weekly weight of the largest holding and the top five. */
   concentration: WeeklyConcentration;
+  /** Money in vs out per ticker, largest buys first (tickers held without a market price left out). */
+  capital: CapitalRow[];
+  /** THB bought and sold per calendar month, with the month-end value. */
+  flows: MonthlyFlows;
+  /** One outcome per sale (FIFO lots, today's share terms), oldest first. */
+  sales: SellOutcome[];
 }
 
 export interface AnalyticsInput {
@@ -190,6 +210,39 @@ function heldNowOf(trades: readonly PerfTrade[], splits: readonly PerfSplit[], s
   return units > UNIT_DUST;
 }
 
+/** Average cost per share week by week (see `TickerPath.avgCost`). */
+function avgCostOf(
+  ownTrades: readonly PerfTrade[],
+  splits: readonly PerfSplit[],
+  symbol: string,
+  weeks: readonly ISODate[],
+): (number | null)[] {
+  const own = [...ownTrades].sort((a, b) => a.date.localeCompare(b.date));
+  const mondays = own.map((t) => mondayOf(t.date));
+  let next = 0;
+  let units = 0;
+  let cost = 0;
+  return weeks.map((w) => {
+    for (; next < own.length && mondays[next]! <= w; next++) {
+      const t = own[next]!;
+      const u = t.units * laterSplits(splits, symbol, t.date);
+      if (t.type === 'BUY' || t.type === 'IN') {
+        units += u;
+        cost += t.units * Math.max(0, t.price);
+      } else if (units > 0) {
+        const left = Math.max(0, units - u);
+        cost *= left / units;
+        units = left;
+      }
+      if (units <= UNIT_DUST) {
+        units = 0;
+        cost = 0;
+      }
+    }
+    return units > 0 ? cost / units : null;
+  });
+}
+
 const fridayOf = (monday: ISODate) => new Date(Date.parse(`${monday}T00:00:00Z`) + 4 * DAY).toISOString().slice(0, 10);
 
 export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): PerfAnalytics {
@@ -209,6 +262,9 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
   const last = r.weeks.length - 1;
 
   const symbols = [...new Set(trades.map((t) => t.symbol))];
+  // Grouped once: per-symbol filters over every trade cost symbols × trades on the main thread.
+  const bySymbol = new Map<string, PerfTrade[]>(symbols.map((s) => [s, []]));
+  for (const t of trades) bySymbol.get(t.symbol)!.push(t);
   const paths: TickerPath[] = symbols
     .filter((s) => r.market[s]?.some((c) => c !== null))
     .map((symbol) => ({
@@ -225,6 +281,7 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
           amountTHB: Math.abs(t.flowTHB ?? t.flowUSD * fxAt(weekOf(t.date) ?? last)),
         })),
       heldNow: heldNowOf(trades, splits, symbol),
+      avgCost: avgCostOf(bySymbol.get(symbol)!, splits, symbol, r.weeks),
     }))
     .sort((a, b) => b.trades.length - a.trades.length || a.symbol.localeCompare(b.symbol));
 
@@ -249,6 +306,18 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
       return now === null ? [] : [{ symbol, gain: now - net }];
     })
     .sort((a, b) => b.gain - a.gain);
+
+  const thbOf = (t: PerfTrade) => Math.abs(t.flowTHB ?? t.flowUSD * fxAt(weekOf(t.date) ?? last));
+  const capital: CapitalRow[] = symbols
+    .flatMap((symbol) => {
+      const own = bySymbol.get(symbol)!;
+      const bought = own.filter((t) => t.type === 'BUY').reduce((s, t) => s + thbOf(t), 0);
+      const valueNow = perSymbolNow(symbol);
+      if (bought <= 0 || valueNow === null) return [];
+      const proceeds = own.filter((t) => t.type === 'SEL').reduce((s, t) => s + thbOf(t), 0);
+      return [{ symbol, bought, proceeds, valueNow }];
+    })
+    .sort((a, b) => b.bought - a.bought || a.symbol.localeCompare(b.symbol));
 
   const hindsight = symbols
     .map((symbol) => {
@@ -306,5 +375,8 @@ export function perfAnalytics({ trades, splits, result: r }: AnalyticsInput): Pe
     fxSplitQuarter: fxSplit(r, 'quarter'),
     xirr: portfolioXirr(trades, r),
     concentration: r.concentration,
+    capital,
+    flows: monthlyFlows(trades, r),
+    sales: sellOutcomes(trades, splits, r),
   };
 }
