@@ -2,6 +2,7 @@
   "name": "emidnote",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "description": "Local-only PWA that turns Dime! confirmation-note PDFs into a structured, tax-ready ledger",
   "engines": {
