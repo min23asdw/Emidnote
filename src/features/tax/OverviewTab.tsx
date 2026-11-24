@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import Decimal from 'decimal.js';
 import { Card, CardTitle } from '@/components/ui/card';
 import { usePrefs } from '@/app/prefs';
-import { marginalCurve, taxTable } from '@/domain/tax/brackets';
+import { deltaTax, marginalCurve, marginalRate, taxTable } from '@/domain/tax/brackets';
 import type { TaxYearResult } from '@/domain/tax/model';
 import { ChartCard } from '@/features/dashboard/ChartCard';
 import { EChart } from '@/features/dashboard/charts/EChart';
@@ -102,6 +102,17 @@ export function ResultCard({ result, gainSection }: { result: TaxYearResult; gai
   );
 }
 
+/** Bracket bands along the chart's x axis; `current` marks the one this year's foreign income lands in. */
+function bracketBands(curve: { extra: string; rate: string }[], foreign: string) {
+  const f = new Decimal(foreign);
+  const bands = curve
+    .slice(0, -1)
+    .map((p, i) => ({ from: Number(p.extra), to: Number(curve[i + 1]!.extra), rate: p.rate }));
+  const at = bands.findIndex((b) => f.lt(b.to));
+  const cur = at === -1 ? bands.length - 1 : at;
+  return bands.map((b, i) => ({ ...b, current: i === cur }));
+}
+
 export function MarginalChart({ result }: { result: TaxYearResult }) {
   const { t } = useTranslation();
   const theme = useChartTheme();
@@ -112,9 +123,19 @@ export function MarginalChart({ result }: { result: TaxYearResult }) {
     () => marginalCurve(result.baseNet, max, taxTable(result.year).table.brackets),
     [result.baseNet, max, result.year],
   );
+  const bands = useMemo(() => bracketBands(curve, foreign), [curve, foreign]);
+  // Where this year sits on the curve: the crosshair's vertical (foreign income) and horizontal (extra tax) meet here.
+  const you = useMemo(() => {
+    const brackets = taxTable(result.year).table.brackets;
+    return {
+      x: Number(foreign),
+      y: Number(deltaTax(result.baseNet, foreign, brackets)),
+      rate: marginalRate(new Decimal(result.baseNet).plus(foreign).toFixed(), brackets),
+    };
+  }, [result.baseNet, result.year, foreign]);
   const option = useMemo(
     () => ({
-      grid: { left: 8, right: 16, top: 16, bottom: 28, containLabel: true },
+      grid: { left: 8, right: 16, top: 24, bottom: 28, containLabel: true },
       tooltip: { ...tooltipStyle(theme), trigger: 'axis' },
       xAxis: { type: 'value', name: t('tax.chart.x'), nameLocation: 'middle', nameGap: 28, ...axisStyle(theme) },
       yAxis: { type: 'value', ...axisStyle(theme) },
@@ -126,25 +147,63 @@ export function MarginalChart({ result }: { result: TaxYearResult }) {
           showSymbol: true,
           lineStyle: { color: theme.accent, width: 2 },
           itemStyle: { color: theme.accent },
-        },
-        ...(new Decimal(foreign).gt(0)
-          ? [
+          // One band per tax bracket, its rate on top; the bracket this year falls in is shaded. A faint dotted line
+          // marks every bracket edge.
+          markArea: {
+            silent: true,
+            data: bands.map((b) => [
               {
-                type: 'line',
-                name: t('tax.chart.you'),
-                data: [],
-                markLine: {
-                  symbol: 'none',
-                  label: { formatter: t('tax.chart.you'), color: theme.fg },
-                  lineStyle: { color: theme.fg, type: 'dashed' },
-                  data: [{ xAxis: Number(foreign) }],
+                xAxis: b.from,
+                itemStyle: { color: b.current ? theme.accent : 'transparent', opacity: b.current ? 0.14 : 0 },
+                label: {
+                  show: true,
+                  position: 'insideTop',
+                  formatter: pct(b.rate, 0),
+                  color: b.current ? theme.fg : theme.muted,
+                  fontWeight: b.current ? 'bold' : 'normal',
                 },
               },
-            ]
-          : []),
+              { xAxis: b.to },
+            ]),
+          },
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            label: { show: false },
+            lineStyle: { color: theme.border, type: 'dotted', width: 1 },
+            data: bands.slice(1).map((b) => ({ xAxis: b.from })),
+          },
+        },
+        {
+          // Crosshair: a vertical line up from this year's foreign income and a horizontal one across from its extra
+          // tax, crossing on the curve, so the reader sees which bracket they are in.
+          type: 'scatter',
+          name: t('tax.chart.you'),
+          data: [[you.x, you.y]],
+          symbolSize: 9,
+          itemStyle: { color: theme.fg },
+          label: {
+            show: true,
+            position: [10, -22],
+            formatter: t('tax.chart.youRate', { pct: pct(you.rate, 0) }),
+            color: theme.fg,
+            fontWeight: 'bold',
+          },
+          tooltip: { show: false },
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            label: { show: false },
+            lineStyle: { color: theme.fg, type: 'dashed', width: 1 },
+            data: [
+              [{ coord: [you.x, 0] }, { coord: [you.x, you.y] }],
+              [{ coord: [0, you.y] }, { coord: [you.x, you.y] }],
+            ],
+          },
+        },
       ],
     }),
-    [curve, theme, t, foreign],
+    [curve, bands, you, theme, t],
   );
   return (
     <ChartCard

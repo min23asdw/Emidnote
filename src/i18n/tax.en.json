@@ -40,10 +40,11 @@
   },
   "chart": {
     "title": "Extra tax by foreign income brought in",
-    "info": "ΔTax(X) = tax(current net income + X) − tax(current net income). Points are bracket edges; the dashed line is this year's foreign income.",
+    "info": "ΔTax(X) = tax(current net income + X) − tax(current net income). Each vertical band is a tax bracket (its rate on top); the shaded band is the one you fall in this year. The dashed vertical and horizontal lines cross where this year sits.",
     "x": "Foreign income brought in (THB)",
     "y": "Extra tax (THB)",
-    "you": "This year"
+    "you": "This year",
+    "youRate": "This year · {{pct}} bracket"
   },
   "flags": {
     "title": "Good to know",
