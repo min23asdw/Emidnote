@@ -15,7 +15,7 @@ import type { WeeklyRows } from './twelveData';
  * Nov 2026. First fetches, USD/THB, the split-adjusted benchmarks and anything it lacks stay on Twelve Data.
  */
 
-const MASSIVE_ORIGIN = 'https://api.massive.com';
+export const MASSIVE_ORIGIN = 'https://api.massive.com';
 export const MASSIVE_PER_MINUTE = 5;
 const KEY_PREF = 'emidnote.experimental.massiveKey';
 /** The free plan reaches back two years; a margin keeps the oldest week inside it. */
@@ -67,7 +67,8 @@ export function closeDays(monday: ISODate, todayNY: ISODate): ISODate[] {
 /** Whether every week from `start` is young enough for the free plan. */
 export const withinPlan = (start: ISODate, todayNY: ISODate): boolean => start >= addDays(todayNY, -MAX_AGE_DAYS);
 
-const slot = perMinuteLimiter(MASSIVE_PER_MINUTE);
+/** Shared by every Massive request (prices and splits), so together they stay inside the free 5 a minute. */
+export const massiveSlot = perMinuteLimiter(MASSIVE_PER_MINUTE);
 
 export interface BulkOptions {
   apiKey: string;
@@ -79,7 +80,7 @@ export interface BulkOptions {
 }
 
 async function grouped(day: ISODate, o: BulkOptions): Promise<Map<string, number>> {
-  await slot(o.signal, o.onWait);
+  await massiveSlot(o.signal, o.onWait);
   o.onRequest?.(day);
   const url = new URL(`/v2/aggs/grouped/locale/us/market/stocks/${day}`, MASSIVE_ORIGIN);
   // Raw closes, like Twelve Data's adjust=none: units carry the splits.

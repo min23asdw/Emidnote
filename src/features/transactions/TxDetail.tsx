@@ -16,6 +16,7 @@ import { FileCard } from '@/features/review/FileCard';
 import { PdfPreview } from '@/features/review/PdfPreview';
 import { RowForm } from '@/features/review/RowForm';
 import { CheckBadge, TypeBadge } from './TxCell';
+import { SplitSection } from './SplitNote';
 
 interface TxDetailProps {
   row: TxRow | null;
@@ -120,6 +121,8 @@ export function TxDetail({ row, doc, locale, getPdfPassword, onClose }: TxDetail
           {field('exchangeMic')}
           {field('check', <CheckBadge row={row} />)}
         </dl>
+
+        <SplitSection row={row} locale={locale} />
 
         <table className="w-full text-sm" data-testid="tx-detail-money">
           <thead className="text-xs text-muted-foreground">

@@ -403,6 +403,26 @@
       "from_one": "From {{count}} purchase",
       "from_other": "From {{count}} purchases",
       "lot": "{{units}} units · {{usd}} × {{fx}} THB/USD"
+    },
+    "split": {
+      "title": "Splits of {{symbol}}",
+      "forward": "{{ratio}} split ({{date}})",
+      "reverse": "{{ratio}} reverse split ({{date}})",
+      "cellHint": "In today's shares ≈ {{price}}, after {{events}}",
+      "adjusted": "In today's shares ≈ {{price}} {{ccy}} a share · {{units}} shares",
+      "after": "After {{events}}.",
+      "note": "The note's price stays; cost and tax use it.",
+      "sourceManual": "entered by you",
+      "sourceMassive": "from Massive",
+      "add": "Record a split of {{symbol}}",
+      "date": "Effective date (first day at the new price)",
+      "from": "Old shares",
+      "to": "Became (shares)",
+      "formHint": "8:1 split: 1 → 8 · 1:60 reverse split: 60 → 1",
+      "invalid": "Enter a date and two different whole share counts.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "remove": "Remove this entry"
     }
   },
   "review": {

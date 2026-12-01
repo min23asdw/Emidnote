@@ -1,0 +1,82 @@
+import { z } from 'zod';
+import type { EmidDB } from '@/db/dexie';
+import type { ISODate } from '@/domain/types';
+import { mergeSplits, splitId, type SplitSource, type StockSplit } from '@/domain/stockSplits';
+
+/** Kept in kv, so backups carry them. */
+export const MANUAL_SPLITS_KEY = 'stockSplits.manual';
+export const FETCHED_SPLITS_KEY = 'stockSplits.fetched';
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ratio = z.number().int().min(1).max(100_000);
+
+export const splitInputSchema = z
+  .object({
+    symbol: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9][A-Z0-9.-]{0,14}$/),
+    date: z.string().regex(ISO),
+    from: ratio,
+    to: ratio,
+  })
+  .refine((s) => s.from !== s.to, { message: 'from and to must differ' });
+
+export type SplitInput = z.input<typeof splitInputSchema>;
+
+export interface FetchedSplits {
+  /** New York day of the last successful fetch. */
+  fetchedOn: ISODate;
+  splits: StockSplit[];
+}
+
+const toSplit = (v: unknown, source: SplitSource): StockSplit | null => {
+  const ok = splitInputSchema.safeParse(v);
+  return ok.success ? { ...ok.data, id: splitId(ok.data), source } : null;
+};
+
+const splitsOf = (v: unknown, source: SplitSource): StockSplit[] =>
+  Array.isArray(v) ? v.map((s) => toSplit(s, source)).filter((s): s is StockSplit => s !== null) : [];
+
+/** The user's entries; malformed rows (kv is untyped, backups can be edited) are dropped. */
+export async function readManualSplits(db: EmidDB): Promise<StockSplit[]> {
+  return splitsOf((await db.kv.get(MANUAL_SPLITS_KEY))?.value, 'manual');
+}
+
+export async function readFetchedSplits(db: EmidDB): Promise<FetchedSplits | null> {
+  const v = (await db.kv.get(FETCHED_SPLITS_KEY))?.value as Partial<FetchedSplits> | undefined;
+  if (!v || typeof v !== 'object' || typeof v.fetchedOn !== 'string' || !ISO.test(v.fetchedOn)) return null;
+  return { fetchedOn: v.fetchedOn, splits: splitsOf(v.splits, 'massive') };
+}
+
+/** Everything to show: the user's entries over the fetched ones. */
+export async function readAllSplits(db: EmidDB): Promise<StockSplit[]> {
+  const [manual, fetched] = await Promise.all([readManualSplits(db), readFetchedSplits(db)]);
+  return mergeSplits(manual, fetched?.splits ?? []);
+}
+
+/** Adds (or replaces, same symbol and day) one entry. Throws a ZodError on invalid input. */
+export async function addManualSplit(db: EmidDB, input: SplitInput): Promise<StockSplit> {
+  const parsed = splitInputSchema.parse(input);
+  const split: StockSplit = { ...parsed, id: splitId(parsed), source: 'manual' };
+  await db.transaction('rw', db.kv, async () => {
+    const kept = (await readManualSplits(db)).filter((s) => !(s.symbol === split.symbol && s.date === split.date));
+    await db.kv.put({ key: MANUAL_SPLITS_KEY, value: [...kept, split].map(stripped) });
+  });
+  return split;
+}
+
+export async function removeManualSplit(db: EmidDB, id: string): Promise<void> {
+  await db.transaction('rw', db.kv, async () => {
+    const kept = (await readManualSplits(db)).filter((s) => s.id !== id);
+    await db.kv.put({ key: MANUAL_SPLITS_KEY, value: kept.map(stripped) });
+  });
+}
+
+export async function writeFetchedSplits(db: EmidDB, value: FetchedSplits): Promise<void> {
+  await db.kv.put({ key: FETCHED_SPLITS_KEY, value: { ...value, splits: value.splits.map(stripped) } });
+}
+
+/** What is stored: id and source are derived on read. */
+const stripped = ({ symbol, date, from, to }: StockSplit) => ({ symbol, date, from, to });

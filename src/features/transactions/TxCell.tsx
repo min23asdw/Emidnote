@@ -7,6 +7,7 @@ import { useShownDec } from '@/app/useShownDec';
 import type { TxType } from '@/domain/types';
 import type { TxColumn } from '@/export/columns';
 import type { RowCheck, TxRow } from '@/export/txRows';
+import { PriceCell } from './SplitNote';
 
 export const TYPE_TONE: Partial<Record<TxType, BadgeTone>> = {
   BUY: 'positive',
@@ -95,6 +96,9 @@ export function TxCell({ row, col, locale }: { row: TxRow; col: TxColumn; locale
       return <TypeCell row={row} />;
     case 'check':
       return <CheckBadge row={row} />;
+    case 'effectivePrice':
+    case 'unitPrice':
+      return <PriceCell row={row} value={v as string} places={col.places} locale={locale} />;
     case 'symbol':
       return (
         <span className={row.excludedReason ? 'font-medium line-through' : 'font-medium'}>

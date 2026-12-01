@@ -17,6 +17,7 @@ import { flowSums } from './filters';
 import { DEFAULT_PREFS, useTablePrefs, type GroupBy } from './tablePrefs';
 import { useTxData } from './useTxData';
 import { useTxTable } from './useTxTable';
+import { StockSplitsProvider, useStockSplitsIndex } from './useStockSplits';
 import { TxTable } from './TxTable';
 import { TxCards } from './TxCards';
 import { FilterPanel } from './FilterPanel';
@@ -98,6 +99,7 @@ function TxList() {
   const phone = useMediaQuery('(max-width: 767px)');
   const [openId, setOpenId] = useState<string | null>(null);
   const prompt = usePasswordPrompt();
+  const splits = useStockSplitsIndex(data?.transactions);
 
   const flow = useMemo(() => flowSums(leaves, 'totalThb'), [leaves]);
   // Rows the excluded toggle lets in, before search and filters.
@@ -170,138 +172,140 @@ function TxList() {
   );
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p
-            className="text-sm text-muted-foreground"
-            data-testid="tx-count"
-            data-rows={leaves.length}
-            aria-busy={searching || undefined}
-          >
-            {t('tx.showing', { shown: leaves.length, total: inScope })}
-            {' · '}
-            <span className="num" data-testid="tx-sum" title={t('tx.flowHint')} data-mask-text>
-              {t('tx.flow', { bought: dec(flow.bought), sold: dec(flow.sold), net: dec(flow.net) })}
-            </span>
-          </p>
-        </div>
-        <ExportMenu all={rows} view={leaves} docs={data.docs} transactions={data.transactions} />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 flex-1 basis-60">
-          <span className="sr-only">{t('tx.search')}</span>
-          <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" aria-hidden />
-          <input
-            type="search"
-            className="h-11 w-full rounded-xl border bg-background pr-3 pl-9 text-sm"
-            placeholder={t('tx.searchPlaceholder')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            data-testid="tx-search"
-          />
-        </label>
-        <Button
-          variant={panel === 'filters' ? 'primary' : 'secondary'}
-          onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
-          aria-expanded={panel === 'filters'}
-          data-testid="toggle-filters"
-        >
-          <Filter className="size-4" aria-hidden /> {t('tx.filters')}
-          {filterBadge > 0 && (
-            <span className="num" data-testid="filters-badge">
-              ({filterBadge})
-            </span>
-          )}
-        </Button>
-        {!phone && (
-          <>
-            {groupSelect}
-            <Button variant="secondary" onClick={() => setPanel('columns')} data-testid="toggle-columns">
-              <Columns3 className="size-4" aria-hidden /> {t('tx.columns.title')}
-            </Button>
-            <Button
-              variant="ghost"
-              aria-label={t('tx.density', { mode: t(`tx.densityMode.${prefs.density}`) })}
-              title={t('tx.density', { mode: t(`tx.densityMode.${prefs.density}`) })}
-              onClick={() => prefs.set({ density: prefs.density === 'compact' ? 'comfortable' : 'compact' })}
+    <StockSplitsProvider value={splits}>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p
+              className="text-sm text-muted-foreground"
+              data-testid="tx-count"
+              data-rows={leaves.length}
+              aria-busy={searching || undefined}
             >
-              {prefs.density === 'compact' ? (
-                <Rows4 className="size-4" aria-hidden />
-              ) : (
-                <Rows3 className="size-4" aria-hidden />
-              )}
-            </Button>
-            {excludedToggle}
-          </>
-        )}
-        {activeFilters > 0 && (
-          <Button variant="ghost" size="sm" onClick={clearAll}>
-            <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
-          </Button>
-        )}
-      </div>
-
-      {panel === 'filters' && !phone && (
-        <Card>
-          <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
-        </Card>
-      )}
-
-      {leaves.length === 0 ? (
-        <Card className="text-center text-muted-foreground" data-testid="tx-no-match">
-          <p>{t('tx.noMatch')}</p>
-          <Button variant="secondary" className="mt-3" onClick={clearAll} data-testid="tx-no-match-clear">
-            <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
-          </Button>
-        </Card>
-      ) : phone ? (
-        <TxCards table={table} locale={locale} onOpen={(r) => setOpenId(r.id)} />
-      ) : (
-        <TxTable table={table} density={prefs.density} locale={locale} onOpen={(r) => setOpenId(r.id)} />
-      )}
-      <p className="text-xs text-muted-foreground">{t('tx.note')}</p>
-      {/* Also a title on the sum; a tooltip never opens on touch. */}
-      <p className="text-xs text-muted-foreground" data-testid="tx-flow-hint">
-        {t('tx.flowHint')}
-      </p>
-
-      <Sheet
-        open={phone && panel === 'filters'}
-        onOpenChange={(o) => !o && setPanel(null)}
-        title={t('tx.filters')}
-        closeLabel={t('review.pdf.close')}
-        testId="filter-sheet"
-      >
-        <div className="space-y-4">
-          {sortSelect}
-          {groupSelect}
-          {excludedToggle}
-          <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+              {t('tx.showing', { shown: leaves.length, total: inScope })}
+              {' · '}
+              <span className="num" data-testid="tx-sum" title={t('tx.flowHint')} data-mask-text>
+                {t('tx.flow', { bought: dec(flow.bought), sold: dec(flow.sold), net: dec(flow.net) })}
+              </span>
+            </p>
+          </div>
+          <ExportMenu all={rows} view={leaves} docs={data.docs} transactions={data.transactions} />
         </div>
-      </Sheet>
-      <Sheet
-        open={panel === 'columns'}
-        onOpenChange={(o) => !o && setPanel(null)}
-        title={t('tx.columns.title')}
-        closeLabel={t('review.pdf.close')}
-      >
-        <ColumnsPanel table={table} />
-      </Sheet>
 
-      {open && (
-        <TxDetail
-          key={open.id}
-          row={open}
-          doc={data.docs.get(open.documentId)}
-          locale={locale}
-          getPdfPassword={prompt.getPdfPassword}
-          onClose={() => setOpenId(null)}
-        />
-      )}
-      <PasswordDialog request={prompt.request} onAnswer={prompt.answer} />
-    </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-0 flex-1 basis-60">
+            <span className="sr-only">{t('tx.search')}</span>
+            <Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" aria-hidden />
+            <input
+              type="search"
+              className="h-11 w-full rounded-xl border bg-background pr-3 pl-9 text-sm"
+              placeholder={t('tx.searchPlaceholder')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              data-testid="tx-search"
+            />
+          </label>
+          <Button
+            variant={panel === 'filters' ? 'primary' : 'secondary'}
+            onClick={() => setPanel(panel === 'filters' ? null : 'filters')}
+            aria-expanded={panel === 'filters'}
+            data-testid="toggle-filters"
+          >
+            <Filter className="size-4" aria-hidden /> {t('tx.filters')}
+            {filterBadge > 0 && (
+              <span className="num" data-testid="filters-badge">
+                ({filterBadge})
+              </span>
+            )}
+          </Button>
+          {!phone && (
+            <>
+              {groupSelect}
+              <Button variant="secondary" onClick={() => setPanel('columns')} data-testid="toggle-columns">
+                <Columns3 className="size-4" aria-hidden /> {t('tx.columns.title')}
+              </Button>
+              <Button
+                variant="ghost"
+                aria-label={t('tx.density', { mode: t(`tx.densityMode.${prefs.density}`) })}
+                title={t('tx.density', { mode: t(`tx.densityMode.${prefs.density}`) })}
+                onClick={() => prefs.set({ density: prefs.density === 'compact' ? 'comfortable' : 'compact' })}
+              >
+                {prefs.density === 'compact' ? (
+                  <Rows4 className="size-4" aria-hidden />
+                ) : (
+                  <Rows3 className="size-4" aria-hidden />
+                )}
+              </Button>
+              {excludedToggle}
+            </>
+          )}
+          {activeFilters > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearAll}>
+              <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
+            </Button>
+          )}
+        </div>
+
+        {panel === 'filters' && !phone && (
+          <Card>
+            <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+          </Card>
+        )}
+
+        {leaves.length === 0 ? (
+          <Card className="text-center text-muted-foreground" data-testid="tx-no-match">
+            <p>{t('tx.noMatch')}</p>
+            <Button variant="secondary" className="mt-3" onClick={clearAll} data-testid="tx-no-match-clear">
+              <X className="size-4" aria-hidden /> {t('tx.clearFilters')}
+            </Button>
+          </Card>
+        ) : phone ? (
+          <TxCards table={table} locale={locale} onOpen={(r) => setOpenId(r.id)} />
+        ) : (
+          <TxTable table={table} density={prefs.density} locale={locale} onOpen={(r) => setOpenId(r.id)} />
+        )}
+        <p className="text-xs text-muted-foreground">{t('tx.note')}</p>
+        {/* Also a title on the sum; a tooltip never opens on touch. */}
+        <p className="text-xs text-muted-foreground" data-testid="tx-flow-hint">
+          {t('tx.flowHint')}
+        </p>
+
+        <Sheet
+          open={phone && panel === 'filters'}
+          onOpenChange={(o) => !o && setPanel(null)}
+          title={t('tx.filters')}
+          closeLabel={t('review.pdf.close')}
+          testId="filter-sheet"
+        >
+          <div className="space-y-4">
+            {sortSelect}
+            {groupSelect}
+            {excludedToggle}
+            <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+          </div>
+        </Sheet>
+        <Sheet
+          open={panel === 'columns'}
+          onOpenChange={(o) => !o && setPanel(null)}
+          title={t('tx.columns.title')}
+          closeLabel={t('review.pdf.close')}
+        >
+          <ColumnsPanel table={table} />
+        </Sheet>
+
+        {open && (
+          <TxDetail
+            key={open.id}
+            row={open}
+            doc={data.docs.get(open.documentId)}
+            locale={locale}
+            getPdfPassword={prompt.getPdfPassword}
+            onClose={() => setOpenId(null)}
+          />
+        )}
+        <PasswordDialog request={prompt.request} onAnswer={prompt.answer} />
+      </div>
+    </StockSplitsProvider>
   );
 }
 
