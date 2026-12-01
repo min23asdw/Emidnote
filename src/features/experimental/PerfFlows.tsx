@@ -18,6 +18,7 @@ import {
 import { rollingReturns, sellSummary } from '@/domain/perfFlows';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { BENCH_COLOR, lineSeries, timeAxis, type ChartProps } from './PerfCharts';
+import { barRadius, legendStyle } from '@/features/dashboard/charts/chartStyle';
 
 /** Money in and out by month, the 12-month rolling return against the benchmarks, and the outcome of each sale. */
 
@@ -53,7 +54,7 @@ export function MonthlyFlowsChart({ a, theme, locale, phone }: ChartProps & { a:
           ].join('<br/>');
         },
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
       xAxis: {
         type: 'category',
@@ -68,16 +69,16 @@ export function MonthlyFlowsChart({ a, theme, locale, phone }: ChartProps & { a:
           type: 'bar',
           stack: 'flow',
           data: f.inflow,
-          itemStyle: { color: theme.primary },
-          barMaxWidth: 18,
+          itemStyle: { color: theme.primary, borderRadius: barRadius(1, false) },
+          barMaxWidth: 22,
         },
         {
           name: t('exp.flows.out'),
           type: 'bar',
           stack: 'flow',
           data: f.outflow,
-          itemStyle: { color: outColor },
-          barMaxWidth: 18,
+          itemStyle: { color: outColor, borderRadius: barRadius(-1, false) },
+          barMaxWidth: 22,
         },
         {
           name: t('exp.flows.value'),
@@ -85,7 +86,8 @@ export function MonthlyFlowsChart({ a, theme, locale, phone }: ChartProps & { a:
           yAxisIndex: 1,
           symbol: 'none',
           data: f.value,
-          lineStyle: { color: theme.fg, width: 2 },
+          smooth: 0.3,
+          lineStyle: { color: theme.fg, width: 2.5 },
           itemStyle: { color: theme.fg },
         },
       ],
@@ -147,7 +149,7 @@ export function RollingChart({ r, theme, locale, phone }: ChartProps) {
           return [`<b>${weeks[ps[0]?.dataIndex ?? 0]}</b>`, ...rows].join('<br/>');
         },
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: {

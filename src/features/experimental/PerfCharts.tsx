@@ -7,6 +7,7 @@ import { axisLabelFmt, axisStyle, chartHeight, compact, money, pct, tooltipStyle
 import { colorOf } from '@/features/dashboard/widgets/types';
 import { PERF_OTHER, type PerfResult } from '@/domain/performance';
 import { useSplitMarkLine } from './useSplitMarkLine';
+import { legendStyle } from '@/features/dashboard/charts/chartStyle';
 
 export interface ChartProps {
   r: PerfResult;
@@ -46,7 +47,7 @@ export function TwrChart({ r, theme, locale, phone }: ChartProps) {
         trigger: 'axis',
         valueFormatter: (v: number | null) => pct(v, locale),
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: {
@@ -102,7 +103,7 @@ export function EquityChart({ r, theme, locale, phone }: ChartProps) {
         trigger: 'axis',
         valueFormatter: (v: number | null) => (v === null ? '–' : `฿${money(v, locale, 0)}`),
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       // Five series: on a phone the legend takes two rows, and the second sat on the top axis label.
       grid: { left: 8, right: 16, top: phone ? 56 : 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
@@ -187,7 +188,7 @@ export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
           return [`${r.weeks[i]} · ${t('exp.stack.total')} ฿${money(total, locale, 0)}`, ...lines].join('<br/>');
         },
       },
-      legend: { top: 0, type: 'scroll', textStyle: { color: theme.fg } },
+      legend: legendStyle(theme, { type: 'scroll' }),
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: {

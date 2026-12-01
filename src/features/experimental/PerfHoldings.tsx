@@ -2,21 +2,14 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '@/features/dashboard/ChartCard';
 import { EChart } from '@/features/dashboard/charts/EChart';
-import {
-  axisLabelFmt,
-  axisStyle,
-  chartHeight,
-  compact,
-  money,
-  pct,
-  shadowTooltip,
-  tooltipStyle,
-} from '@/features/dashboard/fmt';
+import { axisLabelFmt, axisStyle, chartHeight, compact, money, tooltipStyle } from '@/features/dashboard/fmt';
 import type { ChartTheme } from '@/features/dashboard/charts/theme';
 import { colorOf } from '@/features/dashboard/widgets/types';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { timeAxis, type ChartProps } from './PerfCharts';
 import { useSplitMarkLine } from './useSplitMarkLine';
+import { legendStyle } from '@/features/dashboard/charts/chartStyle';
+import { CAPITAL_TOP, CapitalBulletCard } from '@/features/dashboard/charts/CapitalBullet';
 
 /**
  * Per-ticker views over time: each ticker's gain week by week, and what went into each ticker against what came back
@@ -25,8 +18,6 @@ import { useSplitMarkLine } from './useSplitMarkLine';
 
 /** Tickers drawn by name on the gain chart: the largest gains and losses at the last week. */
 const GAIN_TOP = 8;
-/** Tickers on the money-in chart, largest buys first. */
-const CAPITAL_TOP = 12;
 
 interface GainLine {
   symbol: string;
@@ -81,7 +72,7 @@ export function GainByTickerChart({ r, theme, locale, phone, colors }: ChartProp
           return [`<b>${r.weeks[i]}</b>`, ...rows].join('<br/>');
         },
       },
-      legend: { top: 0, type: 'scroll', textStyle: { color: theme.fg } },
+      legend: legendStyle(theme, { type: 'scroll' }),
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: {
@@ -133,99 +124,19 @@ export function GainByTickerChart({ r, theme, locale, phone, colors }: ChartProp
   );
 }
 
-/** Per ticker: THB bought, against THB the sales brought in plus what is still held is worth now. */
+/** Per ticker: THB bought, against THB the sales brought in plus what is still held is worth now (market prices). */
 export function CapitalChart({ a, theme, locale, phone }: ChartProps & { a: PerfAnalytics }) {
   const { t } = useTranslation();
-  // Largest at the top: a category y-axis draws its first entry at the bottom.
-  const rows = useMemo(() => a.capital.slice(0, CAPITAL_TOP).reverse(), [a.capital]);
-  const option = useMemo(() => {
-    const sold = theme.palette[1] ?? theme.accent;
-    return {
-      tooltip: {
-        ...shadowTooltip(theme),
-        formatter: (ps: { dataIndex: number }[]) => {
-          const x = rows[ps[0]?.dataIndex ?? 0];
-          if (!x) return '';
-          const back = x.proceeds + x.valueNow;
-          const gain = back - x.bought;
-          return [
-            `<b>${x.symbol}</b>`,
-            `${t('exp.capital.bought')} ฿${money(x.bought, locale, 0)}`,
-            `${t('exp.capital.proceeds')} ฿${money(x.proceeds, locale, 0)}`,
-            `${t('exp.capital.now')} ฿${money(x.valueNow, locale, 0)}`,
-            `${t('exp.capital.gain')} ฿${money(gain, locale, 0)} (${pct(x.bought > 0 ? gain / x.bought : null, locale)})`,
-          ].join('<br/>');
-        },
-      },
-      legend: { top: 0, textStyle: { color: theme.fg } },
-      grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
-      xAxis: {
-        type: 'value',
-        ...axisStyle(theme),
-        axisLabel: axisLabelFmt(theme, (v: number) => compact(v, locale)),
-      },
-      yAxis: { type: 'category', data: rows.map((x) => x.symbol), ...axisStyle(theme) },
-      series: [
-        {
-          name: t('exp.capital.bought'),
-          type: 'bar',
-          stack: 'in',
-          data: rows.map((x) => x.bought),
-          itemStyle: { color: theme.muted, borderRadius: [0, 4, 4, 0] },
-          barMaxWidth: 14,
-        },
-        {
-          name: t('exp.capital.proceeds'),
-          type: 'bar',
-          stack: 'back',
-          data: rows.map((x) => x.proceeds),
-          itemStyle: { color: sold },
-          barMaxWidth: 14,
-        },
-        {
-          name: t('exp.capital.now'),
-          type: 'bar',
-          stack: 'back',
-          data: rows.map((x) => x.valueNow),
-          itemStyle: { color: theme.primary, borderRadius: [0, 4, 4, 0] },
-          barMaxWidth: 14,
-        },
-      ],
-    };
-  }, [rows, theme, locale, t]);
   return (
-    <ChartCard
+    <CapitalBulletCard
+      all={a.capital}
       id="exp-capital"
       title={t('exp.capital.title')}
       info={t('exp.capital.info', { n: CAPITAL_TOP })}
-      empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
-      table={() => ({
-        columns: [
-          t('dash.col.symbol'),
-          t('exp.capital.bought'),
-          t('exp.capital.proceeds'),
-          t('exp.capital.now'),
-          t('exp.capital.gain'),
-        ],
-        rows: a.capital.map((x) => [
-          x.symbol,
-          money(x.bought, locale),
-          money(x.proceeds, locale),
-          money(x.valueNow, locale),
-          money(x.proceeds + x.valueNow - x.bought, locale),
-        ]),
-      })}
-    >
-      {(ref) => (
-        <EChart
-          ref={ref}
-          option={option}
-          height={Math.max(chartHeight(phone, 320), rows.length * 34 + 48)}
-          label={t('exp.capital.title')}
-          theme={theme}
-          testId="chart-exp-capital"
-        />
-      )}
-    </ChartCard>
+      testId="chart-exp-capital"
+      theme={theme}
+      locale={locale}
+      phone={phone}
+    />
   );
 }

@@ -5,6 +5,7 @@ import { EChart } from '@/features/dashboard/charts/EChart';
 import { axisLabelFmt, axisStyle, chartHeight, monthLabel, pct, tooltipStyle } from '@/features/dashboard/fmt';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { lineSeries, timeAxis, type ChartProps } from './PerfCharts';
+import { legendStyle } from '@/features/dashboard/charts/chartStyle';
 
 /**
  * Experimental charts that read the portfolio like a fund factsheet: the month × year return grid, how much of each
@@ -115,7 +116,7 @@ export function ConcentrationChart({ a, r, theme, locale, phone }: MoreProps) {
           ].join('<br/>');
         },
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: { ...pctAxis(theme, locale), min: 0, max: 1 },

@@ -18,6 +18,15 @@ import { colorOf, topAndBottom } from '@/features/dashboard/widgets/types';
 import { TIMING_WEEKS, type PerfAnalytics } from '@/domain/perfAnalytics';
 import { mondayOf } from '@/domain/performance';
 import { BENCH_COLOR, lineSeries, timeAxis, type ChartProps } from './PerfCharts';
+import {
+  barRadius,
+  endLabel,
+  LABEL_ROOM,
+  legendStyle,
+  signedMoney,
+  signedRich,
+  symbolAxis,
+} from '@/features/dashboard/charts/chartStyle';
 
 /**
  * The charts that make the wait worth it: risk figures, calendar years, drawdowns, each ticker's price with the
@@ -103,19 +112,29 @@ export function YearlyChart({ a, theme, locale, phone }: InsightProps) {
         ...shadowTooltip(theme),
         valueFormatter: (v: number | null) => pct(v, locale),
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
-      grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
-      xAxis: { type: 'category', data: a.yearly.years.map(String), ...axisStyle(theme) },
-      yAxis: pctAxis(theme, locale),
+      legend: legendStyle(theme),
+      grid: { left: 8, right: 8, top: 36, bottom: 8, containLabel: true },
+      xAxis: { ...symbolAxis(theme, a.yearly.years.map(String)), axisLine: axisStyle(theme).axisLine },
+      yAxis: { ...pctAxis(theme, locale), ...LABEL_ROOM },
       series: a.yearly.series.map((s) => ({
         name: name(s.symbol),
         type: 'bar',
-        data: s.values,
-        itemStyle: { color: seriesColor(theme, s.symbol), borderRadius: [4, 4, 0, 0] },
-        barMaxWidth: 28,
+        barMaxWidth: 32,
+        barGap: '12%',
+        label: { rich: signedRich(theme, theme.fg, theme.negative) },
+        data: s.values.map((v) =>
+          v == null
+            ? null
+            : {
+                value: v,
+                itemStyle: { color: seriesColor(theme, s.symbol), borderRadius: barRadius(v, false) },
+                // Small text per bar; hidden on a phone, where four bars a year leave no room.
+                label: phone ? { show: false } : { ...endLabel(v, false, pct(v, locale, 0)), fontSize: 10 },
+              },
+        ),
       })),
     }),
-    [a.yearly, theme, locale, name],
+    [a.yearly, theme, locale, name, phone],
   );
   return (
     <ChartCard
@@ -148,7 +167,7 @@ export function DrawdownChart({ a, r, theme, locale, phone }: InsightProps) {
   const option = useMemo(
     () => ({
       tooltip: { ...tooltipStyle(theme), trigger: 'axis', valueFormatter: (v: number | null) => pct(v, locale) },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: { ...pctAxis(theme, locale), max: 0 },
@@ -251,7 +270,7 @@ export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightP
           return [head, ...cost, ...rows].join('<br/>');
         },
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 16, top: 32, bottom: 8, containLabel: true },
       xAxis: timeAxis(theme),
       yAxis: { type: 'value', scale: true, ...axisStyle(theme) },
@@ -337,6 +356,10 @@ export function TickerPathChart({ a, r, theme, locale, phone, colors }: InsightP
   );
 }
 
+/** Bar thickness and row height of the per-ticker bar charts. */
+const SYMBOL_BAR = 16;
+const SYMBOL_ROW = 26;
+
 function barRows<T>(all: T[]): T[] {
   return topAndBottom(all, TOP);
 }
@@ -352,14 +375,20 @@ export function ContributionChart({ a, theme, locale, phone }: InsightProps) {
         valueFormatter: (v: number) => `฿${money(v, locale, 0)}`,
       },
       grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
-      xAxis: bahtAxis(theme, locale),
-      yAxis: { type: 'category', data: rows.map((x) => x.symbol), ...axisStyle(theme) },
+      xAxis: { ...bahtAxis(theme, locale), ...LABEL_ROOM },
+      yAxis: symbolAxis(
+        theme,
+        rows.map((x) => x.symbol),
+      ),
       series: [
         {
           type: 'bar',
+          barWidth: SYMBOL_BAR,
+          label: { rich: signedRich(theme) },
           data: rows.map((x) => ({
             value: x.gain,
-            itemStyle: { color: x.gain >= 0 ? theme.positive : theme.negative },
+            itemStyle: { color: x.gain >= 0 ? theme.positive : theme.negative, borderRadius: barRadius(x.gain, true) },
+            label: endLabel(x.gain, true, signedMoney(x.gain, locale)),
           })),
         },
       ],
@@ -381,7 +410,7 @@ export function ContributionChart({ a, theme, locale, phone }: InsightProps) {
         <EChart
           ref={ref}
           option={option}
-          height={Math.max(chartHeight(phone, 300), rows.length * 18 + 20)}
+          height={Math.max(chartHeight(phone, 300), rows.length * SYMBOL_ROW + 24)}
           label={t('exp.contrib.title')}
           theme={theme}
           testId="chart-exp-contrib"
@@ -405,15 +434,24 @@ export function HindsightChart({ a, theme, locale, phone }: InsightProps) {
         },
       },
       grid: { left: 8, right: 16, top: 8, bottom: 8, containLabel: true },
-      xAxis: bahtAxis(theme, locale),
-      yAxis: { type: 'category', data: rows.map((x) => x.symbol), ...axisStyle(theme) },
+      xAxis: { ...bahtAxis(theme, locale), ...LABEL_ROOM },
+      yAxis: symbolAxis(
+        theme,
+        rows.map((x) => x.symbol),
+      ),
       series: [
         {
           type: 'bar',
+          barWidth: SYMBOL_BAR,
+          // Worth more now: sold too early (amber); worth less: a good sale (green).
+          label: { rich: signedRich(theme, theme.accent, theme.positive) },
           data: rows.map((x) => {
             const d = x.worthNow - x.proceeds;
-            // Worth more now: sold too early (amber); worth less: a good sale (green).
-            return { value: d, itemStyle: { color: d > 0 ? theme.accent : theme.positive } };
+            return {
+              value: d,
+              itemStyle: { color: d > 0 ? theme.accent : theme.positive, borderRadius: barRadius(d, true) },
+              label: endLabel(d, true, signedMoney(d, locale)),
+            };
           }),
         },
       ],
@@ -435,7 +473,7 @@ export function HindsightChart({ a, theme, locale, phone }: InsightProps) {
         <EChart
           ref={ref}
           option={option}
-          height={Math.max(chartHeight(phone, 300), rows.length * 18 + 20)}
+          height={Math.max(chartHeight(phone, 300), rows.length * SYMBOL_ROW + 24)}
           label={t('exp.hind.title')}
           theme={theme}
           testId="chart-exp-hindsight"

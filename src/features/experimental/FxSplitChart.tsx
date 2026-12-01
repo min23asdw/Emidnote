@@ -8,6 +8,7 @@ import { axisStyle, chartHeight, money, pct, shadowTooltip } from '@/features/da
 import type { FxSplit, SplitPeriod } from '@/domain/perfExtras';
 import type { ChartProps } from './PerfCharts';
 import { pctAxis, type MoreProps } from './PerfMore';
+import { legendStyle } from '@/features/dashboard/charts/chartStyle';
 
 /** "+12.3%" / "-4.5%": a split reads by its sign. */
 const signedPct = (v: number, locale: ChartProps['locale']) => `${v > 0 ? '+' : ''}${pct(v, locale)}`;
@@ -122,12 +123,10 @@ function fxSplitOption({ s, by, t, theme, locale, phone }: OptionArgs) {
         ].join('');
       },
     },
-    legend: {
-      top: 0,
+    legend: legendStyle(theme, {
       data: [t('exp.fxSplit.price'), t('exp.fxSplit.fx'), t('exp.fxSplit.total')],
       itemGap: phone ? 8 : 16,
-      textStyle: { color: theme.fg },
-    },
+    }),
     grid: { left: 8, right: 8, top: 40, bottom: 8, containLabel: true },
     xAxis: {
       type: 'category',

@@ -65,6 +65,32 @@ describe('offline P&L charts', () => {
     expect(tech.value).toBe(47940);
   });
 
+  it('sets money put into each ticker against sales plus value held now, largest buys first', () => {
+    expect(p.capital).toEqual([
+      { symbol: 'AAPL', bought: 33000, proceeds: 19800, valueNow: 22100 },
+      { symbol: 'MSFT', bought: 27200, proceeds: 0, valueNow: 25840 },
+    ]);
+  });
+
+  it('counts a ticker sold out as worth nothing now, and leaves out one held without a known value', () => {
+    const sold = [
+      ...trades,
+      tx({ date: '2025-03-10', type: 'SEL', symbol: 'MSFT', units: '2', gross: ['900.00', '30600.00'] }),
+    ];
+    const noFx = buildPnl({
+      ...base,
+      ledger: runLedger({ transactions: sold, method: 'FIFO' }),
+      trades: sold,
+      docs: [],
+    });
+    expect(noFx.capital.find((x) => x.symbol === 'MSFT')).toEqual({
+      symbol: 'MSFT',
+      bought: 27200,
+      proceeds: 30600,
+      valueNow: 0,
+    });
+  });
+
   it('ignores a statement after the period, or older than an own trade, and falls back to the last trade price', () => {
     const early = buildPnl({ ...base, docs: [statement], asOf: '2025-03-15' });
     expect(early.prices).toEqual({ statement: 0, lastTrade: 2, market: 0, statementAsOf: null, marketAsOf: null });

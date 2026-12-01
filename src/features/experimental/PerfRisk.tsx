@@ -8,6 +8,7 @@ import { colorOf } from '@/features/dashboard/widgets/types';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { averageWeights, chaseView, correlationView, riskReturnView, LOOKBACK_WEEKS } from '@/domain/perfRisk';
 import type { ChartProps } from './PerfCharts';
+import { barRadius, legendStyle } from '@/features/dashboard/charts/chartStyle';
 
 /**
  * Risk charts on the weekly market prices: how the biggest holdings move together, whether buys follow rises or
@@ -146,13 +147,14 @@ export function ChaseChart({ a, r, theme, locale, phone }: RiskProps) {
       data: v.bins.map((b) => (rise === b.from >= 0 && b.count > 0 ? b.count : null)),
       itemStyle: {
         color,
+        borderRadius: barRadius(1, false),
         ...(rise ? { decal: { symbol: 'rect', dashArrayX: [1, 0], dashArrayY: [2, 4], color: theme.card } } : {}),
       },
-      label: { show: true, position: 'top', color: theme.fg, fontSize: 10 },
+      label: { show: true, position: 'top', color: theme.fg, fontSize: 11, fontWeight: 600 },
     });
     return {
       tooltip: { ...shadowTooltip(theme), valueFormatter: (x: unknown) => (typeof x === 'number' ? String(x) : '') },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 8, top: 32, bottom: 8, containLabel: true },
       xAxis: {
         type: 'category',
@@ -236,7 +238,7 @@ export function RiskReturnChart({ a, r, theme, locale, phone, colors }: RiskProp
         formatter: (p: { name: string; value: [number, number] }) =>
           `${p.name}<br/>${t('exp.rr.vol')} ${pct(p.value[0], locale)}<br/>${t('exp.rr.ret')} ${pct(rrReturn(p.value[1], log), locale)}`,
       },
-      legend: { top: 0, textStyle: { color: theme.fg } },
+      legend: legendStyle(theme),
       grid: { left: 8, right: 24, top: 32, bottom: 28, containLabel: true },
       xAxis: log
         ? logAxis(theme, (v: number) => pct(v, locale, 0), t('exp.rr.vol'))

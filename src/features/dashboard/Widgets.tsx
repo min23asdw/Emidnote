@@ -23,6 +23,7 @@ import {
   SellScatterWidget,
   ThemeReturnWidget,
   ThemeWeightWidget,
+  CapitalBackWidget,
   TickerPnlWidget,
 } from './widgets/pnl';
 
@@ -52,6 +53,7 @@ const TILES: readonly DashTile[] = [
   { id: 'income', w: 6, title: 'dash.income.title', Widget: IncomeWidget },
   { id: 'costDrag', w: 6, title: 'dash.costDrag.title', Widget: CostDragWidget },
   { id: 'cashflow', w: 12, title: 'dash.cashflow.title', Widget: CashFlowWidget },
+  { id: 'capital-back', w: 12, title: 'dash.pnl.capitalBack.title', Widget: CapitalBackWidget },
   { id: 'ticker-pnl', w: 6, title: 'dash.pnl.tickers.title', Widget: TickerPnlWidget },
   { id: 'breakdown', w: 6, title: 'dash.breakdown.title', Widget: BreakdownWidget },
   { id: 'theme-return', w: 6, title: 'dash.pnl.themeReturn.title', Widget: ThemeReturnWidget },

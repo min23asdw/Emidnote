@@ -4,6 +4,7 @@ import type { LedgerResult, RealizedMatch } from '@/domain/lots';
 import { unrealized, type PriceSource } from '@/domain/pnl';
 import { sectorOf, type Sector } from '@/config/sectors';
 import { assetTypeOf, type AssetType } from './assetType';
+import type { CapitalRow } from '@/domain/perfAnalytics';
 
 /**
  * Profit and trading-behaviour charts that need no network: realized P&L from the cost lots, unrealized P&L valued
@@ -69,6 +70,8 @@ export interface PnlModel {
   sells: SellPoint[];
   holdBuckets: HoldBucket[];
   activity: { months: string[]; buys: number[]; sells: number[] };
+  /** Per ticker: money put in vs. sales plus value held now, largest buys first (the money-in vs. money-back chart). */
+  capital: CapitalRow[];
   /** Where the held positions' prices came from (shown next to every unrealized figure, spec §5.3). */
   prices: {
     statement: number;
@@ -298,6 +301,7 @@ export function buildPnl(p: PnlInput): PnlModel {
   return {
     tickers,
     held,
+    capital: capitalRows(p.trades, open, amount, thb),
     themes: [...themes]
       .map(([name, v]) => ({ name, ...v, returnPct: ratio(v.total, v.bought) }))
       .sort((a, b) => b.value - a.value || b.bought - a.bought),
@@ -321,4 +325,30 @@ export function buildPnl(p: PnlInput): PnlModel {
           .sort()[0] ?? null,
     },
   };
+}
+
+/**
+ * Money put into each ticker (buys) against money back: sales plus what is still held is worth at the offline price.
+ * A ticker still held whose value is unknown (no FX for THB) is left out rather than drawn as a total loss.
+ */
+function capitalRows(
+  trades: readonly Transaction[],
+  open: ReturnType<typeof unrealized>,
+  amount: (t: Transaction) => number,
+  thb: boolean,
+): CapitalRow[] {
+  const flows = new Map<string, { bought: number; proceeds: number }>();
+  for (const t of trades) {
+    if (t.type !== 'BUY' && t.type !== 'SEL') continue;
+    const f = flows.get(t.symbol) ?? { bought: 0, proceeds: 0 };
+    flows.set(
+      t.symbol,
+      t.type === 'BUY' ? { ...f, bought: f.bought + amount(t) } : { ...f, proceeds: f.proceeds + amount(t) },
+    );
+  }
+  const valueOf = new Map(open.map((u) => [u.symbol, thb ? u.marketValueTHB : u.marketValueCcy]));
+  return [...flows]
+    .filter(([symbol, f]) => f.bought > 0 && valueOf.get(symbol) !== null)
+    .map(([symbol, f]) => ({ symbol, ...f, valueNow: Number(valueOf.get(symbol) ?? 0) }))
+    .sort((a, b) => b.bought - a.bought || a.symbol.localeCompare(b.symbol));
 }

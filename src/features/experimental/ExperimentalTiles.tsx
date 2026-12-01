@@ -42,6 +42,8 @@ const TILES: readonly ExpTile[] = [
   { id: 'exp-risk', w: 12, title: 'layout.tiles.expRisk', Analytics: RiskStrip, skeleton: 'stats' },
   { id: 'exp-twr', w: 6, title: 'exp.twr.title', Chart: TwrChart },
   { id: 'exp-equity', w: 6, title: 'exp.equity.title', Chart: EquityChart },
+  // Money in vs money back per ticker: the plainest answer to "did each one pay off", so it leads the per-ticker charts.
+  { id: 'exp-capital', w: 12, title: 'exp.capital.title', Analytics: CapitalChart, skeleton: 'bars' },
   { id: 'exp-stack', w: 12, title: 'exp.stack.title', Chart: StackChart },
   { id: 'exp-gain', w: 12, title: 'exp.gain.title', Chart: GainByTickerChart },
   { id: 'exp-grid', w: 12, title: 'exp.grid.title', Analytics: MonthlyGridChart, skeleton: 'heatmap' },
@@ -53,7 +55,6 @@ const TILES: readonly ExpTile[] = [
   { id: 'exp-path', w: 12, title: 'layout.tiles.expPath', Analytics: TickerPathChart, skeleton: 'line' },
   { id: 'exp-contrib', w: 6, title: 'exp.contrib.title', Analytics: ContributionChart, skeleton: 'bars' },
   { id: 'exp-hindsight', w: 6, title: 'exp.hind.title', Analytics: HindsightChart, skeleton: 'bars' },
-  { id: 'exp-capital', w: 12, title: 'exp.capital.title', Analytics: CapitalChart, skeleton: 'bars' },
   { id: 'exp-flows', w: 12, title: 'exp.flows.title', Analytics: MonthlyFlowsChart, skeleton: 'bars' },
   { id: 'exp-rolling', w: 12, title: 'exp.rolling.title', Chart: RollingChart },
   { id: 'exp-sales', w: 12, title: 'exp.sales.title', Analytics: SalesChart, skeleton: 'scatter' },

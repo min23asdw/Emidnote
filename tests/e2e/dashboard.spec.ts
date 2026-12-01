@@ -20,6 +20,7 @@ const WIDGETS = [
   'sizes',
   'weekday',
   'sankey',
+  'capital-back',
 ];
 
 /** True when any canvas of the widget has a pixel that is not fully transparent (runs in the page). */

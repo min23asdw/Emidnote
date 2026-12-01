@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PriceBadge } from '../PriceSource';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
+import { CAPITAL_TOP, CapitalBulletCard } from '../charts/CapitalBullet';
 import {
   axisLabelFmt,
   axisStyle,
@@ -98,6 +99,25 @@ export function TickerPnlWidget({ m, theme, locale, phone }: WidgetProps) {
         />
       )}
     </ChartCard>
+  );
+}
+
+/** Per ticker: money put in against sales plus value held now, at offline prices (or fetched ones where newer). */
+export function CapitalBackWidget({ m, theme, locale, phone }: WidgetProps) {
+  const { t } = useTranslation();
+  return (
+    <CapitalBulletCard
+      all={m.pnl.capital}
+      id="capital-back"
+      title={t('dash.pnl.capitalBack.title')}
+      info={t('dash.pnl.capitalBack.info', { n: CAPITAL_TOP })}
+      testId="chart-capital-back"
+      theme={theme}
+      locale={locale}
+      phone={phone}
+      sym={currencySymbol(m.currency)}
+      extra={<PriceBadge prices={m.pnl.prices} locale={locale} />}
+    />
   );
 }
 
