@@ -39,11 +39,19 @@ export const isReverse = (r: SplitRatio): boolean => r.to < r.from;
 const byDate = (a: StockSplit, b: StockSplit): number =>
   a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol);
 
-/** The user's entries win over fetched ones for the same symbol and day. */
+/** One split per symbol and day: the user's entries win over fetched ones, and a repeated fetched row counts once. */
 export function mergeSplits(manual: readonly StockSplit[], fetched: readonly StockSplit[]): StockSplit[] {
-  const taken = new Set(manual.map((s) => `${s.symbol}|${s.date}`));
-  return [...manual, ...fetched.filter((s) => !taken.has(`${s.symbol}|${s.date}`))].sort(byDate);
+  const byDay = new Map<string, StockSplit>();
+  for (const s of [...manual, ...fetched]) {
+    const day = `${s.symbol}|${s.date}`;
+    if (!byDay.has(day)) byDay.set(day, s);
+  }
+  return [...byDay.values()].sort(byDate);
 }
+
+/** Splits that have taken effect by `today`; Massive also lists announced ones. */
+export const splitsInEffect = (splits: readonly StockSplit[], today: ISODate): StockSplit[] =>
+  splits.filter((s) => s.date <= today);
 
 export function indexBySymbol(splits: readonly StockSplit[]): ReadonlyMap<string, StockSplit[]> {
   const out = new Map<string, StockSplit[]>();

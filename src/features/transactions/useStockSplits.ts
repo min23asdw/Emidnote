@@ -2,11 +2,19 @@ import { createContext, useContext, useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { DEMO_DB_NAME, getDb } from '@/db/dexie';
 import type { Transaction } from '@/domain/types';
-import { indexBySymbol, splitAdjustment, type SplitAdjustment, type StockSplit } from '@/domain/stockSplits';
+import {
+  indexBySymbol,
+  splitAdjustment,
+  splitsInEffect,
+  type SplitAdjustment,
+  type StockSplit,
+} from '@/domain/stockSplits';
+import { todayBangkok } from '@/domain/tax/w8ben';
 import type { TxRow } from '@/export/txRows';
 import { readAllSplits } from './splitStore';
 
 const NONE: ReadonlyMap<string, StockSplit[]> = new Map();
+const NO_SPLITS: StockSplit[] = [];
 const SplitsContext = createContext<ReadonlyMap<string, StockSplit[]>>(NONE);
 
 /** Wraps the list and its detail sheet, so each cell reads the splits without its own query. */
@@ -22,7 +30,7 @@ let inflight: Promise<unknown> | null = null;
 export function useStockSplitsIndex(
   transactions: readonly Transaction[] | undefined,
 ): ReadonlyMap<string, StockSplit[]> {
-  const splits = useLiveQuery(() => readAllSplits(getDb()), [], [] as StockSplit[]);
+  const splits = useLiveQuery(() => readAllSplits(getDb()), [], NO_SPLITS);
   useEffect(() => {
     const db = getDb();
     if (!transactions?.length || db.name === DEMO_DB_NAME || inflight) return;
@@ -34,7 +42,8 @@ export function useStockSplitsIndex(
         inflight = null;
       });
   }, [transactions]);
-  return useMemo(() => indexBySymbol(splits), [splits]);
+  // Announced splits wait for their day; Bangkok's date is never behind New York's, where they take effect.
+  return useMemo(() => indexBySymbol(splitsInEffect(splits, todayBangkok())), [splits]);
 }
 
 export const useSymbolSplits = (symbol: string): StockSplit[] => useContext(SplitsContext).get(symbol) ?? [];

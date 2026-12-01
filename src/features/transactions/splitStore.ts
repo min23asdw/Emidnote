@@ -28,6 +28,8 @@ export type SplitInput = z.input<typeof splitInputSchema>;
 export interface FetchedSplits {
   /** New York day of the last successful fetch. */
   fetchedOn: ISODate;
+  /** The symbols that fetch looked for; a new one fetches again the same day. */
+  symbols: string[];
   splits: StockSplit[];
 }
 
@@ -47,7 +49,8 @@ export async function readManualSplits(db: EmidDB): Promise<StockSplit[]> {
 export async function readFetchedSplits(db: EmidDB): Promise<FetchedSplits | null> {
   const v = (await db.kv.get(FETCHED_SPLITS_KEY))?.value as Partial<FetchedSplits> | undefined;
   if (!v || typeof v !== 'object' || typeof v.fetchedOn !== 'string' || !ISO.test(v.fetchedOn)) return null;
-  return { fetchedOn: v.fetchedOn, splits: splitsOf(v.splits, 'massive') };
+  const symbols = Array.isArray(v.symbols) ? v.symbols.filter((s): s is string => typeof s === 'string') : [];
+  return { fetchedOn: v.fetchedOn, symbols, splits: splitsOf(v.splits, 'massive') };
 }
 
 /** Everything to show: the user's entries over the fetched ones. */

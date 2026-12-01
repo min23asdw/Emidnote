@@ -3,6 +3,7 @@ import {
   indexBySymbol,
   isReverse,
   mergeSplits,
+  splitsInEffect,
   ratioLabel,
   splitAdjustment,
   splitId,
@@ -52,6 +53,18 @@ describe('mergeSplits', () => {
     const manual: StockSplit = { ...sndk, id: 'm', from: 1, to: 10, source: 'manual' };
     const older: StockSplit = { id: 'o', symbol: 'AAA', date: '2025-01-02', from: 1, to: 2, source: 'massive' };
     expect(mergeSplits([manual], [sndk, older])).toEqual([older, manual]);
+  });
+
+  it('keeps one row when the fetched list repeats a split', () => {
+    expect(mergeSplits([], [sndk, { ...sndk }])).toEqual([sndk]);
+  });
+});
+
+describe('splitsInEffect', () => {
+  it('drops splits that have not taken effect yet', () => {
+    const soon: StockSplit = { ...sndk, id: 'z', symbol: 'CAN', date: '2026-12-04' };
+    expect(splitsInEffect([sndk, soon], '2026-12-01')).toEqual([sndk]);
+    expect(splitsInEffect([sndk, soon], '2026-12-04')).toEqual([sndk, soon]);
   });
 });
 

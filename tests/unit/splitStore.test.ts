@@ -67,7 +67,7 @@ describe('manual splits', () => {
   });
 
   it('shows the user entry over a fetched one for the same day', async () => {
-    await writeFetchedSplits(db, { fetchedOn: '2026-12-01', splits: [sndk] });
+    await writeFetchedSplits(db, { fetchedOn: '2026-12-01', symbols: ['SNDK'], splits: [sndk] });
     await addManualSplit(db, { symbol: 'SNDK', date: '2026-11-20', from: 1, to: 10 });
     expect((await readAllSplits(db)).map((s) => s.id)).toEqual(['SNDK|2026-11-20|1:10']);
   });
@@ -127,6 +127,14 @@ describe('refreshSplits', () => {
     expect((await readFetchedSplits(db))?.splits.map((s) => s.id)).toEqual([sndk.id]);
   });
 
+  it('fetches again the same day when a new US symbol appears', async () => {
+    const d = deps();
+    expect(await refreshSplits(db, txs, d)).toBe('updated');
+    expect(await refreshSplits(db, [...txs, tx('AAPL', '2026-05-01')], d)).toBe('updated');
+    expect(await refreshSplits(db, [...txs, tx('AAPL', '2026-05-01')], d)).toBe('skipped');
+    expect(d.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('asks from the first US trade, capped to two years back', async () => {
     const d = deps();
     await refreshSplits(db, [tx('SNDK', '2020-01-01')], d);
@@ -136,7 +144,7 @@ describe('refreshSplits', () => {
   });
 
   it('keeps what was stored when the fetch fails', async () => {
-    await writeFetchedSplits(db, { fetchedOn: '2026-11-01', splits: [sndk] });
+    await writeFetchedSplits(db, { fetchedOn: '2026-11-01', symbols: ['SNDK'], splits: [sndk] });
     const failing = deps({ fetch: async () => Promise.reject(new BulkError('NETWORK', 'x')) });
     expect(await refreshSplits(db, txs, failing)).toBe('failed');
     expect((await readFetchedSplits(db))?.fetchedOn).toBe('2026-11-01');

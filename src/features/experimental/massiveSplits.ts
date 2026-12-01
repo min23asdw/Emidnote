@@ -159,7 +159,8 @@ const defaultDeps = (): RefreshDeps => ({
 });
 
 /**
- * Fetches the splits of the traded symbols once a New York day and stores them; a failure keeps what was stored
+ * Fetches the splits of the traded symbols once a New York day (again when a new symbol appears) and stores them; a
+ * failure keeps what was stored
  * and is tried again on the next visit.
  */
 export async function refreshSplits(
@@ -172,14 +173,20 @@ export async function refreshSplits(
   const wants = splitWants(txs);
   if (!wants) return 'skipped';
   const stored = await readFetchedSplits(db);
-  if (stored?.fetchedOn === deps.todayNY) return 'skipped';
+  if (stored?.fetchedOn === deps.todayNY && [...wants.symbols].every((s) => stored.symbols.includes(s))) {
+    return 'skipped';
+  }
   const oldest = addDays(deps.todayNY, -MAX_AGE_DAYS);
   const since = wants.first > oldest ? wants.first : oldest;
   try {
     const splits = await deps.fetch({ apiKey: deps.apiKey.trim(), since, symbols: wants.symbols, signal });
     // Splits older than the plan reaches stay as they were fetched before.
     const kept = (stored?.splits ?? []).filter((s) => s.date < since && wants.symbols.has(s.symbol));
-    await writeFetchedSplits(db, { fetchedOn: deps.todayNY, splits: [...kept, ...splits] });
+    await writeFetchedSplits(db, {
+      fetchedOn: deps.todayNY,
+      symbols: [...wants.symbols].sort(),
+      splits: [...kept, ...splits],
+    });
     return 'updated';
   } catch (e) {
     if (signal?.aborted) throw e;
