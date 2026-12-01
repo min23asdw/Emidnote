@@ -12,9 +12,11 @@ import {
   shadowTooltip,
   tooltipStyle,
 } from '@/features/dashboard/fmt';
+import type { ChartTheme } from '@/features/dashboard/charts/theme';
 import { colorOf } from '@/features/dashboard/widgets/types';
 import type { PerfAnalytics } from '@/domain/perfAnalytics';
 import { timeAxis, type ChartProps } from './PerfCharts';
+import { useSplitMarkLine } from './useSplitMarkLine';
 
 /**
  * Per-ticker views over time: each ticker's gain week by week, and what went into each ticker against what came back
@@ -46,10 +48,23 @@ export function gainLines(gainBySymbol: Readonly<Record<string, readonly number[
     .map(({ symbol, values }) => ({ symbol, values }));
 }
 
+/** The zero line, then any split lines: one markLine, as a series carries only one. */
+function zeroAndSplits(theme: ChartTheme, splitLine: ReturnType<typeof useSplitMarkLine>) {
+  const zero = {
+    yAxis: 0,
+    lineStyle: { color: theme.muted, type: 'solid', width: 1 },
+    label: { show: false },
+    tooltip: { show: false },
+  };
+  return { silent: !splitLine, symbol: 'none', ...splitLine, data: [zero, ...(splitLine?.data ?? [])] };
+}
+
 /** Each ticker's gain in THB week by week: value then + money taken out − money put in. */
 export function GainByTickerChart({ r, theme, locale, phone, colors }: ChartProps) {
   const { t } = useTranslation();
   const lines = useMemo(() => gainLines(r.gainBySymbol), [r.gainBySymbol]);
+  const shown = useMemo(() => lines.map((l) => l.symbol), [lines]);
+  const splitLine = useSplitMarkLine(shown, r.weeks, theme);
   const option = useMemo(
     () => ({
       tooltip: {
@@ -85,22 +100,13 @@ export function GainByTickerChart({ r, theme, locale, phone, colors }: ChartProp
           lineStyle: { color, width: 2 },
           itemStyle: { color },
           emphasis: { focus: 'series' },
-          // The zero line on the first series: above it the ticker has made money, below it lost.
-          ...(k === 0
-            ? {
-                markLine: {
-                  silent: true,
-                  symbol: 'none',
-                  label: { show: false },
-                  lineStyle: { color: theme.muted, type: 'solid', width: 1 },
-                  data: [{ yAxis: 0 }],
-                },
-              }
-            : {}),
+          // The zero line (above it the ticker has made money, below it lost) and the stock splits of the drawn
+          // tickers (the price is raw, so a split reads as a jump without them) share the first series' markLine.
+          ...(k === 0 ? { markLine: zeroAndSplits(theme, splitLine) } : {}),
         };
       }),
     }),
-    [lines, r.weeks, theme, locale, colors],
+    [lines, r.weeks, theme, locale, colors, splitLine],
   );
   return (
     <ChartCard

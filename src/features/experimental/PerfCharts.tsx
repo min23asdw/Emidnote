@@ -6,6 +6,7 @@ import type { ChartTheme } from '@/features/dashboard/charts/theme';
 import { axisLabelFmt, axisStyle, chartHeight, compact, money, pct, tooltipStyle } from '@/features/dashboard/fmt';
 import { colorOf } from '@/features/dashboard/widgets/types';
 import { PERF_OTHER, type PerfResult } from '@/domain/performance';
+import { useSplitMarkLine } from './useSplitMarkLine';
 
 export interface ChartProps {
   r: PerfResult;
@@ -163,6 +164,8 @@ export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
   const { t } = useTranslation();
   const [share, setShare] = useState(false);
   const name = useCallback((s: string) => (s === PERF_OTHER ? t('exp.stack.other') : s), [t]);
+  const symbols = useMemo(() => r.stack.map((s) => s.symbol), [r.stack]);
+  const splitLine = useSplitMarkLine(symbols, r.weeks, theme);
   const option = useMemo(() => {
     const data = (values: number[]) =>
       r.weeks.map((w, i) => [w, share ? (r.value[i]! > 0 ? values[i]! / r.value[i]! : 0) : values[i]!]);
@@ -196,7 +199,7 @@ export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
           formatter: (v: number) => (share ? pct(v, locale, 0) : compact(v, locale)),
         },
       },
-      series: r.stack.map((s) => {
+      series: r.stack.map((s, k) => {
         const color = s.symbol === PERF_OTHER ? theme.muted : colorOf(colors, theme, s.symbol);
         return {
           name: name(s.symbol),
@@ -208,10 +211,12 @@ export function StackChart({ r, theme, locale, phone, colors }: ChartProps) {
           itemStyle: { color },
           emphasis: { focus: 'series' },
           data: data(s.values),
+          // Stock splits of the stacked tickers: the values use raw prices, so a split reads as a drop.
+          ...(k === 0 && splitLine ? { markLine: splitLine } : {}),
         };
       }),
     };
-  }, [r, theme, locale, share, colors, name, t]);
+  }, [r, theme, locale, share, colors, name, t, splitLine]);
   return (
     <ChartCard
       id="exp-stack"
