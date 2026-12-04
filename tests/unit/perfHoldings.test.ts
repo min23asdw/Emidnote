@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { perfAnalytics } from '@/domain/perfAnalytics';
 import { weeklyPerformance, type PerfTrade } from '@/domain/performance';
+import { defaultPicks, gainLines } from '@/features/experimental/GainByTicker';
 
 /** Average cost on the price path, gain per ticker week by week, and money in vs out per ticker. */
 
@@ -102,5 +103,33 @@ describe('money in vs out per ticker', () => {
     expect(x.proceeds).toBeCloseTo(10 * aaaRaw[40]! * FX, 6);
     expect(x.valueNow).toBeCloseTo(40 * aaaRaw[last]! * FX, 6);
     expect(a.capital[1]).toEqual({ symbol: 'BBB', bought: 34000, proceeds: 34000, valueNow: 0 });
+  });
+});
+
+describe('gain chart lines', () => {
+  it('the result lists what is still held, and the chart draws only those', () => {
+    expect(result.heldNow).toEqual(['AAA']);
+    expect(gainLines(result.gainBySymbol, result.heldNow).map((l) => l.symbol)).toEqual(['AAA']);
+  });
+
+  it('draws every ticker held, however many, largest gain or loss first', () => {
+    const symbols = Array.from({ length: 20 }, (_, i) => `S${String(i).padStart(2, '0')}`);
+    const gains = Object.fromEntries(symbols.map((s, i) => [s, [0, i + 1]]));
+    const lines = gainLines(gains, symbols);
+    expect(lines).toHaveLength(20);
+    expect(lines[0]!.symbol).toBe('S19');
+  });
+});
+
+describe('gain chart picks', () => {
+  const line = (symbol: string, last: number) => ({ symbol, values: [0, last], last });
+
+  it('starts with the three largest gains and the three largest losses', () => {
+    const lines = [5, 40, -3, 20, -50, 10, -1, -7].map((v, i) => line(`S${i}`, v));
+    expect(defaultPicks(lines)).toEqual(['S1', 'S3', 'S5', 'S4', 'S7', 'S2']);
+  });
+
+  it('takes what there is when one side is short', () => {
+    expect(defaultPicks([line('A', 10), line('B', -2)])).toEqual(['A', 'B']);
   });
 });

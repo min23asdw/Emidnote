@@ -24,6 +24,8 @@ interface ChartCardProps {
   className?: string;
   /** Badges or controls shown next to the title. */
   extra?: ReactNode;
+  /** Shown at the right edge, just before the table toggle (e.g. a colour key); hidden while showing the table. */
+  aside?: ReactNode;
   /** Receives a callback ref for the card's main chart (used by PNG export). */
   children: (chartRef: (h: EChartHandle | null) => void) => ReactNode;
 }
@@ -60,7 +62,7 @@ function useNearViewport(): [observe: (el: HTMLElement | null) => void, seen: bo
  * Spec §10.4 ChartCard: title + info, "view as table" (accessible fallback, spec §10.4), PNG export and an empty
  * state for every widget (spec §13 M5).
  */
-export function ChartCard({ id, title, info, empty, table, className, extra, children }: ChartCardProps) {
+export function ChartCard({ id, title, info, empty, table, className, extra, aside, children }: ChartCardProps) {
   const { t } = useTranslation();
   const [asTable, setAsTable] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
@@ -111,7 +113,9 @@ export function ChartCard({ id, title, info, empty, table, className, extra, chi
           </div>
         )}
         {!empty && (
-          <div className="ms-auto flex shrink-0 items-center gap-1">
+          // With an aside the group may wrap (the key above the buttons) instead of running off a phone screen.
+          <div className={cn('ms-auto flex items-center gap-1', aside ? 'flex-wrap justify-end' : 'shrink-0')}>
+            {aside && !asTable && <div className="me-1 flex items-center">{aside}</div>}
             <button
               type="button"
               className="inline-flex h-8 pointer-coarse:h-11 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"

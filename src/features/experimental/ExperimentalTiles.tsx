@@ -10,7 +10,8 @@ import { ChaseChart, CorrelationChart, RiskReturnChart } from './PerfRisk';
 import { FxSplitChart } from './FxSplitChart';
 import { ConcentrationChart, MonthlyGridChart } from './PerfMore';
 import { MonthlyFlowsChart, RollingChart, SalesChart } from './PerfFlows';
-import { CapitalChart, GainByTickerChart } from './PerfHoldings';
+import { CapitalChart } from './PerfHoldings';
+import { GainByTickerChart } from './GainByTicker';
 import {
   BetaChart,
   ContributionChart,

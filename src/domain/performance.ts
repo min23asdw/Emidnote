@@ -72,9 +72,12 @@ export interface PerfResult {
   netFlow: Record<string, number>;
   /**
    * Per symbol, aligned to `weeks`: value held that week + money taken out − money put in so far (THB). Its last week
-   * is the ticker's whole gain at market prices. Only the `top` symbols with the largest gain or loss now.
+   * is the ticker's whole gain at market prices. Every symbol still held, plus the `top` with the largest gain or
+   * loss now.
    */
   gainBySymbol: Record<string, number[]>;
+  /** Symbols still held at the last week, A–Z. */
+  heldNow: string[];
   /** Weekly concentration over every held ticker (not the folded stack); null weights in weeks with nothing held. */
   concentration: WeeklyConcentration;
 }
@@ -260,9 +263,15 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
     .slice(0, top);
   const rest = symbols.filter((s) => !named.includes(s));
   const other = weeks.map((_, i) => rest.reduce((t, s) => t + perSymbol.get(s)![i]!, 0));
-  // Only the tickers the gain chart draws: one array per symbol traded would double the result for nothing.
+  const heldNow = symbols.filter((s) => (units.get(s) ?? 0) > 0).sort();
+  // Only the tickers the gain chart can draw (every one still held, plus the largest gains and losses): one array per
+  // symbol traded would double the result for nothing.
+  const biggest = [...gain]
+    .sort((a, b) => Math.abs(b[1][last]!) - Math.abs(a[1][last]!) || a[0].localeCompare(b[0]))
+    .slice(0, top)
+    .map(([s]) => s);
   const gainBySymbol = Object.fromEntries(
-    [...gain].sort((a, b) => Math.abs(b[1][last]!) - Math.abs(a[1][last]!) || a[0].localeCompare(b[0])).slice(0, top),
+    [...new Set([...biggest, ...heldNow])].map((s) => [s, gain.get(s)!] as const),
   );
   const stack = [
     ...named.map((symbol) => ({ symbol, values: perSymbol.get(symbol)! })),
@@ -282,6 +291,7 @@ export function weeklyPerformance(input: PerfInput): PerfResult | null {
     market: Object.fromEntries(market),
     netFlow,
     gainBySymbol,
+    heldNow,
     concentration: weeklyConcentration(perSymbol, weeks.length),
   };
 }

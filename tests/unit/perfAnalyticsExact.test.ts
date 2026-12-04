@@ -30,6 +30,7 @@ const result = (over: Partial<PerfResult> & Pick<PerfResult, 'weeks' | 'twr'>): 
   market: {},
   netFlow: {},
   gainBySymbol: {},
+  heldNow: [],
   concentration: { top1: [], top5: [], leader: [], count: [] },
   ...over,
 });

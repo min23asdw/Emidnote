@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { PriceBadge } from '../PriceSource';
 import { ChartCard } from '../ChartCard';
 import { EChart } from '../charts/EChart';
-import { CAPITAL_TOP, CapitalBulletCard } from '../charts/CapitalBullet';
+import { CapitalBulletCard } from '../charts/CapitalBullet';
 import {
   axisLabelFmt,
   axisStyle,
@@ -110,7 +110,7 @@ export function CapitalBackWidget({ m, theme, locale, phone }: WidgetProps) {
       all={m.pnl.capital}
       id="capital-back"
       title={t('dash.pnl.capitalBack.title')}
-      info={t('dash.pnl.capitalBack.info', { n: CAPITAL_TOP })}
+      info={t('dash.pnl.capitalBack.info')}
       testId="chart-capital-back"
       theme={theme}
       locale={locale}
