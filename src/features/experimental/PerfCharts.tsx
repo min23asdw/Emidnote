@@ -34,7 +34,17 @@ export const lineSeries = (name: string, data: (number | null)[], weeks: string[
   ...extra,
 });
 
-export const timeAxis = (theme: ChartTheme) => ({ type: 'time', ...axisStyle(theme), splitLine: { show: false } });
+/** Time x-axis; labels that would collide are dropped, and a phone gets fewer of them. */
+export const timeAxis = (theme: ChartTheme, phone = false) => {
+  const style = axisStyle(theme);
+  return {
+    type: 'time',
+    ...style,
+    ...(phone ? { splitNumber: 3 } : {}),
+    axisLabel: { ...style.axisLabel, hideOverlap: true },
+    splitLine: { show: false },
+  };
+};
 
 /** TWR of the portfolio vs the price return (in THB) of QQQ, SPY and gold. */
 export function TwrChart({ r, theme, locale, phone }: ChartProps) {

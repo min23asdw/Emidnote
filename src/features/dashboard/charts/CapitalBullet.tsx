@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
 import { EChart } from './EChart';
@@ -14,64 +14,29 @@ import type { CapitalRow } from '@/domain/perfAnalytics';
 
 export type { CapitalRow };
 
-/** Rows visible at once; past this many the chart scrolls inside its card. */
+/** Rows drawn before "show all": the largest buys. Fewer on a phone, where each row is a screen's width. */
 export const CAPITAL_VISIBLE = 12;
-/** Bar thickness of the money-in track and of the money-back bar drawn inside it. */
-const TRACK_WIDTH = 29;
-const BACK_WIDTH = TRACK_WIDTH - 4;
-/** Height per ticker row: the bar plus a two-line gain label. */
-const ROW_HEIGHT = 48;
-/** Height of the value axis drawn under the scrolling chart. */
+export const CAPITAL_VISIBLE_PHONE = 6;
+
+/** Bar and row sizes; a phone gets thinner bars and rows so more fit on one screen. */
+function sizes(phone: boolean) {
+  const track = phone ? 22 : 29;
+  return { track, back: track - 4, row: phone ? 40 : 48, labelRoom: phone ? 76 : 96, font: phone ? 12 : 13 };
+}
+/** Height of the value axis under the rows. */
 const AXIS_HEIGHT = 28;
 
-/** Chart height for `n` ticker rows and the hidden value-label row, never under the usual height less the axis. */
+/** Chart height for `n` ticker rows plus the value axis, never under the usual height. */
 function rowsHeight(phone: boolean, n: number): number {
-  return Math.max(chartHeight(phone, 320) - AXIS_HEIGHT, n * ROW_HEIGHT + 24);
+  return Math.max(chartHeight(phone, 320), n * sizes(phone).row + 24 + AXIS_HEIGHT);
 }
 
-/** The longer of money in and money back, per row: both charts take their value scale from it. */
+/** The longer of money in and money back, per row: the value scale follows it. */
 const rowReach = (x: CapitalRow) => Math.max(x.bought, x.proceeds + x.valueNow);
 
-/**
- * Grid and value axis shared by the chart and the axis drawn under it. The symbol labels and the value labels are laid
- * out the same way in both (hidden where not wanted), so `containLabel` gives both the same plot width and the axis
- * lines up with the bars.
- */
-function sharedLayout(theme: ChartTheme, locale: Locale, showValues: boolean) {
-  const label = axisLabelFmt(theme, (v: number) => compact(v, locale));
-  return {
-    grid: { left: 8, right: 96, containLabel: true },
-    xAxis: {
-      type: 'value',
-      ...axisStyle(theme),
-      axisLabel: showValues ? label : { ...label, color: 'transparent' },
-    },
-  };
-}
-
-/**
- * The value axis alone (0, 50K, 100K …), for under the chart's scroll box so it stays in view while the rows scroll.
- * An invisible bar per row as long as the chart's longest gives it the same scale.
- */
-export function capitalAxisOption(rows: readonly CapitalRow[], theme: ChartTheme, locale: Locale) {
-  const symbols = rows.map((x) => x.symbol);
-  const { grid, xAxis } = sharedLayout(theme, locale, true);
-  const yAxis = symbolAxis(theme, symbols);
-  return {
-    animation: false,
-    grid: { ...grid, top: 0, bottom: 0 },
-    xAxis: { ...xAxis, splitLine: { show: false } },
-    yAxis: { ...yAxis, axisLabel: { ...yAxis.axisLabel, color: 'transparent' } },
-    series: [
-      {
-        type: 'bar',
-        silent: true,
-        data: rows.map(rowReach),
-        itemStyle: { color: 'transparent' },
-        tooltip: { show: false },
-      },
-    ],
-  };
+/** The rows to draw: the `limit` largest buys unless all are asked for. Rows come largest buy first. */
+export function capitalShown<T>(rows: readonly T[], limit: number, all: boolean): readonly T[] {
+  return all ? rows : rows.slice(0, limit);
 }
 
 /** Gain and gain as a share of what was bought (null when nothing was bought). */
@@ -91,7 +56,9 @@ export function capitalOption(
   locale: Locale,
   t: (key: string) => string,
   sym: string,
+  phone = false,
 ) {
+  const size = sizes(phone);
   const sold = theme.palette[1] ?? theme.accent;
   const symbols = rows.map((x) => x.symbol);
   const rich = signedRich(theme);
@@ -101,9 +68,7 @@ export function capitalOption(
     const { gain, ratio } = capitalGain(x);
     return `{${gain >= 0 ? 'up' : 'down'}|${signedMoney(gain, locale, sym)}}\n{sub|${pct(ratio, locale)}}`;
   };
-  const overlay = { type: 'bar', yAxisIndex: 1, barWidth: TRACK_WIDTH, barGap: '-100%', silent: true };
-  // Value labels hidden but laid out: the axis under the scroll box shows them (see sharedLayout).
-  const { grid, xAxis } = sharedLayout(theme, locale, false);
+  const overlay = { type: 'bar', yAxisIndex: 1, barWidth: size.track, barGap: '-100%', silent: true };
   return {
     tooltip: {
       ...shadowTooltip(theme),
@@ -121,15 +86,19 @@ export function capitalOption(
         ].join('<br/>');
       },
     },
-    grid: { ...grid, top: 8, bottom: 0 },
-    xAxis,
+    grid: { left: 8, right: size.labelRoom, top: 8, bottom: 8, containLabel: true },
+    xAxis: {
+      type: 'value',
+      ...axisStyle(theme),
+      axisLabel: { ...axisLabelFmt(theme, (v: number) => compact(v, locale)), hideOverlap: true },
+    },
     yAxis: [symbolAxis(theme, symbols), { type: 'category', data: symbols, show: false }],
     series: [
       {
         name: t('exp.capital.bought'),
         type: 'bar',
         yAxisIndex: 1,
-        barWidth: TRACK_WIDTH,
+        barWidth: size.track,
         data: rows.map((x) => x.bought),
         itemStyle: { color: theme.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', borderRadius: 4 },
         emphasis: { disabled: true },
@@ -164,8 +133,8 @@ export function capitalOption(
           formatter: (p: { dataIndex: number }) => gainLabel(p.dataIndex),
           rich: {
             ...rich,
-            up: { ...rich.up, fontSize: 13, lineHeight: 18 },
-            down: { ...rich.down, fontSize: 13, lineHeight: 18 },
+            up: { ...rich.up, fontSize: size.font, lineHeight: size.font + 5 },
+            down: { ...rich.down, fontSize: size.font, lineHeight: size.font + 5 },
           },
         },
         tooltip: { show: false },
@@ -175,7 +144,7 @@ export function capitalOption(
         name: t('exp.capital.proceeds'),
         type: 'bar',
         stack: 'back',
-        barWidth: BACK_WIDTH,
+        barWidth: size.back,
         data: rows.map((x) => x.proceeds),
         itemStyle: { color: sold, borderRadius: [4, 0, 0, 4] },
         z: 2,
@@ -184,7 +153,7 @@ export function capitalOption(
         name: t('exp.capital.now'),
         type: 'bar',
         stack: 'back',
-        barWidth: BACK_WIDTH,
+        barWidth: size.back,
         data: rows.map((x) => x.valueNow),
         itemStyle: { color: theme.primary, borderRadius: [0, 4, 4, 0] },
         z: 2,
@@ -194,8 +163,8 @@ export function capitalOption(
 }
 
 /**
- * The colour key, at the right of the card's header next to the table toggle, so it stays in view while the rows scroll. Plain HTML rather than an
- * ECharts legend, which lives inside the chart and would scroll away with it; looks like legendStyle's.
+ * The colour key, at the right of the card's header next to the table toggle. Plain HTML rather than an ECharts
+ * legend, so it wraps on a phone instead of taking rows from the chart; looks like legendStyle's.
  */
 function CapitalLegend({ theme, t }: { theme: ChartTheme; t: (key: string) => string }) {
   const swatch = { width: 12, height: 8, borderRadius: 2 };
@@ -249,10 +218,13 @@ export function CapitalBulletCard({
   extra,
 }: CapitalBulletCardProps) {
   const { t } = useTranslation();
-  // Only what is still held; largest at the top: a category y-axis draws its first entry at the bottom.
-  const rows = useMemo(() => all.filter((x) => x.valueNow > 0).reverse(), [all]);
-  const option = useMemo(() => capitalOption(rows, theme, locale, t, sym), [rows, theme, locale, t, sym]);
-  const axis = useMemo(() => capitalAxisOption(rows, theme, locale), [rows, theme, locale]);
+  const [showAll, setShowAll] = useState(false);
+  const held = useMemo(() => all.filter((x) => x.valueNow > 0), [all]);
+  const limit = phone ? CAPITAL_VISIBLE_PHONE : CAPITAL_VISIBLE;
+  const hidden = Math.max(0, held.length - limit);
+  // Largest at the top: a category y-axis draws its first entry at the bottom.
+  const rows = useMemo(() => [...capitalShown(held, limit, showAll)].reverse(), [held, limit, showAll]);
+  const option = useMemo(() => capitalOption(rows, theme, locale, t, sym, phone), [rows, theme, locale, t, sym, phone]);
   return (
     <ChartCard
       id={id}
@@ -260,7 +232,7 @@ export function CapitalBulletCard({
       info={info}
       extra={extra}
       aside={<CapitalLegend theme={theme} t={t} />}
-      empty={rows.length === 0 ? t('dash.empty.noHoldings') : null}
+      empty={held.length === 0 ? t('dash.empty.noHoldings') : null}
       table={() => ({
         columns: [
           t('dash.col.symbol'),
@@ -279,24 +251,28 @@ export function CapitalBulletCard({
       })}
     >
       {(ref) => (
-        // Past CAPITAL_VISIBLE rows the chart keeps its full height and scrolls inside this box (wheel or touch);
-        // the colour key (in the header) and the value axis under the box stay in view.
+        // No scroll box inside the card: a page scroll must never get caught in the chart. The largest buys are drawn
+        // and the rest wait behind "show all", which grows the chart instead.
         <div className="flex flex-col">
-          <div
-            className="overflow-y-auto"
-            style={{ maxHeight: rowsHeight(phone, CAPITAL_VISIBLE) }}
-            data-testid={`${testId}-scroll`}
-          >
-            <EChart
-              ref={ref}
-              option={option}
-              height={rowsHeight(phone, rows.length)}
-              label={title}
-              theme={theme}
-              testId={testId}
-            />
-          </div>
-          <EChart option={axis} height={AXIS_HEIGHT} label={title} theme={theme} testId={`${testId}-axis`} />
+          <EChart
+            ref={ref}
+            option={option}
+            height={rowsHeight(phone, rows.length)}
+            label={title}
+            theme={theme}
+            testId={testId}
+          />
+          {hidden > 0 || showAll ? (
+            <button
+              type="button"
+              className="mt-1 self-center rounded-full px-3 py-1.5 text-xs font-medium text-primary hover:bg-muted"
+              aria-expanded={showAll}
+              onClick={() => setShowAll((v) => !v)}
+              data-testid={`${testId}-more`}
+            >
+              {showAll ? t('exp.capital.showLess') : t('exp.capital.showAll', { count: held.length })}
+            </button>
+          ) : null}
         </div>
       )}
     </ChartCard>

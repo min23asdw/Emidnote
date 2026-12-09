@@ -24,12 +24,14 @@ import { GainPicker, type GainChip } from './GainPicker';
 
 /** Desktop height before the 1.5× stretch: every held ticker is a line, so the chart gets taller to stay readable. */
 const GAIN_HEIGHT = 340;
-/** Tickers picked at first: this many largest gains and this many largest losses. */
+/** Tickers picked at first: this many largest gains and this many largest losses (fewer on a phone). */
 const DEFAULT_EACH_SIDE = 3;
+const DEFAULT_EACH_SIDE_PHONE = 2;
 /** With nothing picked, the tooltip lists this many tickers with the largest gain or loss that week. */
 const TOOLTIP_FALLBACK = 5;
 /** Room on the right for the name and figure at the end of each picked line. */
 const END_LABEL_ROOM = 110;
+const END_LABEL_ROOM_PHONE = 84;
 
 /** Holds the zero and split lines on its own, so dimming or highlighting a ticker never dims them. */
 const MARKS = '__marks__';
@@ -89,6 +91,8 @@ interface GainOptionInput {
   locale: Locale;
   colors: Record<string, string>;
   splitLine: ReturnType<typeof useSplitMarkLine>;
+  /** A phone draws only the picked lines (no grey context) with fewer date labels. */
+  phone?: boolean;
 }
 
 type TooltipParam = { seriesName: string; marker: string; value: [string, number | null] };
@@ -112,16 +116,18 @@ function gainTooltip(
 
 /** Grey context lines first, picked ones on top in colour with an end label. */
 export function gainOption(input: GainOptionInput) {
-  const { lines, picked, weeks, theme, locale, colors, splitLine } = input;
-  const ordered = [...lines.filter((l) => !picked.has(l.symbol)), ...lines.filter((l) => picked.has(l.symbol))];
+  const { lines, picked, weeks, theme, locale, colors, splitLine, phone = false } = input;
+  // On a phone the grey context lines only blur the picked ones on a narrow chart: the chips still list every ticker.
+  const context = phone ? [] : lines.filter((l) => !picked.has(l.symbol));
+  const ordered = [...context, ...lines.filter((l) => picked.has(l.symbol))];
   return {
     tooltip: {
       ...tooltipStyle(theme),
       trigger: 'axis',
       formatter: (ps: (TooltipParam & { dataIndex: number })[]) => gainTooltip(input, ps),
     },
-    grid: { left: 8, right: END_LABEL_ROOM, top: 16, bottom: 8, containLabel: true },
-    xAxis: timeAxis(theme),
+    grid: { left: 8, right: phone ? END_LABEL_ROOM_PHONE : END_LABEL_ROOM, top: 16, bottom: 8, containLabel: true },
+    xAxis: timeAxis(theme, phone),
     yAxis: {
       type: 'value',
       ...axisStyle(theme),
@@ -149,6 +155,7 @@ export function gainOption(input: GainOptionInput) {
                 show: true,
                 color,
                 fontWeight: 600,
+                ...(phone ? { fontSize: 11 } : {}),
                 formatter: (p: { seriesName: string; value: [string, number | null] }) =>
                   `${p.seriesName} ${compact(p.value[1] ?? 0, locale)}`,
               }
@@ -161,12 +168,14 @@ export function gainOption(input: GainOptionInput) {
 }
 
 /** Picked tickers: the default pick until the user changes it, kept to tickers still drawn. */
-function usePicked(lines: readonly GainLine[]) {
+function usePicked(lines: readonly GainLine[], phone: boolean) {
   const [chosen, setChosen] = useState<readonly string[] | null>(null);
   const picked = useMemo(() => {
     const drawn = new Set(lines.map((l) => l.symbol));
-    return new Set((chosen ?? defaultPicks(lines)).filter((s) => drawn.has(s)));
-  }, [chosen, lines]);
+    return new Set(
+      (chosen ?? defaultPicks(lines, phone ? DEFAULT_EACH_SIDE_PHONE : DEFAULT_EACH_SIDE)).filter((s) => drawn.has(s)),
+    );
+  }, [chosen, lines, phone]);
   const toggle = useCallback(
     (symbol: string) => setChosen(picked.has(symbol) ? [...picked].filter((s) => s !== symbol) : [...picked, symbol]),
     [picked],
@@ -180,13 +189,13 @@ function usePicked(lines: readonly GainLine[]) {
 export function GainByTickerChart({ r, theme, locale, phone, colors }: ChartProps) {
   const { t } = useTranslation();
   const lines = useMemo(() => gainLines(r.gainBySymbol, r.heldNow), [r.gainBySymbol, r.heldNow]);
-  const { picked, toggle, reset, clear } = usePicked(lines);
+  const { picked, toggle, reset, clear } = usePicked(lines, phone);
   const pickedList = useMemo(() => [...picked], [picked]);
   // Split lines only for the picked tickers: one per split of every ticker held would bury the chart.
   const splitLine = useSplitMarkLine(pickedList, r.weeks, theme);
   const option = useMemo(
-    () => gainOption({ lines, picked, weeks: r.weeks, theme, locale, colors, splitLine }),
-    [lines, picked, r.weeks, theme, locale, colors, splitLine],
+    () => gainOption({ lines, picked, weeks: r.weeks, theme, locale, colors, splitLine, phone }),
+    [lines, picked, r.weeks, theme, locale, colors, splitLine, phone],
   );
   const chips: GainChip[] = useMemo(
     () =>
@@ -222,6 +231,7 @@ export function GainByTickerChart({ r, theme, locale, phone, colors }: ChartProp
             onClear={clear}
             theme={theme}
             locale={locale}
+            phone={phone}
           />
           <EChart
             ref={ref}

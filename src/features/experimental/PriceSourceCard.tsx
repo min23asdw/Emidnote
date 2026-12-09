@@ -9,7 +9,8 @@ import { cn } from '@/lib/cn';
 import { formatDate } from '@/lib/formatDate';
 import { clearPriceCache, readApiKey, readConsent, writeApiKey, writeConsent } from './twelveData';
 import { readMassiveKey, writeMassiveKey } from './massive';
-import { countPrices } from './priceStore';
+import { countPrices, newestFetchDay } from './priceStore';
+import { lastCloseDay } from './closeDay';
 import { releaseAutoUpdate } from './autoUpdate';
 import { resetPerfJob, startPerfJob, type PerfLedger, type PerfStatus } from './perfJob';
 
@@ -40,6 +41,7 @@ export function PriceSourceCard({ status, ledger, failed, today, locale, onSetti
   const [confirmClear, setConfirmClear] = useState(false);
   // Follows the store live: turns on as a fetch writes the first series, off once they are cleared.
   const stored = useLiveQuery(countPrices) ?? 0;
+  const fetchedOn = useLiveQuery(newestFetchDay) ?? null;
   const loading = status.kind === 'loading';
   if (loading && open) setOpen(false);
 
@@ -141,7 +143,9 @@ export function PriceSourceCard({ status, ledger, failed, today, locale, onSetti
 
   if (settled && ready.result) {
     const r = ready.result;
-    const last = r.weeks[r.weeks.length - 1];
+    // Weeks are keyed by their Monday; the title names the trading day of the newest close instead.
+    const lastWeek = r.weeks[r.weeks.length - 1]!;
+    const last = lastCloseDay(lastWeek, fetchedOn ?? today);
     // Every held ticker and benchmark already reaches this week: an update would ask for nothing.
     const upToDate = !ready.stale;
     return (

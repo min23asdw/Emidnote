@@ -1030,7 +1030,7 @@
       },
       "capitalBack": {
         "title": "Money in vs money back, per ticker",
-        "info": "Dashed outline: everything spent buying the ticker. Filled bar: sale proceeds, then what is still held is worth now. A bar past its outline made money. Shows every ticker still held, largest buys first; past 12 the chart scrolls (the table also lists tickers sold off). Prices: latest monthly statement, or your last trade if newer or missing (no network); fetched market prices are used where newer."
+        "info": "Dashed outline: everything spent buying the ticker. Filled bar: sale proceeds, then what is still held is worth now. A bar past its outline made money. Shows the tickers still held, largest buys first: 6 on a phone, 12 on a larger screen, and “Show all” draws the rest (the table also lists tickers sold off). Prices: latest monthly statement, or your last trade if newer or missing (no network); fetched market prices are used where newer."
       },
       "themeReturn": {
         "title": "Return by theme",
@@ -1362,7 +1362,7 @@
     "card": {
       "setupTitle": "Connect market prices",
       "setupBody": "Add your free Twelve Data API key, then fetch. Only tickers and a start date are sent.",
-      "readyTitle": "Prices up to the week of {{date}}",
+      "readyTitle": "Latest close: {{date}}",
       "readyMeta": "{{priced}} tickers priced · stored on this device",
       "noNetwork": "no network used this time",
       "usedNetwork": "{{count}} fetched this time",
@@ -1482,18 +1482,20 @@
     },
     "gain": {
       "title": "Gain per ticker over time",
-      "info": "Each week, how much each ticker has made you in baht = value held that week + sale proceeds − money spent so far, FX included. Above zero is a gain, below a loss. Every ticker still held is a faint grey line; picked ones are drawn in colour with their name at the end (at first the 3 largest gains and 3 largest losses). Press a chip above or click a line to pick or unpick it. The last week matches “Who moved the portfolio”.",
+      "info": "Each week, how much each ticker has made you in baht = value held that week + sale proceeds − money spent so far, FX included. Above zero is a gain, below a loss. Every ticker still held is a faint grey line; picked ones are drawn in colour with their name at the end (at first the 3 largest gains and 3 largest losses). Press a chip above or click a line to pick or unpick it. On a phone only the picked lines are drawn (2 largest gains and 2 largest losses at first). The last week matches “Who moved the portfolio”.",
       "pick": "Tickers to highlight (press a chip or click a line)",
       "reset": "Default",
       "clear": "Clear"
     },
     "capital": {
       "title": "Money in vs money back, per ticker",
-      "info": "Grey bar: everything spent buying the ticker (baht). Paired bar: sale proceeds, then what is still held is worth now. When the paired bar is longer, the ticker made money. Shows every ticker still held, largest buys first; past 12 the chart scrolls (the table also lists tickers sold off). Holdings without a market price are left out.",
+      "info": "Grey bar: everything spent buying the ticker (baht). Paired bar: sale proceeds, then what is still held is worth now. When the paired bar is longer, the ticker made money. Shows the tickers still held, largest buys first: 6 on a phone, 12 on a larger screen, and “Show all” draws the rest (the table also lists tickers sold off). Holdings without a market price are left out.",
       "bought": "Bought",
       "proceeds": "Sale proceeds",
       "now": "Worth now",
-      "gain": "Gain/loss"
+      "gain": "Gain/loss",
+      "showAll": "Show all ({{count}})",
+      "showLess": "Show fewer"
     },
     "contrib": {
       "title": "Who moved the portfolio (market prices)",

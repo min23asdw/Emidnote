@@ -64,6 +64,19 @@ export async function countPrices(): Promise<number> {
   return priceDb().series.count();
 }
 
+/** The newest fetch day of any stored series (null when none is stored or IndexedDB can't be read). */
+export async function newestFetchDay(): Promise<ISODate | null> {
+  try {
+    let newest: ISODate | null = null;
+    await priceDb().series.each((s) => {
+      if (!s.missing && (newest === null || s.fetchedOn > newest)) newest = s.fetchedOn;
+    });
+    return newest;
+  } catch {
+    return null;
+  }
+}
+
 export async function clearPrices(): Promise<void> {
   await priceDb().series.clear();
 }

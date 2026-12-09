@@ -19,10 +19,21 @@ interface GainPickerProps {
   onClear: () => void;
   theme: ChartTheme;
   locale: Locale;
+  /** A phone keeps the chips on one row that swipes sideways, so the page's own scroll never gets caught. */
+  phone?: boolean;
 }
 
 /** One chip per ticker held: pressing it draws that ticker in colour on the gain chart, pressing again greys it out. */
-export function GainPicker({ chips, picked, onToggle, onReset, onClear, theme, locale }: GainPickerProps) {
+export function GainPicker({
+  chips,
+  picked,
+  onToggle,
+  onReset,
+  onClear,
+  theme,
+  locale,
+  phone = false,
+}: GainPickerProps) {
   const { t } = useTranslation();
   return (
     <div className="mb-2 flex flex-col gap-1.5">
@@ -37,11 +48,18 @@ export function GainPicker({ chips, picked, onToggle, onReset, onClear, theme, l
           </button>
         </span>
       </div>
-      <ul className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto" aria-label={t('exp.gain.pick')}>
+      <ul
+        className={
+          phone
+            ? '-mx-1 flex gap-1.5 overflow-x-auto overscroll-x-contain px-1 pb-1'
+            : 'flex max-h-24 flex-wrap gap-1.5 overflow-y-auto'
+        }
+        aria-label={t('exp.gain.pick')}
+      >
         {chips.map((c) => {
           const on = picked.has(c.symbol);
           return (
-            <li key={c.symbol}>
+            <li key={c.symbol} className="shrink-0">
               <button
                 type="button"
                 aria-pressed={on}
