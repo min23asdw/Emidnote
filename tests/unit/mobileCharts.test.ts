@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { capitalShown } from '@/features/dashboard/charts/CapitalBullet';
+import { capitalLayout } from '@/features/dashboard/charts/CapitalBullet';
 import type { ChartTheme } from '@/features/dashboard/charts/theme';
 import { gainOption, type GainLine } from '@/features/experimental/GainByTicker';
 import { timeAxis } from '@/features/experimental/PerfCharts';
 
-/** The money-in and gain-per-ticker charts on a phone: fewer rows and lines, no scroll box inside the card. */
+/** The money-in and gain-per-ticker charts on a phone: fewer rows and lines, the money-in box scrolls only after "show all". */
 
 const theme: ChartTheme = {
   dark: false,
@@ -20,16 +20,21 @@ const theme: ChartTheme = {
   palette: ['#0072B2', '#E69F00', '#009E73'],
 };
 
-describe('money in vs back: rows drawn', () => {
-  const rows = Array.from({ length: 15 }, (_, i) => `T${i}`);
-
-  it('draws only the largest buys until "show all"', () => {
-    expect(capitalShown(rows, 6, false)).toEqual(rows.slice(0, 6));
-    expect(capitalShown(rows, 6, true)).toEqual(rows);
+describe('money in vs back: chart and box heights', () => {
+  it('draws every row and clips the box to the largest buys, on a row edge', () => {
+    // Desktop rows are 48px and the grid keeps 8px above and below.
+    expect(capitalLayout(false, 44)).toEqual({ chart: 44 * 48 + 16, box: 12 * 48 + 16 });
+    expect(capitalLayout(true, 44)).toEqual({ chart: 44 * 40 + 16, box: 6 * 40 + 16 });
   });
 
-  it('draws every row when there are fewer than the limit', () => {
-    expect(capitalShown(rows.slice(0, 3), 12, false)).toEqual(rows.slice(0, 3));
+  it('shows the whole chart in the box when there are no more rows than the limit', () => {
+    expect(capitalLayout(false, 12)).toEqual({ chart: 12 * 48 + 16, box: 12 * 48 + 16 });
+  });
+
+  it('keeps the usual chart height for a few rows', () => {
+    const { chart, box } = capitalLayout(false, 2);
+    expect(chart).toBe(box);
+    expect(chart).toBeGreaterThan(2 * 48 + 16);
   });
 });
 

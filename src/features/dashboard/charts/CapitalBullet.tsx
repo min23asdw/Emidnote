@@ -1,7 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChartCard } from '../ChartCard';
-import { EChart } from './EChart';
+import { EChart, reducedMotion } from './EChart';
 import { axisLabelFmt, axisStyle, chartHeight, compact, money, pct, shadowTooltip, type Locale } from '../fmt';
 import type { ChartTheme } from './theme';
 import { signedMoney, signedRich, symbolAxis } from './chartStyle';
@@ -23,21 +23,26 @@ function sizes(phone: boolean) {
   const track = phone ? 22 : 29;
   return { track, back: track - 4, row: phone ? 40 : 48, labelRoom: phone ? 76 : 96, font: phone ? 12 : 13 };
 }
-/** Height of the value axis under the rows. */
+/** Height of the value axis strip under the rows. */
 const AXIS_HEIGHT = 28;
+/** The chart grid's room above the first row and below the last (8px each). */
+const GRID_PAD = 16;
 
-/** Chart height for `n` ticker rows plus the value axis, never under the usual height. */
-function rowsHeight(phone: boolean, n: number): number {
-  return Math.max(chartHeight(phone, 320), n * sizes(phone).row + 24 + AXIS_HEIGHT);
+/**
+ * Heights for `n` held tickers: the chart draws every row, and the box around it shows the largest buys (cut on a row
+ * edge) until "show all" lets it scroll. Neither height changes on that toggle, so nothing is redrawn and the page
+ * below stays put. The value axis is a separate strip under the box (AXIS_HEIGHT), so it stays in view.
+ */
+export function capitalLayout(phone: boolean, n: number): { chart: number; box: number } {
+  const { row } = sizes(phone);
+  const least = chartHeight(phone, 320) - AXIS_HEIGHT;
+  const limit = phone ? CAPITAL_VISIBLE_PHONE : CAPITAL_VISIBLE;
+  const chart = Math.max(least, n * row + GRID_PAD);
+  return { chart, box: n > limit ? Math.max(least, limit * row + GRID_PAD) : chart };
 }
 
 /** The longer of money in and money back, per row: the value scale follows it. */
 const rowReach = (x: CapitalRow) => Math.max(x.bought, x.proceeds + x.valueNow);
-
-/** The rows to draw: the `limit` largest buys unless all are asked for. Rows come largest buy first. */
-export function capitalShown<T>(rows: readonly T[], limit: number, all: boolean): readonly T[] {
-  return all ? rows : rows.slice(0, limit);
-}
 
 /** Gain and gain as a share of what was bought (null when nothing was bought). */
 export function capitalGain(x: CapitalRow): { gain: number; ratio: number | null } {
@@ -50,6 +55,40 @@ export function capitalGain(x: CapitalRow): { gain: number; ratio: number | null
  * so a bar running past the outline is a gain and one stopping short is a loss. Each row ends with the gain.
  * The track sits on a second, hidden category axis, so ECharts centres it on the same row instead of beside the bar.
  */
+/** The value axis (0, 50K, 100K...) along the bottom; `labels: false` keeps only its grid lines. */
+function valueAxis(theme: ChartTheme, locale: Locale, labels = true) {
+  return {
+    type: 'value',
+    ...axisStyle(theme),
+    axisLabel: { ...axisLabelFmt(theme, (v: number) => compact(v, locale)), hideOverlap: true, show: labels },
+  };
+}
+
+/** Every symbol label laid out (none skipped), so the label room on the left is the same in both charts. */
+function rowAxes(theme: ChartTheme, symbols: readonly string[], hidden = false) {
+  const base = symbolAxis(theme, symbols);
+  const label = { ...base.axisLabel, interval: 0, ...(hidden ? { color: 'transparent' } : {}) };
+  return [
+    { ...base, axisLabel: label },
+    { type: 'category', data: symbols, show: false },
+  ];
+}
+
+/**
+ * The value axis alone, drawn under the box that holds the rows, so 0 / 50K / 100K stay at the bottom while
+ * the rows scroll. It holds the same symbol labels (transparent) and the same longest bar (transparent), so its left
+ * edge and its scale match the chart above.
+ */
+export function capitalAxisOption(rows: readonly CapitalRow[], theme: ChartTheme, locale: Locale, phone = false) {
+  const symbols = rows.map((x) => x.symbol);
+  return {
+    grid: { left: 8, right: sizes(phone).labelRoom, top: 0, bottom: 8, containLabel: true },
+    xAxis: valueAxis(theme, locale),
+    yAxis: rowAxes(theme, symbols, true),
+    series: [{ type: 'bar', silent: true, data: rows.map(rowReach), itemStyle: { color: 'transparent' } }],
+  };
+}
+
 export function capitalOption(
   rows: readonly CapitalRow[],
   theme: ChartTheme,
@@ -87,12 +126,9 @@ export function capitalOption(
       },
     },
     grid: { left: 8, right: size.labelRoom, top: 8, bottom: 8, containLabel: true },
-    xAxis: {
-      type: 'value',
-      ...axisStyle(theme),
-      axisLabel: { ...axisLabelFmt(theme, (v: number) => compact(v, locale)), hideOverlap: true },
-    },
-    yAxis: [symbolAxis(theme, symbols), { type: 'category', data: symbols, show: false }],
+    // Grid lines only: the numbers sit in the axis strip under the scroll box (capitalAxisOption).
+    xAxis: valueAxis(theme, locale, false),
+    yAxis: rowAxes(theme, symbols),
     series: [
       {
         name: t('exp.capital.bought'),
@@ -223,8 +259,48 @@ export function CapitalBulletCard({
   const limit = phone ? CAPITAL_VISIBLE_PHONE : CAPITAL_VISIBLE;
   const hidden = Math.max(0, held.length - limit);
   // Largest at the top: a category y-axis draws its first entry at the bottom.
-  const rows = useMemo(() => [...capitalShown(held, limit, showAll)].reverse(), [held, limit, showAll]);
+  const rows = useMemo(() => [...held].reverse(), [held]);
   const option = useMemo(() => capitalOption(rows, theme, locale, t, sym, phone), [rows, theme, locale, t, sym, phone]);
+  const axisOption = useMemo(() => capitalAxisOption(rows, theme, locale, phone), [rows, theme, locale, phone]);
+  const size = capitalLayout(phone, held.length);
+  // The box always reserves its scrollbar's room (scrollbar-gutter), so "show all" never narrows and redraws the
+  // chart; the axis strip leaves the same room on its right to line up with it.
+  const box = useRef<HTMLDivElement>(null);
+  const [gutter, setGutter] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    setGutter(el ? el.offsetWidth - el.clientWidth : 0);
+  }, [held.length]);
+  // Scrolling stays on while "show fewer" glides back to the largest buys: turning it off at once would stop the glide.
+  const [scrollable, setScrollable] = useState(false);
+  const open = useRef(false);
+  const toggle = () => {
+    const el = box.current;
+    open.current = !showAll;
+    setShowAll(!showAll);
+    if (!showAll || !el) {
+      setScrollable(!showAll);
+      return;
+    }
+    // Reopened mid-glide: the box keeps scrolling.
+    const done = () => setScrollable(open.current);
+    if (el.scrollTop === 0 || reducedMotion()) {
+      el.scrollTop = 0;
+      done();
+      return;
+    }
+    el.scrollTo({ top: 0, behavior: 'smooth' });
+    // scrollend where the browser has it; the timer covers the rest (and a glide the user interrupts).
+    const timer = window.setTimeout(done, 700);
+    el.addEventListener(
+      'scrollend',
+      () => {
+        window.clearTimeout(timer);
+        done();
+      },
+      { once: true },
+    );
+  };
   return (
     <ChartCard
       id={id}
@@ -251,23 +327,40 @@ export function CapitalBulletCard({
       })}
     >
       {(ref) => (
-        // No scroll box inside the card: a page scroll must never get caught in the chart. The largest buys are drawn
-        // and the rest wait behind "show all", which grows the chart instead.
+        // The chart holds every row; the box shows the largest buys and, after "show all", scrolls on its own. Its
+        // height never changes, so the page below never moves, and the axis strip under it stays in view.
         <div className="flex flex-col">
-          <EChart
-            ref={ref}
-            option={option}
-            height={rowsHeight(phone, rows.length)}
-            label={title}
-            theme={theme}
-            testId={testId}
-          />
+          <div className="relative">
+            <div
+              ref={box}
+              className={scrollable ? 'overflow-y-auto' : 'overflow-hidden'}
+              style={{ height: size.box, scrollbarGutter: hidden > 0 ? 'stable' : undefined }}
+              data-testid={`${testId}-box`}
+            >
+              <EChart ref={ref} option={option} height={size.chart} label={title} theme={theme} testId={testId} />
+            </div>
+            {hidden > 0 ? (
+              // Fades the cut-off row while there is more below; fades away once the box scrolls.
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-0 h-10 transition-opacity duration-300"
+                style={{
+                  right: gutter,
+                  opacity: showAll ? 0 : 1,
+                  background: `linear-gradient(to bottom, transparent, ${theme.card})`,
+                }}
+              />
+            ) : null}
+          </div>
+          <div style={{ paddingRight: gutter }} data-testid={`${testId}-axis`}>
+            <EChart option={axisOption} height={AXIS_HEIGHT} label={title} theme={theme} />
+          </div>
           {hidden > 0 || showAll ? (
             <button
               type="button"
               className="mt-1 self-center rounded-full px-3 py-1.5 text-xs font-medium text-primary hover:bg-muted"
               aria-expanded={showAll}
-              onClick={() => setShowAll((v) => !v)}
+              onClick={toggle}
               data-testid={`${testId}-more`}
             >
               {showAll ? t('exp.capital.showLess') : t('exp.capital.showAll', { count: held.length })}

@@ -145,7 +145,9 @@ function touchTooltip(option: ChartOption, dom: () => HTMLElement | null): Chart
   } as ChartOption;
 }
 
-const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** The user asked the system for less motion. */
+export const reducedMotion = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** A canvas ECharts instance that follows its container's size and the app theme. */
 export const EChart = forwardRef<EChartHandle, EChartProps>(function EChart(
