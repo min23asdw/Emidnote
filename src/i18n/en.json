@@ -1654,7 +1654,7 @@
         "body": "It turns Dime!'s trade confirmation PDFs into a portfolio, charts and tax figures ready to use. Everything runs on your device; nothing is uploaded. Here's a quick look at what it does (the tour's figures are made up).",
         "bodyOwn": "A tool that turns Dime! trade confirmations (PDF) into a portfolio, charts and tax numbers. Everything runs on your device, nothing is uploaded. A quick look at what it does, with your own data.",
         "bodyShort": "Turns Dime! confirmation PDFs into a portfolio, charts and tax figures. Runs on your device, nothing uploaded (the tour's figures are made up).",
-        "bodyOwnShort": "Turns Dime! confirmation PDFs into a portfolio, charts and tax figures. Runs on your device, nothing uploaded. A look with your own data."
+        "bodyOwnShort": "Turns Dime! confirmation PDFs into a portfolio, charts and tax figures."
       },
       "features": {
         "title": "What it does",
@@ -1662,57 +1662,57 @@
       },
       "kpi": {
         "title": "Your portfolio in one card",
-        "body": "Value, cost, realised and unrealised profit in baht, split into the part from stock prices and the part from the exchange rate."
+        "body": "Value, cost, realised and unrealised profit, in baht."
       },
       "insights": {
         "title": "Summed up in words",
-        "body": "The app reads the portfolio for you: what made the most, how concentrated you are, how much you sold this year, without digging through tables."
+        "body": "What made the most, and how concentrated your portfolio is."
       },
       "charts": {
         "title": "More than 20 charts",
-        "body": "Money invested over time, holdings mix, a trading calendar, dividends and more. Press \"Customize\" to move, resize or hide them."
+        "body": "Money invested over time, holdings mix, a trading calendar, dividends."
       },
       "txExcel": {
         "title": "Every trade in one table",
-        "body": "Every line of every confirmation is read and gathered here; search, filter and group it. Press Excel to get a workbook like this, with sheets for trades, documents, positions, lots, realised gains and checks."
+        "body": "An Excel workbook with sheets for trades, documents, positions, lots, realised gains and checks."
       },
       "salesTab": {
         "title": "Sales and cost",
-        "body": "This page's second view: every sale with its cost and profit in baht, the same figures the tax estimate uses."
+        "body": "For each sale, which purchases its cost came from."
       },
       "salesExcel": {
         "title": "Sales as an Excel workbook",
-        "body": "Press it to get a workbook like this: a yearly summary, every sale (proceeds, cost, the sell and buy exchange rates, the currency part of the gain, the invoice number) and the cost lots used."
+        "body": "A yearly summary, every sale, and the cost lots used."
       },
       "saleLots": {
         "title": "Which purchases did this sale come from?",
-        "body_one": "Sold {{symbol}} on {{sellDate}}; its cost came from {{count}} purchase: {{buys}}. Each lot shows units, price and exchange rate, and opens the original confirmation.",
-        "body_other": "Sold {{symbol}} on {{sellDate}}; its cost came from {{count}} purchases: {{buys}}. Each lot shows units, price and exchange rate, and opens the original confirmation.",
+        "body_one": "Its cost came from {{count}} purchase.",
+        "body_other": "Its cost came from {{count}} purchases.",
         "fallback": "Open any sale to see which purchase dates its cost came from, how many units at what price, with the original confirmation."
       },
       "taxSummary": {
         "title": "Your foreign-income tax, estimated",
-        "body": "How much of the money brought into Thailand this year is income, how much is tax-free principal, the estimated tax, and what to do next."
+        "body": "Which part is tax-free principal, and what to do next."
       },
       "taxReport": {
         "title": "PND 90 figures + a PDF pack",
-        "body": "Press it for figures ready to copy into the form and a PDF pack with everything: summary, money-flow diagram, how each transfer is split, profit per trade, dividends, exchange rates and an appendix."
+        "body": "A PDF with everything: summary, money-flow diagram, dividends."
       },
       "expEquity": {
         "title": "Compared with the market",
-        "body": "What you put in, what the portfolio is worth, and what the same money would be if it had bought QQQ on the same days. (This experimental page fetches prices from the internet only when you turn it on.)"
+        "body": "What the same money would be worth had it bought QQQ on the same days."
       },
       "expHindsight": {
         "title": "What if you hadn't sold?",
-        "body": "Look back at the stocks you sold: what they would be worth had you held them to today, plus buy timing, drawdown, volatility and more."
+        "body": "Look back at the stocks you sold: what they would be worth had you held them to today."
       },
       "import": {
         "title": "Ready for your own data",
         "body": "Dime! emails a confirmation PDF after every trade. Download them and drop them here (or a whole .mbox mailbox); the app reads them and every page you just saw shows your own figures. Files never leave your device.",
-        "titleOwn": "Add new confirmations here",
+        "titleOwn": "Add new data here",
         "bodyOwn": "Traded again? Download the new confirmations (PDF) from Dime! and drop them here (or a whole .mbox). Every page you just saw updates. Files never leave your device.",
         "bodyShort": "Pick the confirmation PDFs from Dime!'s emails, or a whole .mbox mailbox. Every page then shows your figures. Files never leave your device.",
-        "bodyOwnShort": "Traded again? Pick the new confirmation PDFs from Dime! here and every page updates. Files never leave your device."
+        "bodyOwnShort": "Traded again? Add the new confirmation PDFs from Dime! here."
       }
     },
     "story": {

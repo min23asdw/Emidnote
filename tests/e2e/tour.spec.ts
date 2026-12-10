@@ -50,8 +50,8 @@ test('the tour walks Dashboard → Transactions → Tax → Experimental → Imp
     if (step.id === 'prefs') await expect(card(page).getByTestId('tour-lang-th')).toHaveAttribute('aria-checked', 'true');
     if (step.id === 'features') await expect(card(page).locator('.tour-row')).toHaveCount(5);
     if (step.id === 'saleLots') {
-      // Worded from the sale it opened: symbol, sell date and the purchase dates its cost came from.
-      await expect(page.getByTestId('tour-body')).toContainText(/^ขาย \S+ วันที่ .+ ต้นทุนมาจากการซื้อ \d+ ครั้ง: /);
+      // Worded from the sale it opened: how many purchases its cost came from.
+      await expect(page.getByTestId('tour-body')).toHaveText(/^ต้นทุนมาจากการซื้อ \d+ ครั้ง$/);
       await expect(page.locator('[data-tour-pick] [data-testid="sale-cost-lots"]')).toBeVisible();
     }
     if (i < TOUR_STEPS.length - 1) await page.getByTestId('tour-next').click();

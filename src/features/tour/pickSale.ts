@@ -6,7 +6,6 @@
 export interface PickedSale {
   el: HTMLElement;
   symbol: string;
-  sellDate: string;
   buyDates: string[];
 }
 
@@ -19,12 +18,11 @@ function read(li: HTMLElement): PickedSale | null {
   const summary = li.querySelector('summary');
   const spans = summary?.querySelectorAll<HTMLElement>('span.flex span');
   const symbol = spans?.[0]?.textContent?.trim() ?? '';
-  const sellDate = spans?.[1]?.textContent?.trim() ?? '';
   if (!symbol) return null;
   const buyDates = [...li.querySelectorAll<HTMLElement>('[data-testid="sale-cost-lots"] > li span.font-medium')]
     .map((s) => s.textContent?.trim() ?? '')
     .filter(Boolean);
-  return { el: li, symbol, sellDate, buyDates };
+  return { el: li, symbol, buyDates };
 }
 
 /** Several purchases make the point best; a preferred ticker breaks ties. */

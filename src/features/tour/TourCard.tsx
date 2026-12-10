@@ -92,12 +92,7 @@ function TourCardView({ step, index, target, place, own, ref, hidden, paused }: 
   const body =
     step.action === 'openSale'
       ? target.sale
-        ? t('tour.steps.saleLots.body', {
-            symbol: target.sale.symbol,
-            sellDate: target.sale.sellDate,
-            buys: target.sale.buyDates.join(', ') || '–',
-            count: target.sale.buyDates.length,
-          })
+        ? t('tour.steps.saleLots.body', { count: target.sale.buyDates.length })
         : t('tour.steps.saleLots.fallback')
       : t(`tour.steps.${step.id}.${bodyKey(step.id, own, narrow)}`);
   const title = t(`tour.steps.${step.id}.${own && step.id === 'import' ? 'titleOwn' : 'title'}`);
