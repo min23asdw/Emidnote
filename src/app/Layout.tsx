@@ -31,6 +31,7 @@ import { useImportBusy } from '@/features/import/importBusy';
 import { NEEDS_DOCUMENTS, pageReady } from './NeedsDocuments';
 import { lockNow, useVault } from './vaultState';
 import { DemoStrip } from './DemoStrip';
+import { SampleWatermark } from '@/components/SampleWatermark';
 import { GithubMark } from './GithubMark';
 import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
@@ -282,11 +283,12 @@ export function Layout() {
         ref={mainRef}
         id="main"
         tabIndex={-1}
-        className="mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6 focus:outline-none"
+        className="relative mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6 focus:outline-none"
       >
         <Fragment key={demo ? 'demo' : 'own'}>
           <Outlet />
         </Fragment>
+        {demo && <SampleWatermark label={t('demo.chip')} />}
       </main>
       {/* Bottom-right stack: the "new version" card, then the price-fetch pill (when running), then the support button. */}
       <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-40 flex flex-col items-end gap-2">

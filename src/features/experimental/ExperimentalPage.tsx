@@ -19,6 +19,7 @@ import { cancelPerfJob, lastDrawn, markPerfSeen, perfJobStatus, startPerfJob, us
 import { FetchStage } from './FetchStage';
 import { PriceSourceCard } from './PriceSourceCard';
 import { ExperimentalTiles } from './ExperimentalTiles';
+import { SampleWatermark } from '@/components/SampleWatermark';
 import type { SamplePerf } from './samplePerf';
 import { peekSamplePerf } from './samplePerfCache';
 
@@ -43,9 +44,17 @@ export function ExperimentalPage() {
   const asked = params.get('sample') === '1';
   const noTrades = ledger !== null && ledger.trades.length === 0;
   const sample = asked || noTrades;
-  const { perf: samplePerf, failed: sampleFailed } = useSamplePerf(sample, today);
   // The fetch is an app-wide job: it carries on while the user is on other pages.
   const status = usePerfJob();
+  // Trades but nothing stored to draw (no key yet, or never fetched): the same charts on the sample portfolio, under
+  // the key card, so the page looks the same before and after a key (user feedback: a bare key form said nothing).
+  const noKey =
+    !sample &&
+    !!ledger?.trades.length &&
+    status.kind !== 'loading' &&
+    !(status.kind === 'ready' ? status.result : lastDrawn().result);
+  const showSample = sample || noKey;
+  const { perf: samplePerf, failed: sampleFailed } = useSamplePerf(showSample, today);
   useEffect(() => {
     if (status.kind === 'ready') markPerfSeen();
   }, [status]);
@@ -86,7 +95,7 @@ export function ExperimentalPage() {
   // Outside a finished run (fetching, cancelled, failed) the charts keep what was last drawn: the live preview while
   // fetching. Analytics stay with the run they came from, recomputed only once every price is in.
   const drawn = status.kind === 'ready' ? null : lastDrawn();
-  const shown = sample
+  const shown = showSample
     ? samplePerf?.result && samplePerf.analytics
       ? { result: samplePerf.result, ready: { result: samplePerf.result, analytics: samplePerf.analytics } }
       : { result: samplePerf?.result ?? null, ready: null }
@@ -96,7 +105,7 @@ export function ExperimentalPage() {
           ready: status.result && status.analytics ? { result: status.result, analytics: status.analytics } : null,
         }
       : drawn!;
-  const lookColors = sample ? (samplePerf?.colors ?? NO_COLORS) : colors;
+  const lookColors = showSample ? (samplePerf?.colors ?? NO_COLORS) : colors;
   const shownResult = shown.result;
   const readyResult = shown.ready?.result ?? null;
   const readyAnalytics = shown.ready?.analytics ?? null;
@@ -145,18 +154,29 @@ export function ExperimentalPage() {
         />
       )}
 
-      {sample && sampleFailed && (
+      {noKey && (
+        <p
+          className="flex items-center gap-2 rounded-card bg-info/15 p-3 text-sm"
+          role="status"
+          data-testid="exp-nokey"
+        >
+          <FlaskConical className="size-4 shrink-0" aria-hidden />
+          {t('exp.sample.noKey')}
+        </p>
+      )}
+
+      {showSample && sampleFailed && (
         <p className="rounded-card bg-danger/15 p-3 text-sm" role="alert" data-testid="exp-sample-failed">
           {t('exp.sample.failed')}
         </p>
       )}
-      {sample && !samplePerf && !sampleFailed && (
+      {showSample && !samplePerf && !sampleFailed && (
         <div className="h-64 animate-pulse rounded-card bg-muted" aria-busy="true" data-testid="exp-sample-loading" />
       )}
 
       {chart && (
         <>
-          {!sample && !loading && chart.r.ownPriceOnly.length > 0 && (
+          {!showSample && !loading && chart.r.ownPriceOnly.length > 0 && (
             // Folded: with many tickers unpriced the list was a wall of text above the charts on a phone.
             <details className="text-sm text-muted-foreground" data-testid="exp-own-price">
               <summary className="cursor-pointer">
@@ -170,7 +190,10 @@ export function ExperimentalPage() {
               {t(analytics ? 'exp.preview.stale' : 'exp.preview.wait', { done: status.done, total: status.total })}
             </p>
           )}
-          <ExperimentalTiles chart={chart} analytics={analytics} waiting={loading && !analytics} />
+          <div className="relative">
+            {showSample && <SampleWatermark label={t('demo.chip')} />}
+            <ExperimentalTiles chart={chart} analytics={analytics} waiting={loading && !analytics} />
+          </div>
         </>
       )}
     </div>

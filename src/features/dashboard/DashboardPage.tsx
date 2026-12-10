@@ -19,6 +19,7 @@ import { KpiStrip } from './KpiSummary';
 import { DashboardWhtBanner } from '@/features/tax/WhtBanner';
 import { startTour } from '@/features/tour/tourStore';
 import { HandIcon } from '@/features/tour/HandIcon';
+import { SampleWatermark } from '@/components/SampleWatermark';
 
 const Widgets = lazy(() => import('./Widgets'));
 
@@ -149,7 +150,7 @@ export function DashboardPage() {
   }
 
   return (
-    <div className="space-y-4" data-mask-text>
+    <div className="relative space-y-4" data-mask-text>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
         {!sample && <LedgerFacts stats={state.stats} locale={locale} />}
@@ -232,6 +233,7 @@ export function DashboardPage() {
           )}
         </>
       )}
+      {sample && <SampleWatermark label={t('demo.chip')} />}
     </div>
   );
 }

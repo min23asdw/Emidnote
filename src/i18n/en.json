@@ -1333,7 +1333,8 @@
     "sample": {
       "banner": "Same sample portfolio as the Dashboard; prices are simulated along the rough real market path (nothing fetched or saved)",
       "empty": "No offshore trades yet, so this shows sample data (simulated prices, nothing fetched)",
-      "failed": "Could not load the sample. Try again."
+      "failed": "Could not load the sample. Try again.",
+      "noKey": "The charts below are a sample portfolio (simulated prices). Add a key above to see yours."
     },
     "title": "Market prices (beta)",
     "note": {

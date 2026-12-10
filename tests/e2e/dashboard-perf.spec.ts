@@ -33,10 +33,11 @@ test(`dashboard with ${ROWS} rows: load and filter timings`, async ({ page }) =>
     await page.mouse.wheel(0, 700);
     await page.waitForTimeout(60);
   }
+  // (buttons like chart-capital-back-more live inside a card and share the prefix, so they are not cards)
   // Every chart card has drawn its canvas. Counted against the cards on the page rather than a fixed number, so a
   // new chart doesn't break the test.
-  const cards = page.locator('[data-testid^=chart-]');
-  const drawn = page.locator('[data-testid^=chart-]:has(canvas)');
+  const cards = page.locator('[data-testid^=chart-]:not(button)');
+  const drawn = page.locator('[data-testid^=chart-]:not(button):has(canvas)');
   await expect
     .poll(async () => ({ cards: await cards.count(), missing: (await cards.count()) - (await drawn.count()) }), {
       timeout: 60_000,

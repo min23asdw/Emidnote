@@ -134,7 +134,7 @@ test('row detail: PDF with the row highlighted and its raw text, edit with audit
   // edit: the form re-checks the numbers as you type; the row is marked as edited
   await detail.getByTestId('tx-edit').click();
   await detail.locator('input[name=symbol]').fill('SBLK.X');
-  await detail.getByRole('button', { name: 'บันทึก' }).click();
+  await detail.getByRole('button', { name: 'บันทึก', exact: true }).click();
   await expect(detail).toContainText('SBLK.X');
   await page.keyboard.press('Escape');
   await page.getByTestId('tx-search').fill('');
@@ -211,7 +211,11 @@ test('exports: styled Excel workbook and a CSV of the current view', async ({ pa
   expect(lines[0]).toContain('หลักทรัพย์');
   expect(lines).toHaveLength(shown + 1);
   expect(lines.slice(1).every((l) => l.includes('TSM'))).toBe(true);
-  expect(lines[1]).toContain(thb(tsm.total[1]).toFixed(2).replace(/\.?0+$/, ''));
+  expect(lines[1]).toContain(
+    thb(tsm.total[1])
+      .toFixed(2)
+      .replace(/\.?0+$/, ''),
+  );
 });
 
 test('cards, filter sheet and detail sheet on a phone @mobile', async ({ page, isMobile }) => {

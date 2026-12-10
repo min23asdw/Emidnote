@@ -36,6 +36,10 @@ async function importAndOpen(page: Page): Promise<void> {
 test('fetches weekly prices only after consent and draws the three performance charts', async ({ page }) => {
   const asked = await stubTwelveData(page);
   await importAndOpen(page);
+  // No key yet: the key card first, then the same charts on the sample portfolio, marked as a sample.
+  await expect(page.getByTestId('exp-nokey')).toBeVisible();
+  await expect(page.getByTestId('sample-watermark')).toBeVisible();
+  await expect(page.getByTestId('widget-exp-twr')).toBeVisible();
   const run = page.getByTestId('exp-run');
   await page.getByTestId('exp-api-key').fill('test-key');
   await expect(run).toBeDisabled();
@@ -111,10 +115,11 @@ test('fetches weekly prices only after consent and draws the three performance c
   await page.getByTestId('exp-clear-cancel').click();
   await expect(page.getByTestId('exp-clear-confirm')).toHaveCount(0);
   await expect(page.getByTestId('widget-exp-twr')).toBeVisible();
-  // Confirmed: the charts go at once, without a reload.
+  // Confirmed: the user's charts go at once, without a reload, and the same grid shows the sample, watermarked.
   await page.getByTestId('exp-clear').click();
   await page.getByTestId('exp-clear-confirm').click();
-  await expect(page.getByTestId('widget-exp-twr')).toHaveCount(0);
+  await expect(page.getByTestId('exp-nokey')).toBeVisible();
+  await expect(page.getByTestId('sample-watermark')).toBeVisible();
   await expect(run).toHaveText('ดึงราคาและวาดกราฟ');
   await expect(run).toBeEnabled();
   await expect(page.getByTestId('exp-clear')).toBeDisabled();
