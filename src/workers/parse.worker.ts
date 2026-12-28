@@ -1,8 +1,5 @@
 /// <reference lib="webworker" />
-import * as pdfjs from 'pdfjs-dist';
-// Registers globalThis.pdfjsWorker so pdf.js runs its "fake worker" inside this worker: no nested worker and no
-// workerSrc fetch (which connect-src 'none' would block). Concurrency comes from our own worker pool (spec §4.1).
-import 'pdfjs-dist/build/pdf.worker.mjs';
+import { needsLegacyPdfjs } from '@/pdf/compat';
 import { extractPages, PasswordSkippedError, type PdfjsLike } from '@/pdf/extract';
 import { parseDocument } from '@/parsers';
 import { sha256Hex } from '@/lib/hash';
@@ -12,6 +9,26 @@ declare const self: DedicatedWorkerGlobalScope;
 
 const proceedWaiters = new Map<number, (proceed: boolean) => void>();
 const passwordWaiters = new Map<number, (password: string | null) => void>();
+
+/**
+ * Loads exactly one pdf.js build (both register globalThis.pdfjsWorker). Importing the worker module makes pdf.js run
+ * its "fake worker" inside this worker: no nested worker and no workerSrc fetch (which connect-src 'none' would block).
+ * Concurrency comes from our own worker pool (spec §4.1). The legacy build is used only when a built-in is missing.
+ */
+let pdfjsReady: Promise<PdfjsLike> | null = null;
+function loadPdfjs(): Promise<PdfjsLike> {
+  pdfjsReady ??= (async () => {
+    if (needsLegacyPdfjs()) {
+      const m = await import('pdfjs-dist/legacy/build/pdf.mjs');
+      await import('pdfjs-dist/legacy/build/pdf.worker.mjs');
+      return m as unknown as PdfjsLike;
+    }
+    const m = await import('pdfjs-dist');
+    await import('pdfjs-dist/build/pdf.worker.mjs');
+    return m as unknown as PdfjsLike;
+  })();
+  return pdfjsReady;
+}
 
 const post = (msg: FromWorker): void => self.postMessage(msg);
 
@@ -30,7 +47,8 @@ async function parse(jobId: number, bytes: ArrayBuffer, password: string | undef
       return;
     }
     post({ type: 'PROGRESS', jobId, stage: 'open' });
-    const { pages, encrypted } = await extractPages(pdfjs as unknown as PdfjsLike, data, {
+    const pdfjs = await loadPdfjs();
+    const { pages, encrypted } = await extractPages(pdfjs, data, {
       password,
       onPassword: (reason) => {
         post({ type: 'NEED_PASSWORD', jobId, reason });
