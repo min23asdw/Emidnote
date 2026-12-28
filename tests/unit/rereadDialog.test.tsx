@@ -51,4 +51,12 @@ describe('re-read popup after an update', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByTestId('reread-popup')).toBeNull();
   });
+
+  it('checks once, when it opens: a file stored later does not make it pop up', async () => {
+    render(<RereadDialog />);
+    await new Promise((r) => setTimeout(r, 50));
+    await getRealDb().documents.put(misread());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId('reread-popup')).toBeNull();
+  });
 });

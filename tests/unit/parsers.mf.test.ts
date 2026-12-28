@@ -4,7 +4,8 @@ import type { MfNoteSpec } from '../fixtures/dimeFixture';
 import { runLedger } from '@/domain/lots';
 import { buildDashboard } from '@/features/dashboard/model';
 import { assetTypeOf } from '@/features/dashboard/assetType';
-import { parseSpec, plain } from './helpers';
+import { detectMf, parseMf } from '@/parsers/dime/mfConfirmation';
+import { pagesOf, parseSpec, plain } from './helpers';
 
 const check = async (spec: MfNoteSpec) => {
   const r = await parseSpec(spec);
@@ -95,5 +96,32 @@ describe('mutual-fund confirmation note (dime.mf.cn@1)', () => {
     expect(m.allSymbols).toEqual([buy.symbol]);
     expect(m.kpis.invested).toBeCloseTo(1002.67, 2); // gross + fee
     expect(m.pnl.assetTypes.map((a) => a.name)).toEqual(['FUND']);
+  });
+});
+
+describe('mutual-fund note detection and wrapped names', () => {
+  it('does not take a fund statement (no "Confirmation Note") for a fund note', async () => {
+    const pages = (await pagesOf(mfBuy)).map((p) => ({
+      ...p,
+      items: p.items.filter((i) => !/Confirmation Note/.test(i.str)),
+    }));
+    expect(detectMf(pages)).toBe(0);
+    expect(detectMf(await pagesOf(mfBuy))).toBe(1);
+  });
+
+  it('keeps the tail of a fund name that wraps onto a second line', async () => {
+    const pages = await pagesOf(mfBuy);
+    const first = pages[0]!;
+    const name = first.items.find((i) => i.str === mfBuy.rows[0]!.fund)!;
+    const items = first.items.flatMap((i) =>
+      i === name
+        ? [
+            { ...i, str: 'TEST GLOBAL' },
+            { ...i, str: 'UH-E', y: i.y + 7 },
+          ]
+        : [i],
+    );
+    const r = parseMf([{ ...first, items }, ...pages.slice(1)]);
+    expect(r.rows[0]!.symbol).toBe('TEST GLOBAL UH-E');
   });
 });

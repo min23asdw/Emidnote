@@ -285,6 +285,22 @@ export async function outdatedStored(db: EmidDB): Promise<SourceDocument[]> {
   return [...byId.values()].filter((d) => d.bytes && isOutdatedStatement(d));
 }
 
+/**
+ * How many stored files `outdatedStored` would return, without keeping any of them (a cursor, so no document list is
+ * built). The popup and banners ask on every database change, so this must stay cheap.
+ */
+export async function countOutdated(db: EmidDB): Promise<number> {
+  const ids = new Set<string>();
+  const pick = (d: SourceDocument): void => {
+    if (d.bytes && isOutdatedStatement(d)) ids.add(d.id);
+  };
+  await Promise.all([
+    db.documents.where('docType').anyOf('OFFSHORE_MONTHLY_STATEMENT', 'UNKNOWN').each(pick),
+    db.documents.where('status').equals('ERROR').each(pick),
+  ]);
+  return ids.size;
+}
+
 /** Review K: retry stored files that failed (wrong/missing password, unreadable), keeping their e-mail origin. */
 export async function retryFailed(
   db: EmidDB,

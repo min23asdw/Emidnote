@@ -50,17 +50,17 @@ const VALUE_MIN_X = 480;
 
 export function detectMf(pages: readonly RawPage[]): number {
   const text = pageText(pages);
+  // A statement or other fund paper can mention "Mutual Fund" and "Fund Name" too: only a confirmation note counts.
+  if (!/Confirmation Note/.test(text)) return 0;
   const hits = [/DIMEMF\d{14}/, /Fund Name/, /NAV\/Unit/, /Mutual Fund/, /Total Subscription/].filter((re) =>
     re.test(text),
   ).length;
   return hits / 5;
 }
 
-/** The fund name is the text of every item in the Fund Name column, left to right, in one line. */
+/** The fund name: every item in the Fund Name column of this row, top to bottom (a long name wraps), joined by a space. */
 function fundName(page: RawPage, layout: TableLayout<Col>, row: RowWindow): string | undefined {
-  const items = cellItems(page, layout, row, 'fund').filter((i) => Math.abs(i.y - row.anchor.y) < 3);
-  const name = items
-    .sort((a, b) => a.x - b.x)
+  const name = cellItems(page, layout, row, 'fund') // already ordered by y, then x
     .map((i) => i.str)
     .join(' ')
     .trim();
