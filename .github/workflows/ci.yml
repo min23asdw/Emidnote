@@ -83,6 +83,27 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # The timing-budget tests (fps, long tasks, load times). Shared runners are slower than a dev machine, so these
+  # report but never block a merge. Run them locally with `npm run test:e2e` before touching hot paths.
+  perf:
+    name: E2E performance budgets (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    env:
+      E2E_PERF: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test dashboard-perf security-perf table-perf tax-perf taxpack-perf perf.spec
+
   # Informational for now (the repo has known advisories to upgrade): shows up in the PR but does not block merging.
   # Remove continue-on-error and add it to `needs` below once `npm audit` is clean.
   audit:
