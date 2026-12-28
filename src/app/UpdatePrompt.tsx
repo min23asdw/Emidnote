@@ -54,7 +54,8 @@ export function UpdatePrompt({ update, onDismiss }: { update: () => Promise<void
           disabled={busy || applying}
           onClick={() => {
             setApplying(true);
-            // Resolves only if the reload didn't happen (the new worker failed to take over): offer the button again.
+            // The update reloads the page itself (and retries if the new worker is slow); it only comes back here
+            // if the reload was refused, so offer the button again.
             void update().finally(() => setApplying(false));
           }}
           data-testid="update-apply"
