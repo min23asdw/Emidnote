@@ -88,7 +88,7 @@ export function SummaryCard({ data, result }: { data: TaxData; result: TaxYearRe
   return (
     <Card
       id="tax-summary"
-      className={cn('scroll-mt-24 space-y-4 border-l-4', payable.gt(0) ? 'border-l-negative' : 'border-l-positive')}
+      className={cn('scroll-mt-32 space-y-4 border-l-4', payable.gt(0) ? 'border-l-negative' : 'border-l-positive')}
       data-testid="tax-summary"
     >
       <div className="space-y-1">

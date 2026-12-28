@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Pencil, Trash2 } from 'lucide-react';
 import Decimal from 'decimal.js';
 import { getDb } from '@/db/dexie';
@@ -64,7 +65,7 @@ export function ThaiDividendSection({ data, result }: { data: TaxData; result: T
   );
 
   return (
-    <Card className="space-y-3" data-testid="thai-dividends">
+    <Card id="thai-dividends" className="scroll-mt-32 space-y-3" data-testid="thai-dividends">
       <ListHeader
         title={t('tax.thai.title', { year: yearLabel(year, locale) })}
         addLabel={t('tax.thai.add')}
@@ -180,9 +181,9 @@ export function ThaiDividendNotice({ data, year }: { data: TaxData; year: number
     <Note tone="warn" testId="thai-div-notice">
       <span>
         {t('tax.thai.notice', { year: yearLabel(year, locale) })}{' '}
-        <a className="text-primary underline" href="#step-dividends">
+        <Link className="text-primary underline" to={{ hash: '#thai-dividends' }}>
           {t('tax.thai.noticeLink')}
-        </a>
+        </Link>
       </span>
     </Note>
   );

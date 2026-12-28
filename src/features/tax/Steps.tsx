@@ -17,6 +17,8 @@ import { InfoTip, Note, otherIncomeTotal, principalKind, thb, usd, yearLabel } f
 
 type StepId = 'step-year' | 'step-money' | 'step-dividends';
 const ORDER: StepId[] = ['step-year', 'step-money', 'step-dividends'];
+/** Anchor of the Thai dividend card (inside the dividends step); the notice in the tax page links to it. */
+const THAI_DIV_ID = 'thai-dividends';
 
 interface StepProps {
   n: number;
@@ -50,7 +52,7 @@ function Step({ n, title, done, summary, alert, info, testId, open, onOpen, next
         if (e.currentTarget.open !== open) onOpen(e.currentTarget.open);
       }}
       className={cn(
-        'group scroll-mt-24 rounded-card border bg-card shadow-sm transition-shadow',
+        'group scroll-mt-32 rounded-card border bg-card shadow-sm transition-shadow',
         open && 'border-primary/40 shadow-md',
       )}
       data-testid={testId}
@@ -111,13 +113,22 @@ function Progress({ done }: { done: boolean[] }) {
   );
 }
 
+/**
+ * Scrolls to a section so it stops just under the sticky header. The header's height is read here, when a link is
+ * pressed, not published as a CSS variable at load: a variable on :root restyles the whole document, and reading the
+ * height at start-up forces a layout before the first paint.
+ */
 const scrollTo = (id: string) =>
-  requestAnimationFrame(() =>
-    document.getElementById(id)?.scrollIntoView({
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const header = document.querySelector('header.sticky')?.getBoundingClientRect().height ?? 0;
+    const top = el.getBoundingClientRect().top + window.scrollY - header - 12;
+    window.scrollTo({
+      top: Math.max(0, top),
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      block: 'start',
-    }),
-  );
+    });
+  });
 
 export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResult }) {
   const { t } = useTranslation();
@@ -189,18 +200,24 @@ export function TaxSteps({ data, result }: { data: TaxData; result: TaxYearResul
   const done = [yearDone, moneyDone, divDone];
   // Opens on the first step still waiting for input, chosen once: finishing a step must not fold it under the
   // user's cursor (found in e2e: typing the days closed step 1).
-  const { hash } = useLocation();
-  const linked = ORDER.find((id) => `#${id}` === hash);
+  const { hash, key } = useLocation();
+  // #thai-dividends is a place inside the dividends step: open that step, then scroll to the Thai dividend card.
+  const target = hash.slice(1);
+  const linked: StepId | undefined = target === THAI_DIV_ID ? 'step-dividends' : ORDER.find((id) => id === target);
   const [shown, setShown] = useState<StepId | null>(() => linked ?? ORDER[done.indexOf(false)] ?? null);
-  // A link to a step (the dividend banner's /tax#step-dividends) opens that one, also when the page is already open.
-  const [seenHash, setSeenHash] = useState(hash);
-  if (hash !== seenHash) {
-    setSeenHash(hash);
+  // A link to a step (the dividend banner's /tax#step-dividends, the notice in the sales tab) opens that one, also
+  // when the page is already open. Keyed on the navigation, not the hash: the same link pressed again (or after the
+  // user folded the step) is a new navigation with an unchanged hash and must still open and scroll to it.
+  const [seenKey, setSeenKey] = useState(key);
+  if (key !== seenKey) {
+    setSeenKey(key);
     if (linked) setShown(linked);
   }
+  // After the commit: the step that was open has folded and the linked one has opened, so the position is final.
+  // (The browser's own jump for a plain #hash link runs before that and lands in the old layout.)
   useEffect(() => {
-    if (linked) requestAnimationFrame(() => document.getElementById(linked)?.scrollIntoView({ block: 'start' }));
-  }, [linked]);
+    if (linked) scrollTo(target);
+  }, [key, linked, target]);
   const toggle = (id: StepId) => (open: boolean) => setShown((cur) => (open ? id : cur === id ? null : cur));
   const titles = [t('tax.step.year'), t('tax.step.money'), t('tax.step.dividends')] as const;
   const nextOf = (i: number) =>
