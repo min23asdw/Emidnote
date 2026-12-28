@@ -215,6 +215,13 @@
     "search": "Search",
     "searchPlaceholder": "Ticker, order no., invoice no., file",
     "filters": "Filters",
+    "quick": {
+      "label": "Kind of holding",
+      "all": "All",
+      "offshore": "Foreign stocks",
+      "thaiStock": "Thai stocks",
+      "fund": "Funds"
+    },
     "clearFilters": "Clear filters",
     "groupBy": "Group by",
     "groupCount": "{{count}} rows",
