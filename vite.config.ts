@@ -94,7 +94,14 @@ export default defineConfig({
   // Dev only. The pdf.js worker is imported only inside parse.worker.ts, so the start-up dependency scan misses it. Vite
   // then bundles it late and changes the deps hash, and a page already open gets 504 "Outdated Optimize Dep" for it.
   // The parse worker fails to load, every PDF (the demo too) is marked CORRUPT, and the sample data never appears.
-  optimizeDeps: { include: ['pdfjs-dist', 'pdfjs-dist/build/pdf.worker.mjs'] },
+  optimizeDeps: {
+    include: [
+      'pdfjs-dist',
+      'pdfjs-dist/build/pdf.worker.mjs',
+      'pdfjs-dist/legacy/build/pdf.mjs',
+      'pdfjs-dist/legacy/build/pdf.worker.mjs',
+    ],
+  },
   build: {
     target: 'es2022',
     sourcemap: false,
