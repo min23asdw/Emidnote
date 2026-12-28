@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SourceDocument, Transaction, ValidationIssue } from '@/domain/types';
 import type { ReviewItem } from '@/review/items';
+import { traceCode, TRACE_LEGEND } from '@/review/trace';
+import { formatTrace } from '@/parsers/trace';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatDec } from '@/lib/format';
@@ -177,6 +179,9 @@ export function Technical({ item, docs }: { item: ReviewItem; docs: SourceDocume
           <li key={d.id}>
             {d.parserId} · role {d.role ?? '–'} · {d.status}
             {d.voidedBy ? ` · voidedBy ${d.voidedBy.slice(0, 20)}` : ''}
+            <br />
+            {traceCode(d)}
+            {d.trace && <TraceBlock doc={d} trace={d.trace} />}
           </li>
         ))}
         {issues.map((i, n) => (
@@ -185,7 +190,29 @@ export function Technical({ item, docs }: { item: ReviewItem; docs: SourceDocume
             {i.ackAt ? `ack ${i.ackAt}` : ''}
           </li>
         ))}
+        <li className="text-muted-foreground">{TRACE_LEGEND}</li>
       </ul>
+    </details>
+  );
+}
+
+/** The full read-out of a file, with nothing from the file in it, ready to copy into a report. Built when opened. */
+function TraceBlock({ doc, trace }: { doc: SourceDocument; trace: NonNullable<SourceDocument['trace']> }) {
+  const [open, setOpen] = useState(false);
+  const text = open ? `${traceCode(doc)}\n${formatTrace(trace)}` : '';
+  return (
+    <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer">trace (no file content)</summary>
+      {open && (
+        <>
+          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap" data-testid="parse-trace">
+            {text}
+          </pre>
+          <button type="button" className="underline" onClick={() => void navigator.clipboard?.writeText(text)}>
+            copy
+          </button>
+        </>
+      )}
     </details>
   );
 }

@@ -190,4 +190,9 @@ export const mfConfirmationParser: DocParser = {
   docType: 'MF_CONFIRMATION_NOTE',
   detect: detectMf,
   parse: parseMf,
+  probe: {
+    header: true,
+    table: { columns: COLUMNS, anchorKey: 'orderId', anchorRe: ORDER_ID_RE },
+    summary: { labels: SUMMARY_LABELS, labelMinX: LABEL_MIN_X, valueMinX: VALUE_MIN_X },
+  },
 };

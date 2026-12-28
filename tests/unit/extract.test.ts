@@ -45,7 +45,7 @@ describe('extractPages with pdf.js (spec §4.1)', () => {
   it('classifies a non-Dime PDF as unknown (by content, not file name)', async () => {
     const { pages, encrypted } = await extractPages(await pdfjs(), await buildForeignPdf());
     expect(encrypted).toBe(false);
-    expect(parseDocument(pages)).toEqual({ kind: 'unknown', pageCount: 1 });
+    expect(parseDocument(pages)).toMatchObject({ kind: 'unknown', pageCount: 1 });
   });
 
   it('rejects bytes that are not a PDF', async () => {

@@ -122,6 +122,7 @@ export function toSourceDocument(
       pageCount: outcome.pageCount,
       validation: { issues: [{ rule: 'P0', level: 'WARN', message: 'not a recognised Dime document' }] },
       status: 'WARN',
+      ...(outcome.trace ? { trace: outcome.trace } : {}),
     };
   }
   const r = outcome.result;
@@ -141,6 +142,7 @@ export function toSourceDocument(
     ...(r.fxNote ? { fxNote: r.fxNote } : {}),
     ...(r.statement ? { statement: r.statement } : {}),
     ...(r.deposit ? { deposit: r.deposit } : {}),
+    ...(r.trace ? { trace: r.trace } : {}),
     validation: { issues },
     status,
     parsedRows: r.rows.map((row) => ({ ...row, documentId: id })),

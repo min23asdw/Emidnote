@@ -13,6 +13,7 @@ import { useReviewData } from './useReviewData';
 import { IssueList } from './IssueList';
 import { IssueDetail } from './IssueDetail';
 import { HistoryPanel } from './HistoryPanel';
+import { ReportCard } from './ReportCard';
 import { PdfPreview, type PdfTarget } from './PdfPreview';
 import { usePasswordPrompt } from './usePasswordPrompt';
 import { SplitQuestions } from '@/features/import/SplitQuestions';
@@ -125,6 +126,7 @@ export function ReviewPage() {
               docs={data.docs}
               {...(selected ? { selected: selected.key } : {})}
               onSelect={select}
+              beforeInfo={<ReportCard data={data} />}
             />
             <div className="mt-4">
               <HistoryPanel audit={data.audit} docs={data.docs} />
