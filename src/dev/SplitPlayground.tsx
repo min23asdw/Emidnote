@@ -153,6 +153,22 @@ async function reset(db: EmidDB, withKnown: boolean) {
   if (withKnown) await addManualSplit(db, { symbol: 'FAKEC', date: '2025-03-01', from: 1, to: 2 });
 }
 
+/** Adds the made-up funds to a database without clearing it (dev only: the app's demo database, to see the real pages). */
+export async function addSplitMock(db: EmidDB) {
+  // Each made-up note keeps its own row, so a later import (which rebuilds the rows from the documents) keeps them.
+  await db.documents.bulkPut(
+    DOCS.map((d) => ({
+      ...d,
+      // The states the ledger counts, so a real import's rebuild keeps these rows.
+      parseStatus: 'parsed',
+      status: 'ok',
+      validation: { issues: [] },
+      parsedRows: TRADES.filter((t) => `doc-${t.id}` === d.id).map((t) => ({ ...t, documentId: d.id })),
+    })) as unknown as SourceDocument[],
+  );
+  await db.transactions.bulkPut(TRADES.map((t) => ({ ...t, documentId: `doc-${t.id}` })));
+}
+
 interface Result {
   symbol: string;
   oversold: string;

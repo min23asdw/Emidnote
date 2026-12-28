@@ -131,7 +131,6 @@
       "tabSell": "Sale",
       "tabBuy": "Latest purchase",
       "noteMissing": "The original file for this row isn't stored.",
-      "perTile": "1 tile ≈ {{n}} shares",
       "oneBecame": "1 old share became",
       "shares": "shares",
       "hintWhole": "Enter a whole number, 2 or more",

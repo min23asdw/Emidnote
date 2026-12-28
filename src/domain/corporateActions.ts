@@ -138,10 +138,12 @@ export function detectCorporateActions(
     const symbol = f.kind === 'SPLIT' ? f.symbol : f.oldSymbol;
     const finalSymbol = f.kind === 'SPLIT' ? f.symbol : f.newSymbol;
     const expected = new Decimal(f.kind === 'SPLIT' ? f.after : f.shares);
+    // Only this stock's answers matter to its ledger; replaying everyone's for every trial day was the slow part.
+    const mine = answered.filter((a) => a.symbol === symbol || a.symbol === finalSymbol);
     if (
       f.kind === 'SPLIT' &&
-      answered.some((a) => a.symbol === symbol) &&
-      unitsAt(relevant, [...answered, ...actions], finalSymbol, f.to)
+      mine.length > 0 &&
+      unitsAt(relevant, [...mine, ...actions], finalSymbol, f.to)
         .minus(expected)
         .abs()
         .lte(TOL)
@@ -162,7 +164,7 @@ export function detectCorporateActions(
       .map((t) => t.tradeDate);
     const candidates = [...new Set([...tradeDays, f.to])].sort();
     const pick = candidates.find((d) => {
-      const trial = [...answered, ...actions, { ...base, date: d, uncertain: false }];
+      const trial = [...mine, ...actions, { ...base, date: d, uncertain: false }];
       return unitsAt(relevant, trial, finalSymbol, f.to).minus(expected).abs().lte(TOL);
     });
     actions.push({ ...base, date: pick ?? f.to, uncertain: !pick });
@@ -353,12 +355,20 @@ export function findReverseQuestions(
       .map((a) => `${a.symbol}|${a.sellDate}`),
   );
   const out: SplitQuestion[] = [];
+  // Looked up per finding: group once instead of scanning every trade for each of thousands of findings.
+  const bySymbol = new Map<string, Transaction[]>();
+  for (const t of transactions) {
+    if (t.excludedReason || t.market !== 'OFFSHORE') continue;
+    const list = bySymbol.get(t.symbol);
+    if (list) list.push(t);
+    else bySymbol.set(t.symbol, [t]);
+  }
   for (const f of check.findings) {
     if (f.kind !== 'GONE' && f.kind !== 'DIFFERENT') continue;
     const ledger = new Decimal(f.kind === 'GONE' ? f.shares : f.ledgerShares);
     const statement = new Decimal(f.kind === 'GONE' ? 0 : f.statementShares);
     if (ledger.lte(statement.plus(TOL)) || answered.has(`${f.symbol}|${f.to}`)) continue;
-    const mine = transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE' && t.symbol === f.symbol);
+    const mine = bySymbol.get(f.symbol) ?? [];
     const byDate = (x: Transaction, y: Transaction) => x.tradeDate.localeCompare(y.tradeDate);
     const sells = mine.filter((t) => CLOSES.has(t.type) && t.tradeDate > f.from && t.tradeDate <= f.to).sort(byDate);
     const last = sells[sells.length - 1];
