@@ -88,7 +88,6 @@ jobs:
   perf:
     name: E2E performance budgets (informational)
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 30
     env:
       E2E_PERF: '1'
@@ -102,14 +101,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test dashboard-perf security-perf table-perf tax-perf taxpack-perf perf.spec
+      # Step-level continue-on-error: the job stays green in the PR checks list; a miss shows as a warning in the run.
+      - name: Run performance budgets
+        continue-on-error: true
+        run: npx playwright test dashboard-perf security-perf table-perf tax-perf taxpack-perf perf.spec
 
-  # Informational for now (the repo has known advisories to upgrade): shows up in the PR but does not block merging.
-  # Remove continue-on-error and add it to `needs` below once `npm audit` is clean.
+  # Informational: a new advisory in a dependency should not block an unrelated PR. A failure shows as a warning
+  # in the run (the job itself stays green); Dependabot raises the fixes.
   audit:
     name: Dependency audit (informational)
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -120,7 +121,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm audit --omit=dev --audit-level=high
+      - name: npm audit
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
   # One stable name for branch protection; fails if any job above failed or was skipped.
   ci-passed:
