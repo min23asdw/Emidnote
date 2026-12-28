@@ -32,6 +32,41 @@ const asDecimal = (s: string | undefined): Decimal | null => {
   }
 };
 
+interface Bound {
+  n: number;
+  d: Decimal;
+}
+const parsed = new WeakMap<object, { min: Bound | null; max: Bound | null }>();
+/** The two bounds of a range filter, parsed once per filter value instead of once per row. */
+function boundsOf(f: Extract<FilterValue, { kind: 'num' }>) {
+  let b = parsed.get(f);
+  if (!b) {
+    const bound = (s: string | undefined): Bound | null => {
+      const d = asDecimal(s);
+      return d ? { n: d.toNumber(), d } : null;
+    };
+    b = { min: bound(f.min), max: bound(f.max) };
+    parsed.set(f, b);
+  }
+  return b;
+}
+/**
+ * Compare as plain numbers, and only fall back to exact decimals when the two are within rounding error of each
+ * other: so 0.1370540 vs 0.137054 still compare exactly, but the common case costs no Decimal.
+ */
+const clear = (n: number, bound: Bound): number => {
+  const diff = n - bound.n;
+  return Math.abs(diff) > 1e-9 * Math.max(1, Math.abs(bound.n)) ? diff : 0;
+};
+const atLeast = (s: string, n: number, b: Bound): boolean => {
+  const c = clear(n, b);
+  return c !== 0 ? c > 0 : new Decimal(s).gte(b.d);
+};
+const atMost = (s: string, n: number, b: Bound): boolean => {
+  const c = clear(n, b);
+  return c !== 0 ? c < 0 : new Decimal(s).lte(b.d);
+};
+
 /** Does one cell value pass a column filter? Ranges compare as Decimal, so 0.1370540 vs 0.137054 is exact. */
 export function matchesFilter(value: unknown, f: FilterValue): boolean {
   switch (f.kind) {
@@ -43,10 +78,10 @@ export function matchesFilter(value: unknown, f: FilterValue): boolean {
       return f.values.includes(String(value ?? ''));
     case 'num': {
       if (value === null || value === undefined || value === '') return false;
-      const v = new Decimal(value as string);
-      const min = asDecimal(f.min);
-      const max = asDecimal(f.max);
-      return (!min || v.gte(min)) && (!max || v.lte(max));
+      const { min, max } = boundsOf(f);
+      const s = value as string;
+      const n = Number(s);
+      return (!min || atLeast(s, n, min)) && (!max || atMost(s, n, max));
     }
     case 'date': {
       const v = String(value ?? '');

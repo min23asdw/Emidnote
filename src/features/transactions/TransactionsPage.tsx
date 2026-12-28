@@ -254,8 +254,8 @@ function TxList() {
         <QuickFilter rows={scoped} filters={filters} setFilters={setFilters} />
 
         {panel === 'filters' && !phone && (
-          <Card>
-            <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+          <Card className="p-4">
+            <FilterPanel base={base} filters={filters} setFilters={setFilters} shown={leaves.length} total={inScope} />
           </Card>
         )}
 
@@ -288,7 +288,7 @@ function TxList() {
             {sortSelect}
             {groupSelect}
             {excludedToggle}
-            <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+            <FilterPanel base={base} filters={filters} setFilters={setFilters} shown={leaves.length} total={inScope} />
           </div>
         </Sheet>
         <Sheet
