@@ -83,7 +83,19 @@ const ShowcasePlayground = import.meta.env.DEV
   ? lazy(() => import('@/dev/ShowcasePlayground').then((m) => ({ default: m.ShowcasePlayground })))
   : null;
 
+/** Dev server only: /dev/split shows the import's "did any stock split?" card on made-up funds. */
+const SplitPlayground = import.meta.env.DEV
+  ? lazy(() => import('@/dev/SplitPlayground').then((m) => ({ default: m.SplitPlayground })))
+  : null;
+
 export function App() {
+  if (SplitPlayground && window.location.pathname === '/dev/split') {
+    return (
+      <Suspense fallback={null}>
+        <SplitPlayground />
+      </Suspense>
+    );
+  }
   if (ShowcasePlayground && window.location.pathname === '/dev/showcase') {
     return (
       <Suspense fallback={null}>

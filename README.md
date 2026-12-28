@@ -102,11 +102,11 @@ grep -rnE "fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource" src
 
 จะเจอแค่ 3 ที่:
 
-| ไฟล์                                                                                 | ทำอะไร                                                                                                 |
+| ไฟล์ | ทำอะไร |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| [`src/features/experimental/twelveData.ts`](src/features/experimental/twelveData.ts) | ขอราคาหุ้นจาก Twelve Data (เฉพาะเมื่อคุณเปิดใช้) ส่งแบบ `credentials: 'omit'` และ `no-referrer`        |
-| [`src/features/experimental/massive.ts`](src/features/experimental/massive.ts)       | ขอราคาปิดหุ้นสหรัฐทั้งตลาดรายวันจาก Massive (เฉพาะเมื่อใส่ key เอง) ส่งแค่วันที่กับ key ไม่ส่งชื่อหุ้น |
-| [`src/workers/cspProbe.worker.ts`](src/workers/cspProbe.worker.ts)                   | ลอง fetch `data:` URL ในเครื่อง เพื่อทดสอบว่า CSP บังคับใช้กับ worker หรือไม่ ไม่ได้ออกอินเทอร์เน็ต    |
+| [`src/features/experimental/twelveData.ts`](src/features/experimental/twelveData.ts) | ขอราคาหุ้นจาก Twelve Data (เฉพาะเมื่อคุณเปิดใช้) ส่งแบบ `credentials: 'omit'` และ `no-referrer` |
+| [`src/features/experimental/massive.ts`](src/features/experimental/massive.ts) | ขอราคาปิดหุ้นสหรัฐทั้งตลาดรายวันจาก Massive (เฉพาะเมื่อใส่ key เอง) ส่งแค่วันที่กับ key ไม่ส่งชื่อหุ้น |
+| [`src/workers/cspProbe.worker.ts`](src/workers/cspProbe.worker.ts) | ลอง fetch `data:` URL ในเครื่อง เพื่อทดสอบว่า CSP บังคับใช้กับ worker หรือไม่ ไม่ได้ออกอินเทอร์เน็ต |
 
 **4. ดู test ที่คอยเฝ้า**
 [`tests/e2e/privacy.spec.ts`](tests/e2e/privacy.spec.ts) เปิดแอปใน Chrome จริงแล้วดักทุก request ถ้ามี request ไหนออกไปนอก origin ของแอป test จะล้ม
@@ -145,15 +145,7 @@ npm run build && npm run preview   # เปิด http://localhost:4173
 
 อยากลองโดยไม่ใส่เอกสารจริง? กด **"ลองด้วยข้อมูลตัวอย่าง"** ในหน้าแรก
 
-คำสั่งสำหรับนักพัฒนา (test, harness, coverage) ดูใน [`local.README.md`](local.README.md)
-
-## เอกสารประกอบ
-
-| เอกสาร                                                                 | เนื้อหา                                                          |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [`docs/spec.md`](docs/spec.md)                                         | สเปกของผลิตภัณฑ์และเทคนิค: data model, parser, สูตรคำนวณ, กฎภาษี |
-| [`DECISIONS.md`](DECISIONS.md)                                         | บันทึกการตัดสินใจระหว่างพัฒนา และเหตุผลของแต่ละข้อ               |
-| [`docs/guides/import-from-gmail.md`](docs/guides/import-from-gmail.md) | วิธีดึงเอกสาร Dime! ออกจาก Gmail                                 |
+คำสั่งสำหรับนักพัฒนา (test, harness, coverage) ดูใน [`local.README.md`](local.README.md)                               |
 
 ## ข้อกฎหมาย
 

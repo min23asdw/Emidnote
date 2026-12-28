@@ -14,6 +14,7 @@ import { IssueDetail } from './IssueDetail';
 import { HistoryPanel } from './HistoryPanel';
 import { PdfPreview, type PdfTarget } from './PdfPreview';
 import { usePasswordPrompt } from './usePasswordPrompt';
+import { SplitQuestions } from '@/features/import/SplitQuestions';
 
 /** Spec §10.3: split view — problems on the left, the selected problem and its PDF on the right. */
 export function ReviewPage() {
@@ -95,6 +96,8 @@ export function ReviewPage() {
           </label>
         )}
       </div>
+
+      <SplitQuestions />
 
       {data.items.length === 0 ? (
         <Card className="text-center text-muted-foreground" data-testid="review-empty">

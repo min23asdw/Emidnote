@@ -4,10 +4,15 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, CheckCircle2, ListChecks, Table2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { ImportReport } from './importService';
+import { SplitQuestions } from './SplitQuestions';
+import type { EmidDB } from '@/db/dexie';
 
 interface ImportDoneProps {
   report: ImportReport;
   onAgain(): void;
+  /** The dev playground's throwaway database; the app's own one when absent. */
+  splitDb?: EmidDB;
+  onSplitAnswered?: () => void;
 }
 
 const primary =
@@ -18,7 +23,7 @@ const primary =
  * to the Dashboard. It replaces the drop zone at the top of the page and takes focus (it used to sit below a
  * 337-row file list, where nobody saw it).
  */
-export function ImportDone({ report, onAgain }: ImportDoneProps) {
+export function ImportDone({ report, onAgain, splitDb, onSplitAnswered }: ImportDoneProps) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -54,6 +59,11 @@ export function ImportDone({ report, onAgain }: ImportDoneProps) {
           )}
         </div>
       </div>
+
+      <SplitQuestions
+        {...(splitDb ? { db: splitDb } : {})}
+        {...(onSplitAnswered ? { onAnswered: onSplitAnswered } : {})}
+      />
 
       {decide > 0 ? (
         <p role="status" className="mt-4 rounded-lg bg-primary/10 p-3 text-sm font-medium" data-testid="decide-banner">
