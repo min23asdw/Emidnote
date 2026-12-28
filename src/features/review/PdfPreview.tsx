@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, X } from 'lucide-react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { SourceDocument } from '@/domain/types';
 import { openPdf, renderPage, rowText } from '@/pdf/render';
@@ -11,6 +11,8 @@ export interface PdfTarget {
   page?: number;
   /** Row anchor (y from the top, PDF points) to highlight: the row band is y ± 12pt (spec §4.3). */
   y?: number;
+  /** Changes on every click on "open PDF", so opening the same target again remounts the preview. */
+  nonce?: number;
 }
 
 interface PdfPreviewProps {
@@ -37,14 +39,24 @@ export function PdfPreview({
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
   // Keyed by document id so a new target never shows the previous file (the parent also remounts per target).
-  const [loaded, setLoaded] = useState<{ docId: string; pdf: PDFDocumentProxy | null } | null>(null);
+  const [loaded, setLoaded] = useState<{ docId: string; pdf: PDFDocumentProxy | null; locked?: boolean } | null>(null);
+  // Bumped by "Enter password": runs the open again after the user dismissed the password prompt.
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(target.page ?? 1);
   const [scale, setScale] = useState(1);
   const [text, setText] = useState<string[] | null>(null);
   const bytes = target.doc.bytes;
   const current = loaded?.docId === target.doc.id ? loaded : null;
   const pdf = current?.pdf ?? null;
-  const state: 'loading' | 'ready' | 'failed' = !bytes ? 'failed' : !current ? 'loading' : pdf ? 'ready' : 'failed';
+  const state: 'loading' | 'ready' | 'failed' | 'locked' = !bytes
+    ? 'failed'
+    : !current
+      ? 'loading'
+      : pdf
+        ? 'ready'
+        : current.locked
+          ? 'locked'
+          : 'failed';
 
   useEffect(() => {
     if (!bytes) return;
@@ -58,7 +70,7 @@ export function PdfPreview({
         if (reason) {
           const pw = await getPassword(reason);
           if (cancelled) return;
-          if (pw === null) return setLoaded({ docId, pdf: null });
+          if (pw === null) return setLoaded({ docId, pdf: null, locked: true });
           password = pw;
         }
         const r = await openPdf(bytes, password);
@@ -75,7 +87,7 @@ export function PdfPreview({
       cancelled = true;
       void close?.();
     };
-  }, [bytes, target.doc.id, getPassword]);
+  }, [bytes, target.doc.id, getPassword, attempt]);
 
   useEffect(() => {
     if (!pdf || !canvas.current || !box.current) return;
@@ -130,6 +142,20 @@ export function PdfPreview({
       </div>
       <div ref={box} className={`relative overflow-auto bg-muted p-2 ${bodyClassName}`}>
         {state === 'loading' && <p className="p-4 text-sm text-muted-foreground">{t('review.pdf.loading')}</p>}
+        {state === 'locked' && (
+          <div className="flex flex-col items-start gap-3 p-4 text-sm">
+            <p className="text-muted-foreground">{t('review.pdf.locked')}</p>
+            <Button
+              size="sm"
+              onClick={() => {
+                setLoaded(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              <Lock className="size-4" aria-hidden /> {t('review.pdf.enterPassword')}
+            </Button>
+          </div>
+        )}
         {state === 'failed' && (
           <p className="p-4 text-sm text-danger">
             {target.doc.bytes ? t('review.pdf.failed') : t('review.pdf.noBytes')}

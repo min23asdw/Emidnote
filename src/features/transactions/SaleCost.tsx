@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/cn';
 import Decimal from 'decimal.js';
 import { usePrefs } from '@/app/prefs';
 import { TaxErrorBoundary } from '@/features/tax/TaxErrorBoundary';
@@ -60,7 +61,12 @@ function Cost({ txId }: { txId: string }) {
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t('tx.cost.gain')}</dt>
-          <dd className={loss ? 'num font-semibold text-negative' : 'num font-semibold text-positive'}>
+          <dd
+            className={cn(
+              'num inline-block rounded-md px-2 py-0.5 font-semibold',
+              loss ? 'bg-negative/10 text-negative' : 'bg-positive/10 text-positive',
+            )}
+          >
             {loss ? '▼' : '▲'} {thb(r.gainTHB)}
           </dd>
         </div>

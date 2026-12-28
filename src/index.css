@@ -27,6 +27,8 @@
   --positive: oklch(0.5 0.13 155);
   --negative: oklch(0.53 0.19 20);
   --radius: 12px;
+  /* Shadow colour: the foreground hue instead of pure black, so shadows sit in the page's tint. */
+  --shadow-ink: oklch(0.25 0.03 200);
   color-scheme: light;
 }
 
@@ -48,6 +50,7 @@
   --warn: oklch(0.8 0.14 80);
   --positive: oklch(0.76 0.15 155);
   --negative: oklch(0.7 0.18 20);
+  --shadow-ink: oklch(0 0 0);
   color-scheme: dark;
 }
 
@@ -72,12 +75,100 @@
   --color-negative: var(--negative);
   --radius-card: var(--radius);
   --font-sans: 'IBM Plex Sans Thai', ui-sans-serif, system-ui, sans-serif;
+  /* Thai stacks vowels and tone marks above and below the line; Tailwind's Latin line-heights (xs 1.33, 2xl 1.33)
+     let them touch the line above. Checked by eye at 1.3 / 1.4 / 1.5 / 1.6: 1.3 collides, 1.4 and up reads cleanly. */
+  /* Layered shadows (a tight contact shadow plus one or two wide soft ones, low alpha) read as depth; one heavy
+     shadow reads as a box. One light source: every layer falls straight down. Never animate them. */
+  --shadow-sm:
+    0 1px 1px color-mix(in oklab, var(--shadow-ink) 4%, transparent),
+    0 1px 3px color-mix(in oklab, var(--shadow-ink) 7%, transparent);
+  --shadow-md:
+    0 1px 2px color-mix(in oklab, var(--shadow-ink) 5%, transparent),
+    0 2px 4px -2px color-mix(in oklab, var(--shadow-ink) 6%, transparent),
+    0 6px 12px -4px color-mix(in oklab, var(--shadow-ink) 8%, transparent);
+  --shadow-lg:
+    0 2px 4px color-mix(in oklab, var(--shadow-ink) 5%, transparent),
+    0 8px 16px -4px color-mix(in oklab, var(--shadow-ink) 9%, transparent),
+    0 16px 32px -8px color-mix(in oklab, var(--shadow-ink) 8%, transparent);
+  --shadow-xl:
+    0 4px 8px color-mix(in oklab, var(--shadow-ink) 5%, transparent),
+    0 16px 32px -8px color-mix(in oklab, var(--shadow-ink) 12%, transparent),
+    0 32px 64px -16px color-mix(in oklab, var(--shadow-ink) 10%, transparent);
+  --text-xs--line-height: 1.5;
+  --text-sm--line-height: 1.5;
+  --text-xl--line-height: 1.45;
+  --text-2xl--line-height: 1.4;
+  --text-3xl--line-height: 1.35;
   /* The "new version" card slides up into the corner (the reduced-motion rule below switches it off). */
   --animate-rise: rise 0.35s ease-out;
   @keyframes rise {
     from {
       opacity: 0;
       transform: translateY(12px);
+    }
+  }
+  /* Small, quick motion for state changes: a section appearing, a dialog or sheet opening and closing.
+     Exit animations run on Radix's data-state="closed"; Radix waits for them to end before unmounting. */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-page-in: page-in 0.3s var(--ease-out-soft);
+  --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-fade-out: fade-out 0.14s ease-in forwards;
+  --animate-pop-in: pop-in 0.2s var(--ease-out-soft);
+  --animate-pop-out: pop-out 0.14s ease-in forwards;
+  --animate-sheet-up-in: sheet-up-in 0.26s var(--ease-out-soft);
+  --animate-sheet-up-out: sheet-up-out 0.18s ease-in forwards;
+  --animate-sheet-side-in: sheet-side-in 0.26s var(--ease-out-soft);
+  --animate-sheet-side-out: sheet-side-out 0.18s ease-in forwards;
+  /* --page-dx / --page-dy are set by Layout: slide along the tab bar, or rise a little for pages outside it. */
+  @keyframes page-in {
+    from {
+      /* Not 0: a page that starts invisible reads as a blank screen while the main thread is busy drawing it (the
+         Dashboard back from another page). 60% shows the page at once and still reads as a soft arrival. */
+      opacity: 0.6;
+      transform: translate(var(--page-dx, 0px), var(--page-dy, 6px));
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  /* Uses the `scale` property, not transform: the dialog is centred with the `translate` property. */
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      scale: 0.97;
+    }
+  }
+  @keyframes sheet-up-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-up-out {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes sheet-side-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes sheet-side-out {
+    to {
+      transform: translateX(100%);
     }
   }
 }
@@ -139,6 +230,14 @@
     *::after {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
+    }
+    /* Reduce, don't remove: sliding, zooming and scaling are what trigger dizziness, a short fade is safe. So the
+       page, dialog and sheet entrances keep a 120 ms fade and lose their movement (!important beats the keyframes).
+       Radix waits for this animation to end before it unmounts, so it stays short. */
+    :is(.animate-page-in, [class*='animate-fade'], [class*='animate-pop'], [class*='animate-sheet']) {
+      animation-duration: 0.12s !important;
+      transform: none !important;
+      scale: none !important;
     }
   }
 }
