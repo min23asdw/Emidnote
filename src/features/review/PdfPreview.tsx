@@ -20,11 +20,19 @@ interface PdfPreviewProps {
   onClose(): void;
   /** Also show the row's raw text from the PDF (Transactions detail, spec §8). */
   showRowText?: boolean;
+  /** Cap on the page area's height; a popup passes a smaller one so it fits the screen. */
+  bodyClassName?: string;
 }
 
 const ROW_HALF = 12;
 
-export function PdfPreview({ target, getPassword, onClose, showRowText = false }: PdfPreviewProps) {
+export function PdfPreview({
+  target,
+  getPassword,
+  onClose,
+  showRowText = false,
+  bodyClassName = 'max-h-[70vh]',
+}: PdfPreviewProps) {
   const { t } = useTranslation();
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -71,7 +79,8 @@ export function PdfPreview({ target, getPassword, onClose, showRowText = false }
 
   useEffect(() => {
     if (!pdf || !canvas.current || !box.current) return;
-    const width = Math.min(box.current.clientWidth, 900);
+    // The box has 8px of padding on each side; a page as wide as the box would spill past it.
+    const width = Math.max(1, Math.min(box.current.clientWidth - 16, 900));
     void renderPage(pdf, page, canvas.current, width).then(setScale);
   }, [pdf, page]);
 
@@ -119,7 +128,7 @@ export function PdfPreview({ target, getPassword, onClose, showRowText = false }
           </Button>
         </div>
       </div>
-      <div ref={box} className="relative max-h-[70vh] overflow-auto bg-muted p-2">
+      <div ref={box} className={`relative overflow-auto bg-muted p-2 ${bodyClassName}`}>
         {state === 'loading' && <p className="p-4 text-sm text-muted-foreground">{t('review.pdf.loading')}</p>}
         {state === 'failed' && (
           <p className="p-4 text-sm text-danger">

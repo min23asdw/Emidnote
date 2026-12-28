@@ -27,3 +27,6 @@ docs/Guide_pic/
 
 # macOS
 .DS_Store
+
+# editor settings (personal)
+.vscode/
