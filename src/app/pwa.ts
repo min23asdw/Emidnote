@@ -1,4 +1,5 @@
 import { registerSW } from 'virtual:pwa-register';
+import { applyUpdate, controllerTookOver } from './applyUpdate';
 
 /** How often an open tab asks whether a new version was published, and the least time between two asks. */
 const CHECK_EVERY = 60 * 60 * 1000;
@@ -21,7 +22,15 @@ export function initPwa(onNeedRefresh: (update: () => Promise<void>) => void): (
     registration.update().catch(() => undefined);
   };
   const update = registerSW({
-    onNeedRefresh: () => onNeedRefresh(() => update(true)),
+    onNeedRefresh: () =>
+      onNeedRefresh(() =>
+        applyUpdate({
+          send: () => update(true),
+          registration: () => registration,
+          tookOver: controllerTookOver,
+          reload: () => window.location.reload(),
+        }),
+      ),
     onRegisteredSW: (_url, r) => {
       registration = r;
     },
