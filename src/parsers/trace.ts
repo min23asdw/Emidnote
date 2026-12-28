@@ -114,7 +114,7 @@ export function buildParseTrace(
   }
   const rows = (result?.rows ?? []).map((r, idx) => ({
     type: r.type,
-    filled: FILLED.map(([, get]) => (get(r) ? '1' : '0')).join(''),
+    missing: FILLED.filter(([, get]) => !get(r)).map(([name]) => name),
     issues: issues.filter((i) => i.rowIdx === idx).map((i) => i.rule),
   }));
   return {
@@ -172,7 +172,7 @@ export function formatTrace(t: ParseTrace): string {
   }
   t.rows.forEach((r, i) =>
     L.push(
-      `row ${i + 1}: ${r.type} filled=${r.filled} (symbol units price gross fee total trade settle)${r.issues.length ? ` issues=${r.issues.join(',')}` : ''}`,
+      `row ${i + 1}: ${r.type} ${r.missing.length ? `missing=${r.missing.join(',')}` : 'all fields read'}${r.issues.length ? ` issues=${r.issues.join(',')}` : ''}`,
     ),
   );
   for (const i of t.issues)

@@ -133,7 +133,8 @@ export interface ParseTrace {
     anchors: number;
     rows: number;
   }[];
-  rows: { type: string; filled: string; issues: string[] }[];
+  /** Per row: its type, the fields that came out empty (none = all read) and the rules that fired on it. */
+  rows: { type: string; missing: string[]; issues: string[] }[];
   issues: { rule: string; level: string; row?: number; message: string }[];
 }
 

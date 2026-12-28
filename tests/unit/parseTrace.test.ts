@@ -17,15 +17,24 @@ describe('parse trace', () => {
     expect(t.chosen).toBe('dime.mf.cn@1');
     expect(Object.keys(t.scores)).toHaveLength(5);
     expect(t.scores['dime.mf.cn@1']).toBe(1);
-    expect(t.labels.map((l) => l.name)).toEqual(
-      expect.arrayContaining(['taxInvoiceNo', 'documentNo', 'sub', 'vat']),
-    );
+    expect(t.labels.map((l) => l.name)).toEqual(expect.arrayContaining(['taxInvoiceNo', 'documentNo', 'sub', 'vat']));
     expect(t.tables[0]).toMatchObject({ page: 1, anchors: 1, rows: 1 });
-    expect(t.rows).toEqual([{ type: 'BUY', filled: '11111111', issues: [] }]);
+    expect(t.rows).toEqual([{ type: 'BUY', missing: [], issues: [] }]);
+
+    // Apart from the digit shapes (9s), no run of one repeated digit such as 11111111: the e2e password check
+    // (import.spec.ts) searches stored data for the test passwords, which look like that.
+    expect(JSON.stringify(t)).not.toMatch(/([0-8])\1{5,}/);
 
     // Nothing from the file: no invoice number, document number, order id, fund name, amount.
     const text = JSON.stringify(t) + formatTrace(t);
-    for (const secret of [mfBuy.taxInvoiceNo, '202601070001', mfBuy.rows[0]!.orderId, 'TEST GLOBAL', '1,000.00', '2.67']) {
+    for (const secret of [
+      mfBuy.taxInvoiceNo,
+      '202601070001',
+      mfBuy.rows[0]!.orderId,
+      'TEST GLOBAL',
+      '1,000.00',
+      '2.67',
+    ]) {
       expect(text).not.toContain(secret);
     }
   });
