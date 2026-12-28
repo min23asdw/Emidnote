@@ -125,7 +125,7 @@ const txSchema = z.looseObject({
   documentId: z.string().min(1),
   orderId: z.string(),
   market: z.enum(['OFFSHORE', 'TH']),
-  instrument: z.enum(['STOCK', 'OPTION']),
+  instrument: z.enum(['STOCK', 'OPTION', 'FUND']),
   tradeDate: isoDate,
   settlementDate: z.string(),
   type: z.enum(['BUY', 'SEL', 'REW', 'EXC', 'EXP', 'DIV', 'WHT', 'SPLIT', 'ADJ']),

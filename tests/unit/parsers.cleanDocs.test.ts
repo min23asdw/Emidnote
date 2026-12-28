@@ -21,10 +21,7 @@ const EXCEPTIONS: Record<string, string> = {
 };
 
 const isSpec = (v: unknown): v is NoteSpec =>
-  typeof v === 'object' &&
-  v !== null &&
-  'kind' in v &&
-  ((v as { kind: unknown }).kind === 'OS' || (v as { kind: unknown }).kind === 'TH');
+  typeof v === 'object' && v !== null && 'kind' in v && ['OS', 'TH', 'MF'].includes((v as { kind: string }).kind);
 
 const noteSpecs = Object.entries(cases).filter((e): e is [string, NoteSpec] => isSpec(e[1]));
 
@@ -51,7 +48,9 @@ describe('clean documents have zero warnings or errors', () => {
       const last = pages[pages.length - 1]!;
       expect(last.items.filter((i) => /^\d{4,}$/.test(i.str)).length).toBeGreaterThanOrEqual(3);
       const r = await parsePages(pages);
-      expect(r.docType).toBe(spec.kind === 'OS' ? 'OFFSHORE_CONFIRMATION_NOTE' : 'TH_CONFIRMATION_NOTE');
+      expect(r.docType).toBe(
+        { OS: 'OFFSHORE_CONFIRMATION_NOTE', TH: 'TH_CONFIRMATION_NOTE', MF: 'MF_CONFIRMATION_NOTE' }[spec.kind],
+      );
       expect(serious(r.issues)).toEqual([]);
     });
   }

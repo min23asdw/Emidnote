@@ -612,6 +612,7 @@
     "docType": {
       "OFFSHORE_CONFIRMATION_NOTE": "Offshore confirmation note",
       "TH_CONFIRMATION_NOTE": "Thai confirmation note",
+      "MF_CONFIRMATION_NOTE": "Mutual fund confirmation note",
       "OFFSHORE_MONTHLY_STATEMENT": "Monthly statement",
       "DEPOSIT_STATEMENT": "Deposit account statement"
     },
@@ -829,8 +830,8 @@
     "introShort": "Checks that the confirmation notes, Monthly statements and bank statements agree."
   },
   "reread": {
-    "text_one": "{{count}} statement was imported by an older version, so its cash and holdings (used to adjust cost for splits) were not read. Read it again from the stored file with one PDF password, or let the next import do it.",
-    "text_other": "{{count}} statements were imported by an older version, so their cash and holdings (used to adjust cost for splits) were not read. Read them again from the stored files with one PDF password, or let the next import do it.",
+    "text_one": "{{count}} file was read by an older version of the app and may be incomplete or wrong. Read it again.",
+    "text_other": "{{count}} files were read by an older version of the app and may be incomplete or wrong, Read them again.",
     "button": "Read again",
     "busy": "Reading…",
     "done": "Read again: {{done}} · could not open: {{failed}} (what was read before is kept)"

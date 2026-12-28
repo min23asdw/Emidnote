@@ -270,13 +270,15 @@ export interface NewRow {
 export function addRow(db: EmidDB, snapshot: SourceDocument, row: NewRow): Promise<AuditEntry> {
   return withFreshDoc(db, snapshot.id, (doc) => {
     const rows: Transaction[] = doc.parsedRows ?? [];
-    const market = doc.docType === 'TH_CONFIRMATION_NOTE' ? 'TH' : 'OFFSHORE';
+    const isFund = doc.docType === 'MF_CONFIRMATION_NOTE';
+    const market = doc.docType === 'TH_CONFIRMATION_NOTE' || isFund ? 'TH' : 'OFFSHORE';
     const zero: Money2 = { ccy: '0.00', thb: '0.00' };
     const { tx } = buildTransaction({
       taxInvoiceNo: doc.taxInvoiceNo ?? doc.docKey,
       lineIdx: rows.length,
       orderId: row.orderId,
       market,
+      ...(isFund ? { instrument: 'FUND' as const } : {}),
       tradeDate: doc.effectiveDate ?? row.settlementDate,
       settlementDate: row.settlementDate,
       typeRaw: row.type,

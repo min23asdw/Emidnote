@@ -7,6 +7,7 @@ import { getDb } from '@/db/dexie';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { retryFailed } from '@/features/import/importService';
+import { RereadStatements } from '@/features/tax/RereadStatements';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
 import { useReviewData } from './useReviewData';
 import { IssueList } from './IssueList';
@@ -97,6 +98,7 @@ export function ReviewPage() {
         )}
       </div>
 
+      <RereadStatements testId="reread-review" />
       <SplitQuestions />
 
       {data.items.length === 0 ? (

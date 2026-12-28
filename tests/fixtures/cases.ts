@@ -1,6 +1,6 @@
 /** Fixture cases from spec §12 (fake data only). Amounts are derived so every validation rule balances. */
 import Decimal from 'decimal.js';
-import type { OsNoteSpec, OsRowSpec, Pair, ThNoteSpec } from './dimeFixture';
+import type { MfNoteSpec, OsNoteSpec, OsRowSpec, Pair, ThNoteSpec } from './dimeFixture';
 
 const fmt = (d: Decimal.Value, places = 2): string => {
   const [i = '0', f] = new Decimal(d).toFixed(places).split('.');
@@ -429,4 +429,45 @@ export const revisedSingle: OsNoteSpec = {
   ...single,
   rows: single.rows.map((r) => ({ ...r, price: '200.11' })),
   producer: 'emidnote-fixture (revised)',
+};
+
+/** Mutual-fund notes (fake fund names and numbers). Total Amount = units × NAV; the fee is charged on top. */
+export const mfBuy: MfNoteSpec = {
+  kind: 'MF',
+  taxInvoiceNo: 'DIMEMF20260105000001',
+  documentNo: 'DN 202601070001',
+  effective: '05/01/2026',
+  issue: '05/01/2026',
+  rows: [
+    {
+      orderId: '2202601050000001',
+      type: 'SUB',
+      fund: 'TEST GLOBAL-UH-E',
+      units: '100.0000',
+      nav: '10.0000',
+      amount: '1,000.00',
+      fee: '2.67',
+    },
+  ],
+  summary: { sub: '1,000.00', swi: '0.00', red: '0.00', swo: '0.00', feeEx: '2.50', vat: '0.17' },
+};
+
+export const mfSell: MfNoteSpec = {
+  kind: 'MF',
+  taxInvoiceNo: 'DIMEMF20260210000002',
+  documentNo: 'DN 202602120002',
+  effective: '10/02/2026',
+  issue: '10/02/2026',
+  rows: [
+    {
+      orderId: '2202602100000002',
+      type: 'RED',
+      fund: 'TEST GLOBAL-UH-E',
+      units: '40.0000',
+      nav: '12.5000',
+      amount: '500.00',
+      fee: '1.07',
+    },
+  ],
+  summary: { sub: '0.00', swi: '0.00', red: '500.00', swo: '0.00', feeEx: '1.00', vat: '0.07' },
 };

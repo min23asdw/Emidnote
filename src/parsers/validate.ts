@@ -81,7 +81,8 @@ function totalCheck(
   printed: string | undefined,
 ): ValidationIssue | undefined {
   if (printed === undefined) return undefined;
-  const actual = sum(rows.map((r) => r.total.thb));
+  // Fund notes print their order totals as gross unit value; their net (gross ± fee) is derived, not printed.
+  const actual = sum(rows.map((r) => (r.instrument === 'FUND' ? r.gross.thb : r.total.thb)));
   const diff = actual.minus(printed).abs();
   const tol = CENT.times(Math.max(1, rows.length));
   if (diff.lte(tol)) return undefined;
