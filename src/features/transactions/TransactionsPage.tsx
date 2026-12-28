@@ -21,6 +21,7 @@ import { StockSplitsProvider, useStockSplitsIndex } from './useStockSplits';
 import { TxTable } from './TxTable';
 import { TxCards } from './TxCards';
 import { FilterPanel } from './FilterPanel';
+import { QuickFilter } from './QuickFilter';
 import { ColumnsPanel } from './ColumnsPanel';
 import { TxDetail } from './TxDetail';
 import { ExportMenu } from './ExportMenu';
@@ -103,7 +104,11 @@ function TxList() {
 
   const flow = useMemo(() => flowSums(leaves, 'totalThb'), [leaves]);
   // Rows the excluded toggle lets in, before search and filters.
-  const inScope = prefs.showExcluded ? rows.length : rows.filter((r) => !r.excludedReason).length;
+  const scoped = useMemo(
+    () => (prefs.showExcluded ? rows : rows.filter((r) => !r.excludedReason)),
+    [rows, prefs.showExcluded],
+  );
+  const inScope = scoped.length;
   const open = openId ? rows.find((r) => r.id === openId) : undefined;
   const activeFilters = filters.length + (search ? 1 : 0);
 
@@ -246,9 +251,11 @@ function TxList() {
           )}
         </div>
 
+        <QuickFilter rows={scoped} filters={filters} setFilters={setFilters} />
+
         {panel === 'filters' && !phone && (
-          <Card>
-            <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+          <Card className="p-4">
+            <FilterPanel base={base} filters={filters} setFilters={setFilters} shown={leaves.length} total={inScope} />
           </Card>
         )}
 
@@ -281,7 +288,7 @@ function TxList() {
             {sortSelect}
             {groupSelect}
             {excludedToggle}
-            <FilterPanel table={table} base={base} filters={filters} setFilters={setFilters} />
+            <FilterPanel base={base} filters={filters} setFilters={setFilters} shown={leaves.length} total={inScope} />
           </div>
         </Sheet>
         <Sheet

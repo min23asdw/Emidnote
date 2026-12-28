@@ -269,6 +269,26 @@ export async function buildTaxPackWorkbook(pack: TaxPack, t: TFunction): Promise
     ],
     pack.transactions,
   );
+  // Thai stocks and funds: a record for the reader, never in a figure. Left out entirely when there are none.
+  if (pack.thaiTrades.length > 0)
+    addSheet(
+      wb,
+      'Thai_Trades',
+      [
+        { header: c('date'), width: 12, fmt: 'date', value: (r) => date(r.tradeDate) },
+        { header: c('type'), width: 8, value: (r) => r.type },
+        { header: c('instrument'), width: 14, value: (r) => t(`tax.pack.instrument.${r.instrument}`) },
+        { header: c('symbol'), width: 24, value: (r) => r.symbol },
+        { header: c('units'), width: 14, fmt: 7, value: (r) => num(r.units) },
+        { header: c('price'), width: 12, fmt: 4, value: (r) => num(r.unitPrice) },
+        { header: c('feeTHB'), width: 14, fmt: 2, value: (r) => num(r.feeTHB) },
+        { header: c('totalTHB'), width: 16, fmt: 2, value: (r) => num(r.totalTHB) },
+        { header: t('tax.sales.invoice'), width: 24, value: (r) => r.invoice },
+        { header: 'Order ID', width: 18, value: (r) => r.orderId },
+        { header: c('exemptStatus'), width: 30, value: () => t('tax.pack.thaiExempt') },
+      ],
+      pack.thaiTrades,
+    );
   addSheet(
     wb,
     'FX',

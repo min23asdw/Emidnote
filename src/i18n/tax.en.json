@@ -519,6 +519,8 @@
     "s6": "Gain or loss per sale",
     "s7": "Dividends and US withholding tax",
     "s8": "Every trade of the year",
+    "s8b": "Thai-market trades (Thai stocks and mutual funds)",
+    "s8bnote": "For reference only. Gains on listed shares and mutual fund units are exempt for an individual, so these trades are in none of the report's figures. RMF/SSF/ESG/LTF funds carry holding conditions: check them yourself.",
     "s9": "Exchange rates used",
     "s10": "Figures for P.N.D.90",
     "s11": "Appendix: source documents and method",
@@ -599,6 +601,9 @@
       "totalUSD": "Total USD",
       "totalTHB": "Total THB",
       "invoiceOrder": "Invoice / Order ID",
+      "instrument": "Type",
+      "feeTHB": "Fee THB",
+      "exemptStatus": "Tax status",
       "fxSource": "Rate source",
       "usedFor": "Used for",
       "file": "File",
@@ -615,6 +620,12 @@
       "REMITTANCE": "Money brought into Thailand",
       "OUTFLOW": "Outflow not to Thailand"
     },
+    "instrument": {
+      "STOCK": "Thai stock",
+      "OPTION": "Option",
+      "FUND": "Mutual fund"
+    },
+    "thaiExempt": "Exempt, not in the calculation",
     "docType": {
       "OFFSHORE_CONFIRMATION_NOTE": "Offshore confirmation note",
       "TH_CONFIRMATION_NOTE": "Thai confirmation note",

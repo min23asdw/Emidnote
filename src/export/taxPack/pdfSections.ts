@@ -21,11 +21,31 @@ const USE_FILL = ['#2563EB', '#DC2626', '#9333EA', '#64748B'];
  * A node's label beside the diagram. `relativePosition` is measured from the cursor below the canvas; a fixed-width
  * column is needed because a bare stack ignores `width` there and would align against the whole page.
  */
-function boxLabel(b: Box, side: 'L' | 'R', amount: string): Content {
+const LABEL_H = 22; // name + amount, 8 pt
+const LABEL_OVERFLOW = 8; // how far below the canvas the last label may reach
+
+/**
+ * Top of each label in a column. A label sits beside its node, but small flows (dividends, interest) are a few points
+ * apart and their two-line labels would print over each other, so the tops are pushed apart to LABEL_H, from the top
+ * down and then, if the last one runs off the end, back up.
+ */
+export function labelTops(boxes: readonly Box[]): number[] {
+  const tops = boxes.map((b) => b.y + b.h / 2 - LABEL_H / 2);
+  for (let i = 0; i < tops.length; i++) {
+    tops[i] = Math.max(tops[i]!, i === 0 ? 0 : tops[i - 1]! + LABEL_H);
+  }
+  const limit = SANKEY_H + LABEL_OVERFLOW - LABEL_H;
+  for (let i = tops.length - 1; i >= 0; i--) {
+    tops[i] = Math.min(tops[i]!, i === tops.length - 1 ? limit : tops[i + 1]! - LABEL_H);
+  }
+  return tops;
+}
+
+function boxLabel(b: Box, side: 'L' | 'R', amount: string, top: number): Content {
   const x = side === 'L' ? 0 : b.x + b.w + 4;
   const width = side === 'L' ? b.x - 4 : CONTENT_WIDTH - x;
   return {
-    relativePosition: { x, y: b.y + b.h / 2 - 11 - SANKEY_H },
+    relativePosition: { x, y: top - SANKEY_H },
     columns: [
       {
         width,
@@ -83,8 +103,8 @@ export function flowSection(pack: TaxPack, t: TFunction): Content[] {
           ],
           margin: [0, 4, 0, 0],
         } as Content,
-        ...geo.left.map((b) => boxLabel(b, 'L', amount('L', b.key))),
-        ...geo.right.map((b) => boxLabel(b, 'R', amount('R', b.key))),
+        ...labelTops(geo.left).map((top, i) => boxLabel(geo.left[i]!, 'L', amount('L', geo.left[i]!.key), top)),
+        ...labelTops(geo.right).map((top, i) => boxLabel(geo.right[i]!, 'R', amount('R', geo.right[i]!.key), top)),
         {
           relativePosition: { x: geo.middle.x - 60, y: geo.middle.y + geo.middle.h + 2 - SANKEY_H },
           columns: [
@@ -298,6 +318,41 @@ export function transactionSection(pack: TaxPack, t: TFunction): Content[] {
         cell(num(r.totalTHB), 'right'),
         cell(num(r.fx, 4), 'right'),
         { stack: [{ text: r.invoice || '–' }, { text: r.orderId, color: COLORS.muted }], fontSize: 6.5 },
+      ]),
+      t(EMPTY),
+      7,
+    ),
+  ];
+}
+
+// ---- 8b. Thai-market trades (record only) --------------------------------------------------------------------
+
+export function thaiTradeSection(pack: TaxPack, t: TFunction): Content[] {
+  if (pack.thaiTrades.length === 0) return [];
+  const c = (k: string) => t(`tax.pack.col.${k}`);
+  return [
+    heading(t('tax.pack.s8b')),
+    para(t('tax.pack.s8bnote'), { fontSize: 9 }),
+    table(
+      [
+        { head: c('date'), width: 44 },
+        { head: c('type'), width: 26 },
+        { head: c('instrument'), width: 50 },
+        { head: c('symbol'), width: '*' },
+        { head: c('units'), width: 54, align: 'right' },
+        { head: c('price'), width: 46, align: 'right' },
+        { head: c('feeTHB'), width: 44, align: 'right' },
+        { head: c('totalTHB'), width: 60, align: 'right' },
+      ],
+      pack.thaiTrades.map((r) => [
+        cell(shortDate(r.tradeDate)),
+        cell(r.type),
+        cell(t(`tax.pack.instrument.${r.instrument}`)),
+        cell(r.symbol),
+        cell(num(r.units, 4), 'right'),
+        cell(num(r.unitPrice, 4), 'right'),
+        cell(num(r.feeTHB), 'right'),
+        cell(num(r.totalTHB), 'right'),
       ]),
       t(EMPTY),
       7,

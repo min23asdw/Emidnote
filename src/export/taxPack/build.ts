@@ -14,6 +14,7 @@ import type {
   PackMeta,
   PackWarning,
   TaxPack,
+  ThaiTradeRow,
   TxPackRow,
 } from './types';
 
@@ -197,6 +198,26 @@ function txRows(offshore: readonly Transaction[], year: number): TxPackRow[] {
     }));
 }
 
+const thaiOf = (transactions: readonly Transaction[], year: number): Transaction[] =>
+  transactions.filter((t) => !t.excludedReason && t.market === 'TH' && inYear(t.tradeDate, year));
+
+function thaiTradeRows(thai: readonly Transaction[]): ThaiTradeRow[] {
+  return [...thai]
+    .sort((a, b) => a.tradeDate.localeCompare(b.tradeDate) || a.id.localeCompare(b.id))
+    .map((t) => ({
+      tradeDate: t.tradeDate,
+      type: t.type,
+      instrument: t.instrument,
+      symbol: t.symbol,
+      units: t.units,
+      unitPrice: t.unitPrice,
+      feeTHB: t.feeInclVat.ccy,
+      totalTHB: t.total.ccy,
+      invoice: invoiceOf(t) ?? '',
+      orderId: t.orderId,
+    }));
+}
+
 const offshoreOf = (transactions: readonly Transaction[]): Transaction[] =>
   transactions.filter((t) => !t.excludedReason && t.market === 'OFFSHORE');
 
@@ -211,6 +232,7 @@ export function packDocumentIds(model: TaxModel, transactions: readonly Transact
   const ids = new Set<string>();
   for (const d of model.dividends) if (d.documentId && inYear(d.payDate, year)) ids.add(d.documentId);
   for (const t of offshore) if (inYear(t.tradeDate, year)) ids.add(t.documentId);
+  for (const t of thaiOf(transactions, year)) ids.add(t.documentId);
   for (const m of model.ledger.matches) {
     if (!inYear(m.sellDate, year)) continue;
     const buy = txById.get(lotTx.get(m.lotId) ?? '');
@@ -284,6 +306,7 @@ export function buildTaxPack(input: TaxPackInput): TaxPack {
     },
     transactions: txRows(offshore, year),
     fx: fxRows(allocations),
+    thaiTrades: thaiTradeRows(thaiOf(input.transactions, year)),
     documents: documentRows(input, year),
   };
   return { ...pack, warnings: warningsOf(input, result, pack) };

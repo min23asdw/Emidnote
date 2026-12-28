@@ -215,6 +215,13 @@
     "search": "Search",
     "searchPlaceholder": "Ticker, order no., invoice no., file",
     "filters": "Filters",
+    "quick": {
+      "label": "Kind of holding",
+      "all": "All",
+      "offshore": "Foreign stocks",
+      "thaiStock": "Thai stocks",
+      "fund": "Funds"
+    },
     "clearFilters": "Clear filters",
     "groupBy": "Group by",
     "groupCount": "{{count}} rows",
@@ -241,7 +248,15 @@
       "max": "max",
       "from": "from",
       "to": "to",
-      "hiddenHint": "Filters show for visible columns only. Add columns via “Columns”."
+      "clearField": "Clear {{name}}",
+      "clear": "Clear",
+      "used": "{{count}} filters on",
+      "found": "{{shown}} of {{total}} rows",
+      "none": "No filters · {{total}} rows",
+      "section": { "time": "When", "item": "Which trades", "amount": "Amounts" },
+      "more": "More filters",
+      "less": "Fewer filters",
+      "preset": { "thisYear": "This year", "lastYear": "Last year", "days90": "Last 90 days", "months12": "Last 12 months" }
     },
     "columns": {
       "title": "Columns",
