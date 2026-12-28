@@ -31,7 +31,8 @@ describe('QA fixes: pnl', () => {
     const s = realizedSummary(runLedger({ transactions: txs, method: 'FIFO' }).matches);
     expect(s.total.matches).toBe(3000);
     expect(s.bySymbol).toHaveLength(1);
-    expect(Date.now() - t0).toBeLessThan(5000);
+    // Generous: it runs beside ~120 other test files; it only has to catch an accidental quadratic blow-up.
+    expect(Date.now() - t0).toBeLessThan(20_000);
   });
 
   it('offshore holding with no FX has unknown THB fields, not 0 / -100%', () => {

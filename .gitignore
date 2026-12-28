@@ -24,3 +24,6 @@ tests/e2e/.fixtures/
 src/features/demo/files/
 *.tsbuildinfo
 docs/Guide_pic/
+
+# macOS
+.DS_Store

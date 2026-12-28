@@ -294,7 +294,8 @@ test('amount fields group thousands as you type and hand back the bare number', 
   await field.pressSequentially('1234567.5');
   await expect(field).toHaveValue('1,234,567.5');
   // the caret stays after the digit typed in the middle, not thrown to the end
-  await field.press('Home');
+  // Caret to the very start without the Home key: on macOS Chromium it scrolls instead of moving the caret.
+  await field.evaluate((el: HTMLInputElement) => el.setSelectionRange(0, 0));
   await field.press('ArrowRight');
   await field.pressSequentially('9');
   await expect(field).toHaveValue('19,234,567.5');
