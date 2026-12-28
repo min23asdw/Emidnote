@@ -8,6 +8,21 @@ const INVOICE_RE = /^DIME(OS\d{14}|TH\d{16}|MF\d{14})$/;
 const DOC_NO_RE = /^(\d{16}|TH\d{16}|DN ?\d{12})$/;
 const DATE_RE = /^\d{2}\/\d{2}\/\d{4}$/;
 
+/** The header labels read from page 1 and the shape of value each accepts. Also what the parse trace probes. */
+export interface HeaderFieldSpec {
+  name: 'taxInvoiceNo' | 'documentNo' | 'effectiveDate' | 'issueDate' | 'accountType' | 'accountNo';
+  label: string;
+  accept: (s: string) => boolean;
+}
+export const HEADER_FIELDS: readonly HeaderFieldSpec[] = [
+  { name: 'taxInvoiceNo', label: 'Tax Invoice No.', accept: (s) => INVOICE_RE.test(s) },
+  { name: 'documentNo', label: 'No.', accept: (s) => DOC_NO_RE.test(s) },
+  { name: 'effectiveDate', label: 'Effective Date', accept: (s) => DATE_RE.test(s) },
+  { name: 'issueDate', label: 'Issue Date', accept: (s) => DATE_RE.test(s) },
+  { name: 'accountType', label: 'Account Type', accept: (s) => /[A-Za-z]/.test(s) },
+  { name: 'accountNo', label: 'Account No.', accept: (s) => /^[\d-]{6,}$/.test(s) },
+];
+
 /** Keep the last 4 digits only (spec §4.2, §9.2). */
 export function maskAccountNo(raw: string): string {
   const digits = raw.replace(/\D/g, '');
@@ -20,17 +35,18 @@ export function extractHeader(pages: readonly RawPage[]): { header: ParsedHeader
   const issues: ValidationIssue[] = [];
   if (!page) return { header: {}, issues: [{ rule: 'P0', level: 'ERROR', message: 'document has no pages' }] };
 
-  const read = (label: string, accept: (s: string) => boolean): string | undefined => {
-    const lbl = findLabel(page, label);
-    return lbl ? valueForLabel(page, lbl, accept)?.str : undefined;
+  const read = (spec: HeaderFieldSpec): string | undefined => {
+    const lbl = findLabel(page, spec.label);
+    return lbl ? valueForLabel(page, lbl, spec.accept)?.str : undefined;
   };
+  const pick = (name: HeaderFieldSpec['name']): string | undefined => read(HEADER_FIELDS.find((f) => f.name === name)!);
 
-  const taxInvoiceNo = read('Tax Invoice No.', (s) => INVOICE_RE.test(s));
-  const documentNo = read('No.', (s) => DOC_NO_RE.test(s))?.replace(/^DN /, 'DN');
-  const effRaw = read('Effective Date', (s) => DATE_RE.test(s));
-  const issRaw = read('Issue Date', (s) => DATE_RE.test(s));
-  const accountType = read('Account Type', (s) => /[A-Za-z]/.test(s));
-  const accountNo = read('Account No.', (s) => /^[\d-]{6,}$/.test(s));
+  const taxInvoiceNo = pick('taxInvoiceNo');
+  const documentNo = pick('documentNo')?.replace(/^DN /, 'DN');
+  const effRaw = pick('effectiveDate');
+  const issRaw = pick('issueDate');
+  const accountType = pick('accountType');
+  const accountNo = pick('accountNo');
 
   const header: ParsedHeader = {
     taxInvoiceNo,
@@ -48,7 +64,8 @@ export function extractHeader(pages: readonly RawPage[]): { header: ParsedHeader
   ] as const) {
     if (!value) issues.push({ rule: 'P1', level: 'ERROR', message: `header field not found: ${field}` });
   }
-  if (!header.documentNo) issues.push({ rule: 'P1', level: 'WARN', message: 'header field not found: documentNo' });
+  // documentNo is optional: some notes (e.g. fund confirmations) print none, and it only backs up the invoice number.
+  // A missing one must not raise P1, which the review screen reports as "could not read the file fully".
 
   // Spec §4.2 cross-check: the invoice number embeds the issue date, and so does the document number.
   const invDate = header.taxInvoiceNo?.slice(6, 14);

@@ -159,4 +159,8 @@ export const offshoreConfirmationParser: DocParser = {
   docType: 'OFFSHORE_CONFIRMATION_NOTE',
   detect: detectOffshore,
   parse: parseOffshore,
+  probe: {
+    header: true,
+    table: { columns: COLUMNS, extraHeaderLines: ['CCY', 'THB'], anchorKey: 'orderId', anchorRe: ORDER_ID_RE },
+  },
 };

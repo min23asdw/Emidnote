@@ -25,12 +25,12 @@ describe('damaged offshore confirmation note', () => {
   });
 
   it('no pages, and pages with no recognisable text, are unknown rather than parsed', () => {
-    expect(parseDocument([])).toEqual({ kind: 'unknown', pageCount: 0 });
+    expect(parseDocument([])).toMatchObject({ kind: 'unknown', pageCount: 0 });
     const noise: RawPage[] = [
       { page: 1, items: [{ str: 'lorem ipsum 1,234.56', x: 10, y: 10, w: 80, h: 6 }] },
       { page: 2, items: [] },
     ];
-    expect(parseDocument(noise)).toEqual({ kind: 'unknown', pageCount: 2 });
+    expect(parseDocument(noise)).toMatchObject({ kind: 'unknown', pageCount: 2 });
   });
 
   it('a missing summary ("Total Buy" gone) is a P2 error, not a guess from the rows', async () => {

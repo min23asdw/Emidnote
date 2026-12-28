@@ -96,6 +96,45 @@ export interface SourceDocument {
   /** M9: deposit account statements only. */
   deposit?: DepositStatement;
   rawText?: RawPage[];
+  /** What the reader did with this file, with no file content in it: see ParseTrace. */
+  trace?: ParseTrace;
+}
+
+/** Text with its content removed: digits 9, capitals A, lower case a, Thai ก; punctuation and spaces stay. */
+export type Shape = string;
+
+/**
+ * A record of how a file was read, safe to send to whoever maintains the parsers: it holds positions, counts, rule
+ * names and the *shape* of text (see Shape), never a name, number, amount or fund name from the file. Built while the
+ * pages are in hand (src/parsers/trace.ts), so it also answers "what sat next to this label?" later.
+ */
+export interface ParseTrace {
+  v: 1;
+  classifier: number;
+  /** detect() score of every parser, and the threshold a parser needs to be chosen. */
+  scores: Record<string, number>;
+  threshold: number;
+  chosen: string | null;
+  pages: { page: number; items: number; w?: number; h?: number }[];
+  /** One entry per label the parser reads. `window` = items it considered for the value; `near` = anything close by. */
+  labels: {
+    group: 'header' | 'summary';
+    name: string;
+    hits: number;
+    at?: [number, number];
+    window: { s: Shape; ok: boolean }[];
+    near: { dx: number; dy: number; s: Shape }[];
+    found: boolean;
+  }[];
+  tables: {
+    page: number;
+    headers: Record<string, boolean>;
+    bands?: Record<string, [number, number]>;
+    anchors: number;
+    rows: number;
+  }[];
+  rows: { type: string; filled: string; issues: string[] }[];
+  issues: { rule: string; level: string; row?: number; message: string }[];
 }
 
 /**

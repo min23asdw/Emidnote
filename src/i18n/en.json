@@ -489,6 +489,12 @@
     "selectHint": "Pick an item to see details",
     "back": "Back to the list",
     "filterAll": "All files",
+    "report": {
+      "button": "Send full problem report",
+      "opened": "Opened an email with the report. It holds no file names, account numbers or amounts; read it before sending.",
+      "opened_long": "The report is too long for an email: the full text is on the clipboard, paste it at the end.",
+      "subject": "Emidnote problem report"
+    },
     "filterFile": "Filter by file",
     "sections": {
       "what": "What happened",

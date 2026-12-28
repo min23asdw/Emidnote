@@ -136,4 +136,5 @@ export const thConfirmationParser: DocParser = {
   docType: 'TH_CONFIRMATION_NOTE',
   detect: detectThai,
   parse: parseThai,
+  probe: { header: true, table: { columns: COLUMNS, anchorKey: 'orderNo', anchorRe: ORDER_NO_RE } },
 };

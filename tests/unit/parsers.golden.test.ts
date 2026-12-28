@@ -145,7 +145,8 @@ describe('Thai confirmation note (dime.th.cn@1)', () => {
 describe('golden output', () => {
   for (const [name, spec] of Object.entries(CASES)) {
     it(`${name} matches its golden file`, async () => {
-      const r = await parseSpec(spec);
+      // The parse trace has its own test (parseTrace.test.ts); the golden files hold what was read.
+      const { trace: _trace, ...r } = await parseSpec(spec);
       await expect(JSON.stringify(r, null, 1)).toMatchFileSnapshot(`../fixtures/golden/${name}.json`);
     });
   }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Mail } from 'lucide-react';
 import type { SourceDocument } from '@/domain/types';
 import { getDb } from '@/db/dexie';
 import { Card } from '@/components/ui/card';
@@ -15,6 +15,7 @@ import { IssueDetail } from './IssueDetail';
 import { HistoryPanel } from './HistoryPanel';
 import { PdfPreview, type PdfTarget } from './PdfPreview';
 import { usePasswordPrompt } from './usePasswordPrompt';
+import { buildReport, reportMailto } from '@/review/report';
 import { SplitQuestions } from '@/features/import/SplitQuestions';
 
 /** Spec §10.3: split view — problems on the left, the selected problem and its PDF on the right. */
@@ -29,6 +30,7 @@ export function ReviewPage() {
   const openPdfTarget = useCallback((target: PdfTarget) => setPdf({ ...target, nonce: ++openCount.current }), []);
   const [fileFilter, setFileFilter] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [reportNote, setReportNote] = useState<string | null>(null);
   const { request, answer, ask, getPdfPassword } = usePasswordPrompt();
 
   const retry = useCallback(
@@ -77,6 +79,14 @@ export function ReviewPage() {
   }, [pdf]);
 
   if (!data) return null;
+  // One click: the report goes to the clipboard in full and an email opens with it as the body (cut if too long).
+  const sendReport = () => {
+    const report = buildReport(data.items, data.docs);
+    const { href, truncated } = reportMailto(report, t('review.report.subject'));
+    void navigator.clipboard?.writeText(report).catch(() => undefined);
+    setReportNote(t(truncated ? 'review.report.opened_long' : 'review.report.opened'));
+    window.location.href = href;
+  };
   const fileOptions = [
     ...new Map(data.items.flatMap((i) => i.docIds).map((id) => [id, data.docs.get(id)?.fileName ?? id])).entries(),
   ].sort((a, b) => a[1].localeCompare(b[1]));
@@ -90,6 +100,9 @@ export function ReviewPage() {
             {t('review.summary', data.counts)}
           </p>
         </div>
+        <Button variant="secondary" onClick={sendReport} disabled={data.items.length === 0} data-testid="send-report">
+          <Mail className="size-4" aria-hidden /> {t('review.report.button')}
+        </Button>
         {fileOptions.length > 1 && (
           <label className="text-sm">
             <span className="sr-only">{t('review.filterFile')}</span>
@@ -109,6 +122,11 @@ export function ReviewPage() {
         )}
       </div>
 
+      {reportNote && (
+        <p role="status" className="text-sm text-muted-foreground" data-testid="report-note">
+          {reportNote}
+        </p>
+      )}
       <RereadStatements testId="reread-review" />
       <SplitQuestions />
 

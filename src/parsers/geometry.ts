@@ -40,8 +40,13 @@ export function valueForLabel(
   page: RawPage,
   label: RawItem,
   accept: (s: string) => boolean,
-  { maxAbove = 10, minX }: LabelValueOptions = {},
+  opts: LabelValueOptions = {},
 ): RawItem | undefined {
+  return labelWindow(page, label, opts).filter((i) => accept(i.str))[0];
+}
+
+/** Every item in a label's value window, best first (the one closest to the label's baseline). Shared with the parse trace. */
+export function labelWindow(page: RawPage, label: RawItem, { maxAbove = 10, minX }: LabelValueOptions = {}): RawItem[] {
   const left = minX ?? rightX(label) - 1;
   const next = page.items
     .filter((i) => i !== label && Math.abs(i.y - label.y) < SAME_LINE_DY && i.x > rightX(label))
@@ -49,8 +54,7 @@ export function valueForLabel(
   const right = next?.x ?? Infinity;
   return page.items
     .filter((i) => i !== label && i.x >= left && i.x < right && i.y >= label.y - maxAbove && i.y <= label.y)
-    .filter((i) => accept(i.str))
-    .sort((a, b) => b.y - a.y)[0];
+    .sort((a, b) => b.y - a.y);
 }
 
 export function pageText(pages: readonly RawPage[]): string {
