@@ -391,6 +391,23 @@ async function ageStoredStatement(page: Page) {
   );
 }
 
+test('after an update a popup offers to read old files again, with one password', async ({ page }) => {
+  await page.goto('/import');
+  await page.getByTestId('file-input').setInputFiles([...pdfFixtures(), fixture('kkp', 'KKP_STATEMENT_save.pdf')]);
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('import-summary')).toBeVisible();
+  await ageStoredStatement(page);
+
+  await page.goto('/tax'); // the app opening again, as after an update
+  await expect(page.getByTestId('reread-popup')).toBeVisible();
+  await page.getByTestId('reread-popup-run').click();
+  await submitPassword(page, E2E_PASSWORD);
+  await expect(page.getByTestId('reread-popup-done')).toContainText('1');
+  await page.getByTestId('reread-popup-close').click();
+  await expect(page.getByTestId('reread-popup')).toHaveCount(0);
+  await expect(page.getByTestId('reread')).toHaveCount(0);
+});
+
 test('M9: statements read by an older version are read again from the stored file, without picking it', async ({
   page,
 }) => {
@@ -400,8 +417,9 @@ test('M9: statements read by an older version are read again from the stored fil
   await expect(page.getByTestId('import-summary')).toBeVisible();
   await ageStoredStatement(page);
 
-  // the banner offers it, with one password
+  // the popup offers it first on load; "Later" leaves the banner, which offers it too, with one password
   await page.goto('/tax');
+  await page.getByTestId('reread-popup-later').click();
   await expect(page.getByTestId('reread')).toContainText('1');
   await page.getByTestId('reread-button').click();
   await submitPassword(page, E2E_PASSWORD);
