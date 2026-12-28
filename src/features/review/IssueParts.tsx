@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SourceDocument, Transaction, ValidationIssue } from '@/domain/types';
 import type { ReviewItem } from '@/review/items';
@@ -181,7 +181,7 @@ export function Technical({ item, docs }: { item: ReviewItem; docs: SourceDocume
             {d.voidedBy ? ` · voidedBy ${d.voidedBy.slice(0, 20)}` : ''}
             <br />
             {traceCode(d)}
-            {d.trace && <TraceBlock text={`${traceCode(d)}\n${formatTrace(d.trace)}`} />}
+            {d.trace && <TraceBlock doc={d} trace={d.trace} />}
           </li>
         ))}
         {issues.map((i, n) => (
@@ -196,15 +196,23 @@ export function Technical({ item, docs }: { item: ReviewItem; docs: SourceDocume
   );
 }
 
-/** The full read-out of a file, with nothing from the file in it, ready to copy into a report. */
-function TraceBlock({ text }: { text: string }) {
+/** The full read-out of a file, with nothing from the file in it, ready to copy into a report. Built when opened. */
+function TraceBlock({ doc, trace }: { doc: SourceDocument; trace: NonNullable<SourceDocument['trace']> }) {
+  const [open, setOpen] = useState(false);
+  const text = open ? `${traceCode(doc)}\n${formatTrace(trace)}` : '';
   return (
-    <details className="mt-1">
+    <details className="mt-1" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer">trace (no file content)</summary>
-      <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap" data-testid="parse-trace">{text}</pre>
-      <button type="button" className="underline" onClick={() => void navigator.clipboard?.writeText(text)}>
-        copy
-      </button>
+      {open && (
+        <>
+          <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap" data-testid="parse-trace">
+            {text}
+          </pre>
+          <button type="button" className="underline" onClick={() => void navigator.clipboard?.writeText(text)}>
+            copy
+          </button>
+        </>
+      )}
     </details>
   );
 }

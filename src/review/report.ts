@@ -44,15 +44,28 @@ export function buildReport(items: readonly ReviewItem[], docs: ReadonlyMap<stri
   return L.join('\n');
 }
 
-/** A mailto: link to the maintainer. A long report is cut to what mail clients accept; the caller copies the whole. */
+/**
+ * A mailto: link to the maintainer. A long report is cut to what mail clients accept, on a line boundary (a cut in the
+ * middle of a character makes encodeURIComponent throw); the caller copies the whole report to the clipboard.
+ */
 export function reportMailto(report: string, subject: string): { href: string; truncated: boolean } {
   const base = `mailto:${REPORT_TO}?subject=${encodeURIComponent(subject)}&body=`;
-  let body = report;
+  const note = '\n[cut: paste the full report from the clipboard]';
+  const noteLen = encodeURIComponent(note).length;
+  const kept: { line: string; cost: number }[] = [];
+  let used = base.length;
   let truncated = false;
-  while (base.length + encodeURIComponent(body).length > MAILTO_LIMIT && body.length > 200) {
-    body = body.slice(0, Math.floor(body.length * 0.8));
-    truncated = true;
+  for (const [n, line] of report.split('\n').entries()) {
+    const cost = encodeURIComponent(n === 0 ? line : `\n${line}`).length;
+    if (used + cost > MAILTO_LIMIT) {
+      truncated = true;
+      break;
+    }
+    kept.push({ line, cost });
+    used += cost;
   }
-  if (truncated) body = `${body.slice(0, body.lastIndexOf('\n'))}\n[cut: paste the full report from the clipboard]`;
+  // Make room for the note that says the rest is on the clipboard.
+  while (truncated && kept.length > 1 && used + noteLen > MAILTO_LIMIT) used -= kept.pop()!.cost;
+  const body = kept.map((k) => k.line).join('\n') + (truncated ? note : '');
   return { href: base + encodeURIComponent(body), truncated };
 }

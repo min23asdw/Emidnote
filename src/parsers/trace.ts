@@ -3,6 +3,7 @@ import { CLASSIFIER_VERSION } from './versions';
 import { labelWindow, findLabel } from './geometry';
 import { HEADER_FIELDS } from './dime/header';
 import { detectTable, rowWindows } from './dime/table';
+import { isAmount } from './numbers';
 import type { DocParser, ParseResult } from './types';
 
 const round = (n: number): number => Math.round(n);
@@ -83,7 +84,7 @@ export function buildParseTrace(
     const page = [...pages].reverse().find((p) => findLabel(p, defs[0]![1], labelMinX));
     for (const [key, re] of defs) {
       labels.push(
-        labelEntry('summary', key, page, (i) => i.x >= labelMinX && re.test(i.str), (s) => /\d/.test(s), {
+        labelEntry('summary', key, page, (i) => i.x >= labelMinX && re.test(i.str), isAmount, {
           minX: valueMinX,
         }),
       );
@@ -119,7 +120,9 @@ export function buildParseTrace(
   return {
     v: 1,
     classifier: CLASSIFIER_VERSION,
-    scores: Object.fromEntries(scores.map((s) => [`${s.parser.id}@${s.parser.version}`, Math.round(s.score * 100) / 100])),
+    scores: Object.fromEntries(
+      scores.map((s) => [`${s.parser.id}@${s.parser.version}`, Math.round(s.score * 100) / 100]),
+    ),
     threshold,
     chosen: chosen ? `${chosen.id}@${chosen.version}` : null,
     pages: pages.map((p) => ({
@@ -144,7 +147,11 @@ export function buildParseTrace(
 export function formatTrace(t: ParseTrace): string {
   const L: string[] = [];
   L.push(`classifier=${t.classifier} chosen=${t.chosen ?? 'none'} threshold=${t.threshold}`);
-  L.push(`scores: ${Object.entries(t.scores).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+  L.push(
+    `scores: ${Object.entries(t.scores)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(' ')}`,
+  );
   for (const p of t.pages) L.push(`page ${p.page}: ${p.items} items${p.w ? ` ${p.w}x${p.h}` : ''}`);
   for (const l of t.labels) {
     L.push(
@@ -156,12 +163,19 @@ export function formatTrace(t: ParseTrace): string {
     }
   }
   for (const tb of t.tables) {
-    const miss = Object.entries(tb.headers).filter(([, ok]) => !ok).map(([k]) => k);
-    L.push(`table p${tb.page}: ${miss.length ? `missing headers ${miss.join(',')}` : 'headers ok'} anchors=${tb.anchors} rows=${tb.rows}`);
+    const miss = Object.entries(tb.headers)
+      .filter(([, ok]) => !ok)
+      .map(([k]) => k);
+    L.push(
+      `table p${tb.page}: ${miss.length ? `missing headers ${miss.join(',')}` : 'headers ok'} anchors=${tb.anchors} rows=${tb.rows}`,
+    );
   }
   t.rows.forEach((r, i) =>
-    L.push(`row ${i + 1}: ${r.type} filled=${r.filled} (symbol units price gross fee total trade settle)${r.issues.length ? ` issues=${r.issues.join(',')}` : ''}`),
+    L.push(
+      `row ${i + 1}: ${r.type} filled=${r.filled} (symbol units price gross fee total trade settle)${r.issues.length ? ` issues=${r.issues.join(',')}` : ''}`,
+    ),
   );
-  for (const i of t.issues) L.push(`issue ${i.rule} ${i.level}${i.row !== undefined ? ` row${i.row + 1}` : ''}: ${i.message}`);
+  for (const i of t.issues)
+    L.push(`issue ${i.rule} ${i.level}${i.row !== undefined ? ` row${i.row + 1}` : ''}: ${i.message}`);
   return L.join('\n');
 }

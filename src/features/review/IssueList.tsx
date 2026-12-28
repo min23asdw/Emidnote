@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
@@ -48,9 +49,11 @@ interface IssueListProps {
   docs: Map<string, SourceDocument>;
   selected?: string;
   onSelect(key: string): void;
+  /** Shown above the "info / handled" group (or last, if that group is empty). */
+  beforeInfo?: ReactNode;
 }
 
-export function IssueList({ items, docs, selected, onSelect }: IssueListProps) {
+export function IssueList({ items, docs, selected, onSelect, beforeInfo }: IssueListProps) {
   const { t } = useTranslation();
   const groups: Severity[] = ['decide', 'check', 'info'];
   return (
@@ -115,26 +118,30 @@ export function IssueList({ items, docs, selected, onSelect }: IssueListProps) {
           </ul>
         );
         return (
-          <section key={g} aria-label={t(`review.groups.${g}`)}>
-            {g === 'info' ? (
-              <details open={items.every((i) => i.severity === 'info')}>
-                <summary className="mb-2 cursor-pointer text-sm font-semibold text-muted-foreground">
-                  {t(`review.groups.${g}`)} ({list.length})
-                </summary>
-                {content}
-              </details>
-            ) : (
-              <>
-                <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
-                  {t(`review.groups.${g}`)}
-                  <span className="num rounded-full bg-muted px-2 text-xs text-foreground">{list.length}</span>
-                </h2>
-                {content}
-              </>
-            )}
-          </section>
+          <Fragment key={g}>
+            {g === 'info' && beforeInfo}
+            <section aria-label={t(`review.groups.${g}`)}>
+              {g === 'info' ? (
+                <details open={items.every((i) => i.severity === 'info')}>
+                  <summary className="mb-2 cursor-pointer text-sm font-semibold text-muted-foreground">
+                    {t(`review.groups.${g}`)} ({list.length})
+                  </summary>
+                  {content}
+                </details>
+              ) : (
+                <>
+                  <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                    {t(`review.groups.${g}`)}
+                    <span className="num rounded-full bg-muted px-2 text-xs text-foreground">{list.length}</span>
+                  </h2>
+                  {content}
+                </>
+              )}
+            </section>
+          </Fragment>
         );
       })}
+      {!items.some((i) => i.severity === 'info') && beforeInfo}
     </nav>
   );
 }

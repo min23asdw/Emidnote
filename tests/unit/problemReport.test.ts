@@ -30,6 +30,11 @@ describe('problem report', () => {
     expect(href.startsWith(`mailto:${REPORT_TO}?subject=subject&body=`)).toBe(true);
     const long = reportMailto(`${'line\n'.repeat(2000)}`, 's');
     expect(long.truncated).toBe(true);
-    expect(long.href.length).toBeLessThan(2100);
+    expect(long.href.length).toBeLessThanOrEqual(1800);
+    expect(decodeURIComponent(long.href)).toContain('[cut: paste the full report');
+    // a short report is sent whole, with no note
+    expect(reportMailto('a\nb', 's').truncated).toBe(false);
+    // thai text and symbols survive the cut without breaking the link
+    expect(() => decodeURIComponent(reportMailto('ก≠✓\n'.repeat(900), 's').href)).not.toThrow();
   });
 });
