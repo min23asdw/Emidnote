@@ -44,6 +44,8 @@ export interface RowInput {
   lineIdx: number;
   orderId: string;
   market: 'OFFSHORE' | 'TH';
+  /** FUND = mutual-fund units (no option, no exchange). */
+  instrument?: 'FUND';
   tradeDate: string;
   settlementDate: string;
   typeRaw: string;
@@ -108,7 +110,7 @@ export function buildTransaction(r: RowInput): { tx: ParsedTransaction; issues: 
     tradeKey,
     orderId: r.orderId,
     market: r.market,
-    instrument: r.option ? 'OPTION' : 'STOCK',
+    instrument: r.option ? 'OPTION' : (r.instrument ?? 'STOCK'),
     ...(r.option ? { option: r.option } : {}),
     tradeDate: r.tradeDate,
     settlementDate: r.settlementDate,

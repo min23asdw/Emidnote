@@ -1652,6 +1652,16 @@
     "applying": "Updating…",
     "later": "Later"
   },
+  "rereadPopup": {
+    "title": "Some files need to be read again",
+    "body_one": "{{count}} file was read by an older version of the app and may be incomplete or wrong (for example a mutual-fund note read as a Thai stock note). Read it again from the stored PDF with one password; your data and choices stay.",
+    "body_other": "{{count}} files were read by an older version of the app and may be incomplete or wrong (for example mutual-fund notes read as Thai stock notes). Read them again from the stored PDFs with one password; your data and choices stay.",
+    "button": "Read again",
+    "busy": "Reading…",
+    "later": "Later",
+    "close": "Close",
+    "done": "Read again: {{done}} · could not open: {{failed}} (what was read before is kept)"
+  },
   "tour": {
     "start": "Tour",
     "close": "Close tour",

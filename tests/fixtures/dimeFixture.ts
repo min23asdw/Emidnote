@@ -66,7 +66,29 @@ export interface ThNoteSpec {
   producer?: string;
 }
 
-export type NoteSpec = OsNoteSpec | ThNoteSpec;
+export interface MfRowSpec {
+  orderId: string;
+  type: 'SUB' | 'RED' | 'SWI' | 'SWO';
+  fund: string;
+  units: string;
+  nav: string;
+  amount: string;
+  fee: string; // VAT included
+}
+
+/** A mutual-fund note (DIMEMF…): Order ID / Fund Name / Units / NAV / Total Amount / fee, and per-order-type totals. */
+export interface MfNoteSpec {
+  kind: 'MF';
+  taxInvoiceNo: string;
+  documentNo: string; // "DN 2026…"
+  effective: string;
+  issue: string;
+  rows: MfRowSpec[];
+  summary: { sub: string; swi: string; red: string; swo: string; feeEx: string; vat: string };
+  producer?: string;
+}
+
+export type NoteSpec = OsNoteSpec | ThNoteSpec | MfNoteSpec;
 
 const H = 842;
 const SIZE = 5.5;
@@ -234,6 +256,55 @@ function thRow(w: Writer, r: ThRowSpec, y: number): void {
   w.right(r.total, 572, y);
 }
 
+function mfTableHeader(w: Writer): void {
+  // Header text and right edges measured on a real fund note (the fee header sits 3pt lower than the rest).
+  for (const [label, x, y] of [
+    ['Order ID', 45, 334],
+    ['Transaction Type', 113, 334],
+    ['Fund Name', 201, 334],
+    ['Units', 290, 334],
+    ['NAV/Unit', 366, 334],
+    ['Total Amount', 441, 334],
+    ['Fee Include Vat', 518, 337],
+  ] as const) {
+    w.at(label, x, y);
+  }
+}
+
+function mfRow(w: Writer, r: MfRowSpec, y: number): void {
+  w.at(r.orderId, 31, y);
+  w.at(r.type, 128, y);
+  w.at(r.fund, 194, y);
+  w.right(r.units, 334, y + 0.7);
+  w.right(r.nav, 415, y);
+  w.right(r.amount, 493, y);
+  w.right(r.fee, 574, y);
+}
+
+function mfSummary(w: Writer, s: MfNoteSpec): void {
+  const lines: [string, string, number][] = [
+    ['Total Subscription', s.summary.sub, 43.7],
+    ['Total Switch in', s.summary.swi, 65.7],
+    ['Total Redemption', s.summary.red, 86.7],
+    ['Total Switch out', s.summary.swo, 107.7],
+    ['Total Fee (Exclude VAT)', s.summary.feeEx, 128.7],
+    ['Total Vat', s.summary.vat, 149.7],
+    ['Brokerage Expense paid to Fund', '0.00', 176.7],
+  ];
+  for (const [label, value, y] of lines) {
+    w.right(value, 568, y - 5.5, 6);
+    w.at(label, 369, y, 6);
+  }
+  for (const [code, y] of [
+    ['SUB', 71.7],
+    ['RED', 81.2],
+    ['SWI', 90.7],
+    ['SWO', 100.2],
+  ] as const)
+    w.at(code, 36, y, 6);
+  w.at('The above transaction is a transaction that KKP Dime Securities Company Limited has processed.', 28, 238.7, 6);
+}
+
 function thSummary(w: Writer, s: ThNoteSpec): void {
   const lines: [string, string, number][] = [
     ['Total Buy', s.summary.buy, 50],
@@ -302,8 +373,9 @@ export async function buildNote(spec: NoteSpec, opts: BuildOptions = {}): Promis
     documentNo: spec.documentNo,
     effective: spec.effective,
     issue: spec.issue,
-    accountType: spec.kind === 'OS' ? 'Limited Margin Account' : 'Cash Balance',
-    accountNo: spec.kind === 'OS' ? (spec.accountNo ?? '80000000123') : '93000123',
+    accountType: spec.kind === 'OS' ? 'Limited Margin Account' : spec.kind === 'MF' ? 'Mutual Fund' : 'Cash Balance',
+    accountNo:
+      spec.kind === 'OS' ? (spec.accountNo ?? '80000000123') : spec.kind === 'MF' ? '900000000012345' : '93000123',
     th: spec.kind === 'TH',
   });
 
@@ -318,6 +390,10 @@ export async function buildNote(spec: NoteSpec, opts: BuildOptions = {}): Promis
         osRow(writers[p]!, spec.rows[i]!, (first ? 385 : 130) + k * 25);
     }
     osSummary(writers[pageCount - 2]!, spec);
+  } else if (spec.kind === 'MF') {
+    mfTableHeader(writers[0]!);
+    spec.rows.forEach((r, k) => mfRow(writers[0]!, r, 363 + k * 25));
+    mfSummary(writers[1]!, spec);
   } else {
     thTableHeader(writers[0]!);
     spec.rows.forEach((r, k) => thRow(writers[0]!, r, 365 + k * 25));

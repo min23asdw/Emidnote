@@ -5,7 +5,7 @@ import { RefreshCw } from 'lucide-react';
 import { getDb } from '@/db/dexie';
 import { Button } from '@/components/ui/button';
 import { PasswordDialog } from '@/features/import/PasswordDialog';
-import { outdatedStored, rereadOutdated } from '@/features/import/importService';
+import { countOutdated, rereadOutdated } from '@/features/import/importService';
 import { usePasswordPrompt } from '@/features/review/usePasswordPrompt';
 import { Note } from './ui';
 
@@ -16,7 +16,7 @@ import { Note } from './ui';
  */
 export function RereadStatements({ testId = 'reread' }: { testId?: string }) {
   const { t } = useTranslation();
-  const count = useLiveQuery(async () => (await outdatedStored(getDb())).length);
+  const count = useLiveQuery(async () => countOutdated(getDb()));
   const { request, answer, ask } = usePasswordPrompt();
   const [state, setState] = useState<'idle' | 'busy' | { done: number; failed: number }>('idle');
 

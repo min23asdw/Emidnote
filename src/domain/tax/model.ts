@@ -128,7 +128,10 @@ function summariseRecorded(inflows: readonly CashMovement[]): Omit<PrincipalEsti
 }
 
 function firstThaiYear(transactions: readonly Transaction[]): number | null {
-  const dates = transactions.filter((t) => !t.excludedReason && t.market === 'TH').map((t) => t.tradeDate);
+  // Fund units pay no SET dividends, so they do not raise the "no Thai dividends entered" notice.
+  const dates = transactions
+    .filter((t) => !t.excludedReason && t.market === 'TH' && t.instrument !== 'FUND')
+    .map((t) => t.tradeDate);
   return dates.length ? Number(dates.reduce((a, b) => (a < b ? a : b)).slice(0, 4)) : null;
 }
 

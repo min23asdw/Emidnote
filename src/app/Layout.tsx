@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { UpdatePrompt } from './UpdatePrompt';
+import { RereadDialog } from './RereadDialog';
 import { OfflinePill } from './OfflinePill';
 import { useRouteChrome } from './useRouteChrome';
 import { useDecideCount } from '@/features/review/useDecideCount';
@@ -319,6 +320,7 @@ export function Layout() {
         <PerfJobPill />
         {!updateShowing && <SupportBubble />}
       </div>
+      <RereadDialog />
       {touring && !importing && (
         <Suspense fallback={null}>
           <TourOverlay />

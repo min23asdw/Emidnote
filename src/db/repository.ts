@@ -109,6 +109,7 @@ export function toSourceDocument(
     ...(meta.emailMessageId ? { emailMessageId: meta.emailMessageId } : {}),
     ...(meta.emailSubject ? { emailSubject: meta.emailSubject } : {}),
     encrypted,
+    classifierVersion: CLASSIFIER_VERSION,
   };
   if (outcome.kind === 'unknown') {
     return {
@@ -172,13 +173,19 @@ export function toFailedDocument(id: string, reason: 'PASSWORD' | 'CORRUPT', met
 }
 
 /**
- * A monthly statement read by an older parser version (M6: v1 reads the dividends to date). Importing the same file
- * again re-reads it instead of skipping it as a duplicate.
+ * A stored file an older version read wrongly or not at all. Importing the same file again re-reads it instead of
+ * skipping it as a duplicate. Covers a monthly statement read by an older parser (M6: v1 reads the dividends to date),
+ * a file the classifier did not recognise, and any file with errors that an older classifier produced (e.g. a mutual-fund
+ * note read as a Thai stock note). Files the user ignored are left alone.
  */
 export const isOutdatedStatement = (d: SourceDocument): boolean =>
   (d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.parserVersion < MONTHLY_PARSER_VERSION) ||
   // Unrecognised by an older classifier (e.g. December statements before M6).
-  (d.docType === 'UNKNOWN' && d.parseStatus === 'unsupported' && d.parserVersion < CLASSIFIER_VERSION);
+  (d.docType === 'UNKNOWN' && d.parseStatus === 'unsupported' && d.parserVersion < CLASSIFIER_VERSION) ||
+  (d.status === 'ERROR' &&
+    d.parseStatus !== 'failed' &&
+    !d.ignoredAt &&
+    (d.classifierVersion ?? 0) < CLASSIFIER_VERSION);
 
 /**
  * Files already stored; failed ones and outdated statements are not "known", so importing them again re-reads them.
@@ -203,9 +210,7 @@ function carryReviewState(existing: SourceDocument, doc: SourceDocument): Partia
   const edits = (existing.parsedRows ?? []).filter((r) => r.manualOverride);
   const editIds = new Set(edits.map((r) => r.id));
   const parsedRows =
-    edits.length > 0
-      ? [...(doc.parsedRows ?? []).filter((r) => !editIds.has(r.id)), ...edits]
-      : undefined;
+    edits.length > 0 ? [...(doc.parsedRows ?? []).filter((r) => !editIds.has(r.id)), ...edits] : undefined;
   return {
     ...(existing.ignoredAt ? { ignoredAt: existing.ignoredAt } : {}),
     ...(existing.preferredRevision ? { preferredRevision: existing.preferredRevision } : {}),
