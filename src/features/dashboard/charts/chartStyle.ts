@@ -53,14 +53,19 @@ export function signedMoney(v: number, locale: Locale, sym = '฿'): string {
   return `${v >= 0 ? '+' : '−'}${sym}${compact(Math.abs(v), locale)}`;
 }
 
-/** A label past the bar's end: right of a positive horizontal bar, left of a negative one (top/bottom if vertical). */
-export function endLabel(value: number, horizontal: boolean, text: string) {
+/**
+ * A label past the bar's end: right of a positive horizontal bar, left of a negative one (top/bottom if vertical).
+ * Pass `text` as a function when it holds an amount: ECharts then asks for it at every draw, so mask mode (read by
+ * the formatters as they run) applies without the chart's option being rebuilt.
+ */
+export function endLabel(value: number, horizontal: boolean, text: string | (() => string)) {
   const out = value >= 0;
+  const style = out ? 'up' : 'down';
   return {
     show: true,
     position: horizontal ? (out ? 'right' : 'left') : out ? 'top' : 'bottom',
     distance: 6,
-    formatter: `{${out ? 'up' : 'down'}|${text}}`,
+    formatter: typeof text === 'function' ? () => `{${style}|${text()}}` : `{${style}|${text}}`,
   };
 }
 

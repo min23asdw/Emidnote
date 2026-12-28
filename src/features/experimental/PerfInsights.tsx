@@ -129,7 +129,7 @@ export function YearlyChart({ a, theme, locale, phone }: InsightProps) {
                 value: v,
                 itemStyle: { color: seriesColor(theme, s.symbol), borderRadius: barRadius(v, false) },
                 // Small text per bar; hidden on a phone, where four bars a year leave no room.
-                label: phone ? { show: false } : { ...endLabel(v, false, pct(v, locale, 0)), fontSize: 10 },
+                label: phone ? { show: false } : { ...endLabel(v, false, () => pct(v, locale, 0)), fontSize: 10 },
               },
         ),
       })),
@@ -388,7 +388,7 @@ export function ContributionChart({ a, theme, locale, phone }: InsightProps) {
           data: rows.map((x) => ({
             value: x.gain,
             itemStyle: { color: x.gain >= 0 ? theme.positive : theme.negative, borderRadius: barRadius(x.gain, true) },
-            label: endLabel(x.gain, true, signedMoney(x.gain, locale)),
+            label: endLabel(x.gain, true, () => signedMoney(x.gain, locale)),
           })),
         },
       ],
@@ -450,7 +450,7 @@ export function HindsightChart({ a, theme, locale, phone }: InsightProps) {
             return {
               value: d,
               itemStyle: { color: d > 0 ? theme.accent : theme.positive, borderRadius: barRadius(d, true) },
-              label: endLabel(d, true, signedMoney(d, locale)),
+              label: endLabel(d, true, () => signedMoney(d, locale)),
             };
           }),
         },
