@@ -3,6 +3,7 @@ import { normalizePages } from './normalize';
 import type { DocParser, ParseResult } from './types';
 import { offshoreConfirmationParser } from './dime/offshoreConfirmation';
 import { thConfirmationParser } from './dime/thConfirmation';
+import { mfConfirmationParser } from './dime/mfConfirmation';
 import { monthlyStatementParser } from './dime/monthlyStatement';
 import { depositStatementParser } from './kkp/depositStatement';
 import { validateParse } from './validate';
@@ -11,6 +12,7 @@ import { validateParse } from './validate';
 export const PARSERS: readonly DocParser[] = [
   offshoreConfirmationParser,
   thConfirmationParser,
+  mfConfirmationParser,
   monthlyStatementParser,
   depositStatementParser,
 ];

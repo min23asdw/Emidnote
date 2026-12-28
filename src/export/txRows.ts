@@ -15,7 +15,7 @@ export interface TxRow {
   taxInvoiceNo: string;
   orderId: string;
   market: 'OFFSHORE' | 'TH';
-  instrument: 'STOCK' | 'OPTION';
+  instrument: 'STOCK' | 'OPTION' | 'FUND';
   tradeDate: ISODate;
   /** YYYY-MM of tradeDate, for "group by month". */
   month: string;

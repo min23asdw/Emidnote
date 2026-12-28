@@ -12,6 +12,7 @@ export function assetTypeOf(
   sector: Sector | 'Unknown',
 ): AssetType {
   if (pos.instrument === 'OPTION') return 'OPTION';
+  if (pos.instrument === 'FUND') return 'FUND';
   if (sector === 'Fund') return 'FUND';
   if (pos.market === 'TH') return 'TH_STOCK';
   return 'STOCK';

@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { UpdatePrompt } from './UpdatePrompt';
+import { RereadDialog } from './RereadDialog';
 import { OfflinePill } from './OfflinePill';
 import { useRouteChrome } from './useRouteChrome';
 import { useDecideCount } from '@/features/review/useDecideCount';
@@ -52,6 +53,8 @@ const NAV = [
   { to: '/experimental', key: 'experimental', icon: Globe },
   { to: '/settings', key: 'settings', icon: Settings },
 ] as const;
+/** First path segment of each tab, in tab-bar order ('' is the Dashboard at '/'). */
+const NAV_ORDER: readonly string[] = NAV.map((n) => n.to.split('/')[1] ?? '');
 
 /** The project's source (user feedback: a GitHub link beside the language switch). */
 const SOURCE_URL = 'https://github.com/min23asdw/Emidnote';
@@ -80,6 +83,19 @@ export function Layout() {
   // Tour (user feedback): a page that needs documents opens before any import, on the demo database. Decided here,
   // before the page renders, so every getDb() in it reads the demo data; the key below remounts the page on a switch.
   const routeKey = useLocation().pathname.split('/')[1] ?? '';
+  // Which way the page slides in: along the tab bar, from where you were to the tab you pressed. No motion on the
+  // very first paint (it would only delay what the visitor came to see), and a page outside the bar just fades up.
+  // Derived while rendering (the "previous value" pattern) so the new page's first frame already has its direction.
+  const [move, setMove] = useState<{ key: string; dir: -1 | 0 | 1; moved: boolean }>({
+    key: routeKey,
+    dir: 0,
+    moved: false,
+  });
+  if (move.key !== routeKey) {
+    const from = NAV_ORDER.indexOf(move.key);
+    const to = NAV_ORDER.indexOf(routeKey);
+    setMove({ key: routeKey, dir: from < 0 || to < 0 ? 0 : to > from ? 1 : -1, moved: true });
+  }
   const navRef = useRef<HTMLElement>(null);
   // On a phone the tab bar scrolls sideways: keep the current tab in view.
   useEffect(() => {
@@ -286,7 +302,14 @@ export function Layout() {
         className="relative mx-auto min-h-dvh w-full max-w-[1440px] flex-1 px-4 py-6 focus:outline-none"
       >
         <Fragment key={demo ? 'demo' : 'own'}>
-          <Outlet />
+          {/* Keyed by section: a short fade-in when you move between sections (not on tab changes inside one). */}
+          <div
+            key={routeKey}
+            className={move.moved ? 'animate-page-in' : undefined}
+            style={{ '--page-dx': `${move.dir * 20}px`, '--page-dy': move.dir === 0 ? '6px' : '0px' } as CSSProperties}
+          >
+            <Outlet />
+          </div>
         </Fragment>
         {demo && <SampleWatermark label={t('demo.chip')} />}
       </main>
@@ -297,6 +320,7 @@ export function Layout() {
         <PerfJobPill />
         {!updateShowing && <SupportBubble />}
       </div>
+      <RereadDialog />
       {touring && !importing && (
         <Suspense fallback={null}>
           <TourOverlay />

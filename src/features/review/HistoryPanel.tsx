@@ -23,11 +23,7 @@ export function HistoryPanel({ audit, docs }: { audit: AuditEntry[]; docs: Map<s
       ) : (
         <ul className="mt-2 divide-y text-sm">
           {audit.map((e) => (
-            <li
-              key={e.id}
-              className="flex items-center justify-between gap-3 py-2.5"
-              data-testid="history-entry"
-            >
+            <li key={e.id} className="flex items-center justify-between gap-3 py-2.5" data-testid="history-entry">
               <div className="min-w-0 flex-1">
                 <p className={e.undoneAt ? 'text-muted-foreground line-through' : 'font-medium'}>
                   {t(`review.history.actions.${e.action}`)}

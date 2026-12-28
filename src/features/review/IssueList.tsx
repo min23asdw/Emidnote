@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
+import { Info, OctagonAlert, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { ReviewItem, Severity } from '@/review/items';
 import type { SourceDocument } from '@/domain/types';
 import { formatDec } from '@/lib/format';
@@ -28,7 +29,13 @@ export function itemTitle(item: ReviewItem, t: TFunction): string {
   }
 }
 
-const ICON: Record<Severity, string> = { decide: '⛔', check: '⚠️', info: 'ℹ️' };
+const ICON: Record<Severity, LucideIcon> = { decide: OctagonAlert, check: TriangleAlert, info: Info };
+// Colour carries the level on the icon and the left edge, so the list can be scanned without reading.
+const TONE: Record<Severity, { icon: string; edge: string }> = {
+  decide: { icon: 'text-negative', edge: 'border-l-negative' },
+  check: { icon: 'text-warn', edge: 'border-l-warn' },
+  info: { icon: 'text-info', edge: 'border-l-info' },
+};
 
 /** The file the item is mainly about: the one not counted (A/B/D/E), else the first. */
 function mainFile(item: ReviewItem, docs: Map<string, SourceDocument>): string | undefined {
@@ -52,9 +59,16 @@ export function IssueList({ items, docs, selected, onSelect }: IssueListProps) {
         const list = items.filter((i) => i.severity === g);
         if (list.length === 0) return null;
         const content = (
-          <ul className="divide-y overflow-hidden rounded-card border bg-card" data-testid={`group-${g}`}>
+          <ul className="divide-y overflow-hidden rounded-card border bg-card shadow-sm" data-testid={`group-${g}`}>
             {list.map((i) => {
               const file = mainFile(i, docs);
+              const Icon = ICON[i.severity];
+              const tone = TONE[i.severity];
+              // Two problems of one kind in one file look identical; say which one is which.
+              const twins = list.filter(
+                (o) => o.kind === i.kind && itemTitle(o, t) === itemTitle(i, t) && mainFile(o, docs) === file,
+              );
+              const nth = twins.indexOf(i) + 1;
               return (
                 <li key={i.key}>
                   <button
@@ -64,16 +78,27 @@ export function IssueList({ items, docs, selected, onSelect }: IssueListProps) {
                     data-testid="issue-row"
                     data-kind={i.kind}
                     className={cn(
-                      'flex min-h-11 w-full items-start gap-2 px-3 py-2.5 text-left transition hover:bg-muted',
-                      selected === i.key && 'bg-primary/10',
+                      'flex min-h-11 w-full items-start gap-3 border-l-4 px-3 py-3 text-left transition duration-150 hover:bg-muted',
+                      tone.edge,
+                      selected === i.key ? 'bg-primary/10' : i.handled && 'opacity-70',
                     )}
                   >
-                    <span aria-hidden>{ICON[i.severity]}</span>
+                    <Icon className={cn('mt-0.5 size-5 shrink-0', tone.icon)} aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{itemTitle(i, t)}</span>
                       {file && (
                         <span className="block truncate text-xs text-muted-foreground" title={file}>
                           {file}
+                        </span>
+                      )}
+                      {(twins.length > 1 || i.rowIdx !== undefined) && (
+                        <span className="block text-xs text-muted-foreground">
+                          {[
+                            twins.length > 1 ? t('review.effect.nth', { n: nth, m: twins.length }) : null,
+                            i.rowIdx !== undefined ? t('review.effect.rowNo', { row: i.rowIdx + 1 }) : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       )}
                       {i.effect.rows > 0 && !i.handled && (
@@ -100,8 +125,9 @@ export function IssueList({ items, docs, selected, onSelect }: IssueListProps) {
               </details>
             ) : (
               <>
-                <h2 className="mb-2 text-sm font-semibold text-muted-foreground">
-                  {t(`review.groups.${g}`)} ({list.length})
+                <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+                  {t(`review.groups.${g}`)}
+                  <span className="num rounded-full bg-muted px-2 text-xs text-foreground">{list.length}</span>
                 </h2>
                 {content}
               </>

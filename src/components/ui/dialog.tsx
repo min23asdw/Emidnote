@@ -29,10 +29,13 @@ export function Dialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={change}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm" />
+        {/* Two layers on purpose. The blur is static: a backdrop-filter that is also being faded would be recomputed on
+            every frame of the fade (costly on a weak GPU). Only the plain dark layer, which costs almost nothing, fades. */}
+        <div aria-hidden className="fixed inset-0 z-40 backdrop-blur-sm" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <RadixDialog.Content
           className={cn(
-            'fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-card border bg-card p-6 shadow-xl',
+            'fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-card border bg-card p-6 shadow-xl data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in',
             className,
           )}
         >

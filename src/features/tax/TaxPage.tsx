@@ -139,7 +139,7 @@ export function TaxPage() {
 function ToolCards({ onOpen }: { onOpen(tool: TaxTool): void }) {
   const { t } = useTranslation();
   return (
-    <section id="tools" className="scroll-mt-24 space-y-3" aria-labelledby="tax-tools-title">
+    <section id="tools" className="scroll-mt-32 space-y-3" aria-labelledby="tax-tools-title">
       <h2 id="tax-tools-title" className="text-lg font-semibold">
         {t('tax.tools.title')}
       </h2>

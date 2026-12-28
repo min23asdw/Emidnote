@@ -63,7 +63,8 @@ interface RowFormProps {
 export function RowForm({ doc, row, onSave, onCancel }: RowFormProps) {
   const { t } = useTranslation();
   const [v, setV] = useState<Values>(row ? fromRow(row) : { ...blank, settlementDate: doc.effectiveDate ?? '' });
-  const ccy = doc.docType === 'TH_CONFIRMATION_NOTE' ? 'THB' : 'USD';
+  const isFund = doc.docType === 'MF_CONFIRMATION_NOTE';
+  const ccy = doc.docType === 'TH_CONFIRMATION_NOTE' || isFund ? 'THB' : 'USD';
   const valid =
     NUMERIC.every((f) =>
       f === 'grossT' || f === 'feeT' || f === 'whtT' || f === 'totalT' ? v[f] === '' || isAmount(v[f]) : isAmount(v[f]),
@@ -81,7 +82,7 @@ export function RowForm({ doc, row, onSave, onCancel }: RowFormProps) {
         documentId: doc.id,
         orderId: v.orderId,
         market: ccy === 'THB' ? 'TH' : 'OFFSHORE',
-        instrument: 'STOCK',
+        instrument: isFund ? 'FUND' : 'STOCK',
         tradeDate: doc.effectiveDate ?? v.settlementDate,
         currency: ccy,
         rowWarnings: [],
@@ -107,7 +108,7 @@ export function RowForm({ doc, row, onSave, onCancel }: RowFormProps) {
       rows: [candidate],
       issues: [],
     }).filter((i) => i.rule === 'V1' || i.rule === 'V2');
-  }, [v, valid, row, doc, ccy]);
+  }, [v, valid, row, doc, ccy, isFund]);
 
   const submit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();

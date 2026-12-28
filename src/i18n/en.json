@@ -485,6 +485,8 @@
     },
     "effect": {
       "notCounted": "{{rows}} row(s) ({{thb}} THB) not counted",
+      "nth": "Item {{n}} of {{m}}",
+      "rowNo": "Row {{row}}",
       "none": "No effect on totals",
       "countedAsPrinted": "Counted as printed on the document",
       "fileNotCounted": "No rows from this file in the ledger yet",
@@ -676,6 +678,8 @@
       "noBytes": "The original file was not kept",
       "failed": "Could not open the file",
       "highlight": "Related row",
+      "locked": "This file needs a password. Nothing was shown because the password box was closed.",
+      "enterPassword": "Enter password",
       "rowText": "Raw text of this row in the file"
     },
     "history": {
@@ -1647,6 +1651,16 @@
     "apply": "Update",
     "applying": "Updating…",
     "later": "Later"
+  },
+  "rereadPopup": {
+    "title": "Some files need to be read again",
+    "body_one": "{{count}} file was read by an older version of the app and may be incomplete or wrong (for example a mutual-fund note read as a Thai stock note). Read it again from the stored PDF with one password; your data and choices stay.",
+    "body_other": "{{count}} files were read by an older version of the app and may be incomplete or wrong (for example mutual-fund notes read as Thai stock notes). Read them again from the stored PDFs with one password; your data and choices stay.",
+    "button": "Read again",
+    "busy": "Reading…",
+    "later": "Later",
+    "close": "Close",
+    "done": "Read again: {{done}} · could not open: {{failed}} (what was read before is kept)"
   },
   "tour": {
     "start": "Tour",

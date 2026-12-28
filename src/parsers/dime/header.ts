@@ -3,8 +3,9 @@ import { findLabel, valueForLabel } from '../geometry';
 import { parseDmy } from '../dates';
 import type { ParsedHeader } from '../types';
 
-const INVOICE_RE = /^DIME(OS\d{14}|TH\d{16})$/;
-const DOC_NO_RE = /^(\d{16}|TH\d{16})$/;
+// MF: mutual-fund notes (DIMEMF + yyyymmdd + 6 digits) carry a document number like "DN 202612043771".
+const INVOICE_RE = /^DIME(OS\d{14}|TH\d{16}|MF\d{14})$/;
+const DOC_NO_RE = /^(\d{16}|TH\d{16}|DN ?\d{12})$/;
 const DATE_RE = /^\d{2}\/\d{2}\/\d{4}$/;
 
 /** Keep the last 4 digits only (spec §4.2, §9.2). */
@@ -25,7 +26,7 @@ export function extractHeader(pages: readonly RawPage[]): { header: ParsedHeader
   };
 
   const taxInvoiceNo = read('Tax Invoice No.', (s) => INVOICE_RE.test(s));
-  const documentNo = read('No.', (s) => DOC_NO_RE.test(s));
+  const documentNo = read('No.', (s) => DOC_NO_RE.test(s))?.replace(/^DN /, 'DN');
   const effRaw = read('Effective Date', (s) => DATE_RE.test(s));
   const issRaw = read('Issue Date', (s) => DATE_RE.test(s));
   const accountType = read('Account Type', (s) => /[A-Za-z]/.test(s));
@@ -52,7 +53,8 @@ export function extractHeader(pages: readonly RawPage[]): { header: ParsedHeader
   // Spec §4.2 cross-check: the invoice number embeds the issue date, and so does the document number.
   const invDate = header.taxInvoiceNo?.slice(6, 14);
   const issCompact = header.issueDate?.replace(/-/g, '');
-  const docDate = header.documentNo?.replace(/^TH/, '').slice(0, 8);
+  // A fund note's DN number is dated when the e-mail went out, not the trade (checked against nothing).
+  const docDate = header.documentNo?.startsWith('DN') ? undefined : header.documentNo?.replace(/^TH/, '').slice(0, 8);
   if (invDate && issCompact && invDate !== issCompact) {
     issues.push({ rule: 'H1', level: 'WARN', message: 'tax invoice number date differs from issue date' });
   }

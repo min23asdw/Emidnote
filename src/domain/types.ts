@@ -8,6 +8,8 @@ export type Ccy = 'USD' | 'THB' | (string & {});
 export type DocType =
   | 'OFFSHORE_CONFIRMATION_NOTE'
   | 'TH_CONFIRMATION_NOTE'
+  /** KKP Dime! mutual-fund (กองทุนรวม) confirmation note / tax invoice; booked as Thai-market THB rows. */
+  | 'MF_CONFIRMATION_NOTE'
   | 'OFFSHORE_MONTHLY_STATEMENT'
   | 'FCD_STATEMENT'
   /** M9: KKP "Statement of Deposit Account" for Dime! Save (THB) or Dime! FCD (USD). */
@@ -51,6 +53,11 @@ export interface SourceDocument {
   docType: DocType;
   parserId: string;
   parserVersion: number;
+  /**
+   * CLASSIFIER_VERSION that read this file (absent on files stored before it was recorded = 0). A file with errors from an
+   * older classifier is read again from its kept PDF instead of being skipped as a duplicate.
+   */
+  classifierVersion?: number;
   parseStatus: ParseStatus;
   encrypted: boolean;
   pageCount: number;
@@ -266,7 +273,8 @@ export interface Transaction {
   documentId: string;
   orderId: string;
   market: 'OFFSHORE' | 'TH';
-  instrument: 'STOCK' | 'OPTION';
+  /** FUND: Thai mutual-fund units (market TH, THB). Their gains are not taxed, like Thai stocks. */
+  instrument: 'STOCK' | 'OPTION' | 'FUND';
   option?: OptionInfo;
   tradeDate: ISODate;
   settlementDate: ISODate;
