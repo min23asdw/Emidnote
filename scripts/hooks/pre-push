@@ -31,4 +31,6 @@ if [ -f docs/raw_mbox/Dime.mbox ]; then
     echo "          then push again (or bypass with git push --no-verify)."
     exit 1
   fi
+else
+  echo "pre-push: real-file harness skipped (needs the maintainer's private docs/raw_mbox/Dime.mbox; CI runs everything else)."
 fi

@@ -212,7 +212,7 @@ test("with the user's own documents in, the tour shows their data, not the sampl
     if (step.section === 'dashboard') expect(want).not.toContain('sample');
     if (i < TOUR_STEPS.length - 1) await page.getByTestId('tour-next').click();
   }
-  await expect(card(page)).toContainText('เพิ่มใบยืนยันใหม่ได้ที่นี่');
+  await expect(card(page)).toContainText('เพิ่มข้อมูลใหม่ได้ที่นี่');
   await expect(page.getByTestId('demo-banner')).toHaveCount(0);
 });
 
