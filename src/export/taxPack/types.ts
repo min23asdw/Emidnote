@@ -97,6 +97,20 @@ export interface TxPackRow {
   orderId: string;
 }
 
+/** A Thai-market trade (SET stock or fund unit) of the year: listed for the record only, never in any tax figure. */
+export interface ThaiTradeRow {
+  tradeDate: ISODate;
+  type: TxType;
+  instrument: 'STOCK' | 'OPTION' | 'FUND';
+  symbol: string;
+  units: DecStr;
+  unitPrice: DecStr;
+  feeTHB: DecStr;
+  totalTHB: DecStr;
+  invoice: string;
+  orderId: string;
+}
+
 export interface FxRow {
   date: ISODate;
   rate: DecStr;
@@ -136,5 +150,7 @@ export interface TaxPack {
   ftc: PackFtc;
   transactions: TxPackRow[];
   fx: FxRow[];
+  /** Thai-market trades of the year (exempt gains), for the record only. Empty for most people. */
+  thaiTrades: ThaiTradeRow[];
   documents: DocPackRow[];
 }

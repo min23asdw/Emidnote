@@ -13,6 +13,7 @@ import {
   fxSection,
   pnd90Section,
   salesSection,
+  thaiTradeSection,
   transactionSection,
 } from './pdfSections';
 
@@ -134,6 +135,7 @@ export function taxPackDocument(pack: TaxPack, t: TFunction): TDocumentDefinitio
       ...salesSection(pack, t),
       ...dividendSection(pack, t),
       ...transactionSection(pack, t),
+      ...thaiTradeSection(pack, t),
       ...fxSection(pack, t),
       ...pnd90Section(pack, t),
       ...appendixSection(pack, t),

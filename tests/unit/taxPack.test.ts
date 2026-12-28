@@ -188,3 +188,69 @@ describe('tax pack workbook', () => {
     expect(raw.getRow(2).getCell(2).value).toBe(pack.pnd90[0]!.amount);
   });
 });
+
+describe('Thai-market trades in the pack', () => {
+  const fundTx = (o: Parameters<typeof tx>[0]) => ({ ...tx({ market: 'TH', ...o }), instrument: 'FUND' as const });
+  const extra = [
+    fundTx({ date: '2025-02-03', type: 'BUY', symbol: 'KKP US500-UH-E', units: '1000', gross: ['10000.00', '10000.00'], fee: ['16.05', '16.05'] }),
+    fundTx({ date: '2025-06-03', type: 'SEL', symbol: 'KKP US500-UH-E', units: '400', gross: ['5000.00', '5000.00'] }),
+    tx({ market: 'TH', date: '2024-06-03', type: 'BUY', symbol: 'PTT', units: '100', gross: ['3500.00', '3500.00'] }),
+  ];
+  const build = (more: typeof extra) => {
+    const { model } = samplePack();
+    const transactions = [...PACK_TRANSACTIONS_HASHED, ...more];
+    return buildTaxPack({ model, meta: { year: 2025, createdAt: '2026-03-01T03:00:00.000Z' }, settings: DEFAULT_TAX_SETTINGS, draftTwoYear: false, transactions, documents: PACK_DOCUMENTS });
+  };
+
+  it('lists this year\'s Thai trades and leaves every other part of the pack as it was', () => {
+    const base = build([]);
+    const withThai = build(extra);
+    expect(base.thaiTrades).toEqual([]);
+    expect(withThai.thaiTrades.map((r) => [r.symbol, r.instrument, r.type])).toEqual([
+      ['KKP US500-UH-E', 'FUND', 'BUY'],
+      ['KKP US500-UH-E', 'FUND', 'SEL'],
+    ]);
+    const { thaiTrades: _a, ...restBase } = base;
+    const { thaiTrades: _b, ...restThai } = withThai;
+    expect(restThai).toEqual(restBase);
+  });
+
+  it('adds a sheet and a section only when there are Thai trades', async () => {
+    const t = await packT();
+    const sheets = async (p: ReturnType<typeof build>) => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await buildTaxPackWorkbook(p, t));
+      return wb;
+    };
+    const none = await sheets(build([]));
+    expect(none.getWorksheet('Thai_Trades')).toBeUndefined();
+    const some = await sheets(build(extra));
+    const ws = some.getWorksheet('Thai_Trades')!;
+    expect(ws.rowCount).toBe(3);
+    expect(ws.getRow(2).getCell(4).value).toBe('KKP US500-UH-E');
+    const pdf = (p: ReturnType<typeof build>) => JSON.stringify(taxPackDocument(p, t)).replaceAll(ZWSP, '');
+    expect(pdf(build([]))).not.toContain(t('tax.pack.s8b'));
+    expect(pdf(build(extra))).toContain(t('tax.pack.s8b'));
+  });
+});
+
+describe('money-flow labels', () => {
+  it('keeps labels of tiny flows apart, inside the diagram', async () => {
+    const { labelTops } = await import('@/export/taxPack/pdfSections');
+    const { sankeyLayout } = await import('@/export/taxPack/sankey');
+    const geo = sankeyLayout(
+      [
+        { key: 'proceeds', label: 'a', value: 8831.05 },
+        { key: 'dividends', label: 'b', value: 5.04 },
+        { key: 'balanceUsed', label: 'c', value: 6.41 },
+      ],
+      [{ key: 'bought', label: 'd', value: 8842.5 }],
+      'm',
+      { width: 500, height: 200, columns: [160, 244, 330], nodeWidth: 12, gap: 10 },
+    )!;
+    const tops = labelTops(geo.left);
+    for (let i = 1; i < tops.length; i++) expect(tops[i]! - tops[i - 1]!).toBeGreaterThanOrEqual(22);
+    expect(tops[0]).toBeGreaterThanOrEqual(0);
+    expect(tops.at(-1)! + 22).toBeLessThanOrEqual(208);
+  });
+});
