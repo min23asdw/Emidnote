@@ -485,6 +485,8 @@
     },
     "effect": {
       "notCounted": "{{rows}} row(s) ({{thb}} THB) not counted",
+      "nth": "Item {{n}} of {{m}}",
+      "rowNo": "Row {{row}}",
       "none": "No effect on totals",
       "countedAsPrinted": "Counted as printed on the document",
       "fileNotCounted": "No rows from this file in the ledger yet",
@@ -676,6 +678,8 @@
       "noBytes": "The original file was not kept",
       "failed": "Could not open the file",
       "highlight": "Related row",
+      "locked": "This file needs a password. Nothing was shown because the password box was closed.",
+      "enterPassword": "Enter password",
       "rowText": "Raw text of this row in the file"
     },
     "history": {

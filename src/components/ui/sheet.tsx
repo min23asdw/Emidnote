@@ -31,11 +31,12 @@ export function Sheet({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/40" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/40 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
         <RadixDialog.Content
           data-testid={testId}
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 flex max-h-[88dvh] flex-col rounded-t-card border bg-card shadow-xl',
+            'data-[state=closed]:animate-sheet-up-out data-[state=open]:animate-sheet-up-in md:data-[state=closed]:animate-sheet-side-out md:data-[state=open]:animate-sheet-side-in',
             'md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[min(640px,100vw)] md:rounded-none md:rounded-l-card',
             className,
           )}

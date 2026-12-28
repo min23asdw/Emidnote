@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
@@ -23,6 +23,10 @@ export function ReviewPage() {
   const data = useReviewData();
   const [params, setParams] = useSearchParams();
   const [pdf, setPdf] = useState<PdfTarget | null>(null);
+  const pdfBox = useRef<HTMLDivElement>(null);
+  const openCount = useRef(0);
+  // Every click gets a new nonce, so opening the same file again (after closing the password prompt, say) still reacts.
+  const openPdfTarget = useCallback((target: PdfTarget) => setPdf({ ...target, nonce: ++openCount.current }), []);
   const [fileFilter, setFileFilter] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const { request, answer, ask, getPdfPassword } = usePasswordPrompt();
@@ -64,6 +68,13 @@ export function ReviewPage() {
     setNotice(null);
     setParams(key ? { issue: key } : {}, { replace: false });
   };
+
+  // The preview opens below the detail card, often off screen: bring it into view so the click visibly did something.
+  useEffect(() => {
+    if (!pdf) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pdfBox.current?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }, [pdf]);
 
   if (!data) return null;
   const fileOptions = [
@@ -126,7 +137,13 @@ export function ReviewPage() {
                   <ArrowLeft className="size-4" aria-hidden /> {t('review.back')}
                 </Button>
                 <Card>
-                  <IssueDetail key={selected.key} item={selected} data={data} onOpenPdf={setPdf} onRetry={retry} />
+                  <IssueDetail
+                    key={selected.key}
+                    item={selected}
+                    data={data}
+                    onOpenPdf={openPdfTarget}
+                    onRetry={retry}
+                  />
                   {notice && (
                     <p role="status" className="mt-3 text-sm">
                       {notice}
@@ -134,12 +151,14 @@ export function ReviewPage() {
                   )}
                 </Card>
                 {pdf && (
-                  <PdfPreview
-                    key={`${pdf.doc.id}:${pdf.page ?? ''}:${pdf.y ?? ''}`}
-                    target={pdf}
-                    getPassword={getPdfPassword}
-                    onClose={() => setPdf(null)}
-                  />
+                  <div ref={pdfBox} className="scroll-mt-20">
+                    <PdfPreview
+                      key={`${pdf.doc.id}:${pdf.page ?? ''}:${pdf.y ?? ''}:${pdf.nonce ?? 0}`}
+                      target={pdf}
+                      getPassword={getPdfPassword}
+                      onClose={() => setPdf(null)}
+                    />
+                  </div>
                 )}
               </div>
             ) : (
