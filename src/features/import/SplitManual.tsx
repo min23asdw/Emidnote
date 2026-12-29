@@ -128,6 +128,15 @@ export function SplitManual({
         <div className="space-y-2 rounded-xl border-2 border-warn bg-warn/10 p-3" data-testid="manual-api">
           <h4 className="text-base font-semibold">{t('import.split.manual.apiTitle')}</h4>
           <p className="text-sm text-muted-foreground">{t('import.split.manual.apiWhy')}</p>
+          <a
+            href="https://massive.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline"
+            data-testid="massive-link"
+          >
+            {t('import.split.manual.apiSignup')}
+          </a>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-56">
               <input
@@ -145,7 +154,7 @@ export function SplitManual({
                 type="button"
                 onClick={() => setShowKey(!showKey)}
                 aria-label={t(showKey ? 'import.split.fetch.hide' : 'import.split.fetch.show')}
-                className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                className="absolute top-1/2 right-0.5 grid size-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted"
               >
                 {showKey ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
               </button>

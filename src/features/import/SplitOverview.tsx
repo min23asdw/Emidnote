@@ -190,7 +190,7 @@ export function SplitOverview({
 
   return (
     <details
-      className="group rounded-card border-2 border-warn bg-warn/15 shadow-sm"
+      className="group overflow-hidden rounded-card border-2 border-warn bg-warn/15 shadow-sm"
       aria-labelledby="split-all-title"
       data-testid="split-overview"
     >

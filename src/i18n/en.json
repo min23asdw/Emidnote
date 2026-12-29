@@ -211,7 +211,8 @@
         "apply": "Use",
         "applied": "Used",
         "apiWhy": "Free, reaches back about 2 years, no questions to answer, nothing more to type. Only a start date and the key are sent, never your tickers or quantities",
-        "formTitle": "Prefer no API? Add a split yourself"
+        "formTitle": "Prefer no API? Add a split yourself",
+        "apiSignup": "No key yet? Sign up free at massive.com"
       },
       "all": {
         "title": "All splits and reverse splits in use ({{count}}) · check, edit or add",
@@ -446,18 +447,30 @@
           "Positions / Lots / Realized",
           "Holdings, cost lots (FIFO: oldest lot sold first) and realized gain per sale. Buy fees are part of the cost; the THB gain is split into the share-price part and the exchange-rate part."
         ],
-        ["Checks", "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."],
+        [
+          "Checks",
+          "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."
+        ],
         [
           "Splits",
           "Splits and ticker changes applied to Positions / Lots / Realized (confirmed by you, or found on the monthly statements). Transactions shows every note as printed, before these: a lot's shares there are fewer than in Lots after a split."
         ],
-        ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
+        [
+          "Raw",
+          "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."
+        ],
         [
           "Effective price",
           "Gross ÷ units. The printed price is rounded to 2 places, so it is not used in calculations."
         ],
-        ["Implied FX", "Gross (THB) ÷ gross (USD) of that row."],
-        ["Date", "The document's Effective Date, dd/mm/yyyy (Gregorian)."]
+        [
+          "Implied FX",
+          "Gross (THB) ÷ gross (USD) of that row."
+        ],
+        [
+          "Date",
+          "The document's Effective Date, dd/mm/yyyy (Gregorian)."
+        ]
       ],
       "label": "Export:",
       "excelHint": "Excel exports every row regardless of filters, including uncounted rows (struck through) that this page hides, with a per-file summary, so its count can be higher than CSV",
@@ -933,7 +946,15 @@
     "viewChart": "View as chart",
     "png": "Download as PNG",
     "other": "Other",
-    "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    "weekdays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
     "filters": {
       "range": "Period",
       "all": "All",
@@ -1903,9 +1924,32 @@
       "form": "PND 90"
     },
     "xlsx": {
-      "txSheets": ["Transactions", "Documents", "Positions", "Lots", "Realized", "Checks", "Raw", "README"],
-      "txCols": ["Date", "Type", "Symbol", "Market (MIC)", "Units", "Avg price", "Currency", "Value", "Value (THB)"],
-      "salesSheets": ["Yearly summary", "Sales", "Cost lots"],
+      "txSheets": [
+        "Transactions",
+        "Documents",
+        "Positions",
+        "Lots",
+        "Realized",
+        "Checks",
+        "Raw",
+        "README"
+      ],
+      "txCols": [
+        "Date",
+        "Type",
+        "Symbol",
+        "Market (MIC)",
+        "Units",
+        "Avg price",
+        "Currency",
+        "Value",
+        "Value (THB)"
+      ],
+      "salesSheets": [
+        "Yearly summary",
+        "Sales",
+        "Cost lots"
+      ],
       "salesCols": [
         "Sold on",
         "Symbol",
