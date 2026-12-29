@@ -10,7 +10,7 @@ import type { DocumentParse } from '@/parsers';
 import { validateParse } from '@/parsers/validate';
 import { isLedgerIssue, reconcile, type DocOutcome, type LedgerDoc } from '@/import/reconcile';
 import type { EmidDB } from './dexie';
-import { CLASSIFIER_VERSION, MONTHLY_PARSER_VERSION } from '@/parsers/versions';
+import { CLASSIFIER_VERSION, MF_PARSER_VERSION, MONTHLY_PARSER_VERSION } from '@/parsers/versions';
 
 export interface FileMeta {
   fileName: string;
@@ -182,6 +182,7 @@ export function toFailedDocument(id: string, reason: 'PASSWORD' | 'CORRUPT', met
  */
 export const isOutdatedStatement = (d: SourceDocument): boolean =>
   (d.docType === 'OFFSHORE_MONTHLY_STATEMENT' && d.parserVersion < MONTHLY_PARSER_VERSION) ||
+  (d.docType === 'MF_CONFIRMATION_NOTE' && d.parserVersion < MF_PARSER_VERSION) ||
   // Unrecognised by an older classifier (e.g. December statements before M6).
   (d.docType === 'UNKNOWN' && d.parseStatus === 'unsupported' && d.parserVersion < CLASSIFIER_VERSION) ||
   (d.status === 'ERROR' &&

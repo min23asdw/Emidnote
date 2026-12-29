@@ -602,6 +602,10 @@
     "report": {
       "button": "Send full problem report",
       "opened": "Opened an email with the report (also copied to the clipboard). Read it before sending.",
+      "download": "Download full report (.txt)",
+      "downloaded": "Saved emidnote-problem-report.txt with the full report. Attach it to your email.",
+      "shared": "Sent the full report as an attached file.",
+      "openedPacked": "Opened an email with the whole report packed (compressed) into it. It looks like a block of letters: leave it as it is and send.",
       "subject": "Emidnote problem report",
       "hint": "Can't fix it, or think the app misread a file? Send the developer a report. It holds no file names, account numbers or amounts.",
       "openedLong": "The report is too long for an email: the full text is on the clipboard, paste it at the end."

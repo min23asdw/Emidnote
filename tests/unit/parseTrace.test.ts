@@ -14,9 +14,9 @@ describe('parse trace', () => {
     const out = parseDocument(await pagesOf(mfBuy));
     if (out.kind !== 'parsed') throw new Error('expected parsed');
     const t = out.result.trace!;
-    expect(t.chosen).toBe('dime.mf.cn@1');
+    expect(t.chosen).toBe('dime.mf.cn@2');
     expect(Object.keys(t.scores)).toHaveLength(5);
-    expect(t.scores['dime.mf.cn@1']).toBe(1);
+    expect(t.scores['dime.mf.cn@2']).toBe(1);
     expect(t.labels.map((l) => l.name)).toEqual(expect.arrayContaining(['taxInvoiceNo', 'documentNo', 'sub', 'vat']));
     expect(t.tables[0]).toMatchObject({ page: 1, anchors: 1, rows: 1 });
     expect(t.rows).toEqual([{ type: 'BUY', missing: [], issues: [] }]);

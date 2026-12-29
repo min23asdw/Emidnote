@@ -38,3 +38,19 @@ describe('problem report', () => {
     expect(() => decodeURIComponent(reportMailto('ก≠✓\n'.repeat(900), 's').href)).not.toThrow();
   });
 });
+
+describe('packed report link', () => {
+  it('packs a long report whole and the unpack script round-trips it', async () => {
+    const { reportMailtoPacked, buildReport } = await import('@/review/report');
+    const { inflateRawSync } = await import('node:zlib');
+    void buildReport;
+    const long = Array.from({ length: 200 }, (_, i) => `#${i} kind=I variant=OPEN rules=P1 header field not found`).join('\n');
+    const r = await reportMailtoPacked(long, 'subj');
+    expect(r.packed).toBe(true);
+    expect(r.truncated).toBe(false);
+    expect(r.href.length).toBeLessThanOrEqual(1800);
+    const body = decodeURIComponent(r.href.split('&body=')[1]!);
+    const b64 = body.match(/\[zip:[^\]]*\]\s*([A-Za-z0-9_-]+)/)![1]!;
+    expect(inflateRawSync(Buffer.from(b64, 'base64url')).toString('utf8')).toBe(long);
+  });
+});
