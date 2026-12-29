@@ -5,6 +5,8 @@ import {
   detectCorporateActions,
   ratioKeyOf,
   adjustForCorporateActions,
+  manualId,
+  pinId,
   priceBreak,
   reverseAccepts,
   splitTradeDays,
@@ -468,7 +470,10 @@ describe('trusting what Massive reports', () => {
 
   it("skips: a stock first bought after the split, a reverse split, the user's own entry, a split taken back, one already saved", () => {
     expect(trustedSplitIds([sp('FTM', '2024-12-01', 1, 3)], t, [])).toEqual([]); // bought after it
-    expect(trustedSplitIds([sp('FTM', '2025-03-10', 10, 1)], t, [])).toEqual([]); // reverse: needs a statement
+    // A reverse split is not answered, only its day is pinned for the statement's own finding.
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 10, 1)], t, [])).toEqual([
+      pinId('FTM', { from: 10, to: 1 }, '2025-03-10'),
+    ]);
     expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3, 'manual')], t, [])).toEqual([]);
     expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, [declinedId('FTM', '2025-03-10')])).toEqual([]);
     const saved = answerId('FTM', '2025-03-10', 3, '2025-03-10');
@@ -478,5 +483,43 @@ describe('trusting what Massive reports', () => {
   it("the user's own yes-answer that already covers the day wins, so the split is not counted twice", () => {
     const mine = answerId('FTM', '2025-04-20', 3, '2025-03-15');
     expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, [mine])).toEqual([]);
+  });
+});
+
+describe('editing a split Massive reported', () => {
+  it('the corrected answer replaces it and the original is not applied again', () => {
+    const t = [buy('a', 'FTE', '2025-01-10', '10', '840'), sell('c', 'FTE', '2025-04-20', '5', '145')];
+    const massive: StockSplit = { id: 'x', symbol: 'FTE', date: '2025-03-10', from: 1, to: 3, source: 'massive' };
+    // The user changes it to 1 → 4 on 03-12: their answer, the original taken back.
+    const ignored = [answerId('FTE', '2025-03-12', 4, '2025-03-12'), declinedId('FTE', '2025-03-10')];
+    expect(trustedSplitIds([massive], t, ignored)).toEqual([]);
+    const on = adjustForCorporateActions([], t, new Set(ignored));
+    expect(on.actions.map((a) => [a.date, a.split])).toEqual([['2025-03-12', { from: 1, to: 4 }]]);
+  });
+});
+
+describe('a reverse split typed in by hand, and one Massive dated', () => {
+  const t = [buy('a', 'FMR', '2025-01-10', '100', '1000'), sell('b', 'FMR', '2025-02-25', '3', '330')];
+  it('MANUAL 10 → 1 on a day needs no statement: only trades before it are divided', () => {
+    const id = manualId('FMR', { from: 10, to: 1 }, '2025-02-20');
+    const on = adjustForCorporateActions([], t, new Set([id]));
+    expect(on.actions.map((a) => [a.symbol, a.date, a.split])).toEqual([['FMR', '2025-02-20', { from: 10, to: 1 }]]);
+    expect(manualId('FMR', { from: 2, to: 2 }, '2025-02-20')).toBeTruthy(); // an equal ratio is simply not applied
+    expect(
+      adjustForCorporateActions([], t, new Set([manualId('FMR', { from: 2, to: 2 }, '2025-02-20')])).actions,
+    ).toEqual([]);
+  });
+
+  it("a pinned day dates the statement's own finding", () => {
+    // 100 shares at the end of January, 10 at the end of February, nothing traded: a 10-for-1 reverse split.
+    const only = [buy('a', 'FMR', '2025-01-10', '100', '1000')];
+    const st = [
+      { asOf: '2025-01-31', holdings: [hold('FMR', '100')] },
+      { asOf: '2025-02-28', holdings: [hold('FMR', '10')] },
+    ];
+    const plain = adjustForCorporateActions(st, only, new Set());
+    expect(plain.actions.find((a) => a.symbol === 'FMR')).toMatchObject({ date: '2025-02-28', uncertain: false });
+    const pinned = adjustForCorporateActions(st, only, new Set([pinId('FMR', { from: 10, to: 1 }, '2025-02-20')]));
+    expect(pinned.actions.find((a) => a.symbol === 'FMR')?.date).toBe('2025-02-20');
   });
 });

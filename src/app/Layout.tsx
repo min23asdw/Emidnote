@@ -24,6 +24,7 @@ import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { UpdatePrompt } from './UpdatePrompt';
 import { RereadDialog } from './RereadDialog';
+import { autoApplySplits } from '@/features/transactions/trustedSplits';
 import { OfflinePill } from './OfflinePill';
 import { useRouteChrome } from './useRouteChrome';
 import { useDecideCount } from '@/features/review/useDecideCount';
@@ -36,7 +37,7 @@ import { SampleWatermark } from '@/components/SampleWatermark';
 import { GithubMark } from './GithubMark';
 import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
-import { setDemoActive } from '@/db/dexie';
+import { getRealDb, setDemoActive } from '@/db/dexie';
 import { prefetchRoute, prefetchWhenIdle } from './routeLoaders';
 import { startTour, startTourOnFirstVisit, useTour } from '@/features/tour/tourStore';
 
@@ -75,6 +76,10 @@ export function Layout() {
   // Fetch the main pages' code ahead of time, so the first tap on a tab doesn't wait for the network (phones have no
   // hover, so this matters most there).
   useEffect(() => prefetchWhenIdle(), []);
+  // After an update: splits Massive reports are fetched and applied once, without opening any page.
+  useEffect(() => {
+    void autoApplySplits(getRealDb());
+  }, []);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
   const imports = useImportState();

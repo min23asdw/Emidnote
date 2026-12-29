@@ -21,3 +21,26 @@ export async function applyTrustedSplits(db: EmidDB): Promise<number> {
   await bumpDataRev(db);
   return ids.length;
 }
+
+let started = false;
+
+/**
+ * Once when the app opens (right after an update loads it): with the user's consent and Massive key, fetches the
+ * splits of the stocks they trade (once a New York day) and saves them as answers, so a user who already imported
+ * everything gets the new calculation without opening any page. Splits fetched earlier are applied even without a key.
+ * Always the user's own database, never the demo one; a locked or unreadable database is left alone.
+ */
+export async function autoApplySplits(db: EmidDB): Promise<void> {
+  if (started) return;
+  started = true;
+  try {
+    const txs = await db.transactions.toArray();
+    if (!txs.length) return;
+    const m = await import('@/features/experimental/massiveSplits');
+    await m.refreshSplits(db, txs);
+    await applyTrustedSplits(db);
+  } catch {
+    // Nothing to tell the user: the Review page shows what is in use, and the next visit tries again.
+    started = false;
+  }
+}

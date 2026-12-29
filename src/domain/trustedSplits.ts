@@ -1,4 +1,4 @@
-import { answerId, parseAnswers, ratioKeyOf } from './corporateActions';
+import { answerId, parseAnswers, pinId, ratioKeyOf } from './corporateActions';
 import type { StockSplit } from './stockSplits';
 import type { Transaction } from './types';
 
@@ -23,7 +23,24 @@ export function trustedSplitIds(
   const have = new Set(ignored);
   const yes = parseAnswers(have).filter((a) => a.tag === 'ANSWER' && a.ratio);
   const ids = known.flatMap((sp) => {
-    if (sp.to <= sp.from || sp.source !== 'massive') return [];
+    if (sp.source !== 'massive') return [];
+    const held = transactions.some(
+      (t) =>
+        t.symbol === sp.symbol &&
+        t.type === 'BUY' &&
+        !t.excludedReason &&
+        t.market === 'OFFSHORE' &&
+        !t.option &&
+        t.tradeDate < sp.date,
+    );
+    if (!held) return [];
+    // A reverse split cannot be answered without the statement's share count, but its day is known: pin it, and the
+    // statement's own finding is dated by it (instead of the day that merely makes the count match).
+    if (sp.to < sp.from) {
+      const pin = pinId(sp.symbol, sp, sp.date);
+      return have.has(pin) || have.has(declinedId(sp.symbol, sp.date)) ? [] : [pin];
+    }
+    if (sp.to === sp.from) return [];
     const id = answerId(sp.symbol, sp.date, ratioKeyOf(sp), sp.date);
     if (have.has(id) || have.has(declinedId(sp.symbol, sp.date))) return [];
     const near = (a: { splitDate?: string; sellDate: string; key: string }) => {
@@ -35,16 +52,7 @@ export function trustedSplitIds(
       );
     };
     if (yes.some((a) => a.symbol === sp.symbol && near(a))) return [];
-    const held = transactions.some(
-      (t) =>
-        t.symbol === sp.symbol &&
-        t.type === 'BUY' &&
-        !t.excludedReason &&
-        t.market === 'OFFSHORE' &&
-        !t.option &&
-        t.tradeDate < sp.date,
-    );
-    return held ? [id] : [];
+    return [id];
   });
   return [...new Set(ids)];
 }

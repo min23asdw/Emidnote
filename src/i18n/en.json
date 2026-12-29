@@ -193,23 +193,41 @@
       "priceNone": "The prices fetched show no week where the price fell like a split, so this stock probably did not split. You can answer \"No split\" (if you are sure it did, type it in)",
       "manual": {
         "title": "App got it wrong? Add or change a split yourself",
-        "intro": "Enter a split the app did not ask about (stock, day and ratio) and gains are recalculated at once. Below is every saved answer (typed by you, or filled in from prices or Massive). Remove one and, if the question still applies, it comes back. Reverse splits cannot be entered here: they are read from the monthly statement",
+        "intro": "Enter a split or reverse split the app did not ask about (stock, day and ratio, such as 1 → 4 for a split, 2 → 1 for a reverse split). Gains are recalculated at once",
         "symbol": "Stock",
         "pick": "Pick a stock",
         "day": "Split day",
         "became": "became",
         "save": "Save split",
-        "badRatio": "The ratio must be whole numbers and the new shares more than the old, such as 1 → 4 or 2 → 3",
-        "saved": "Saved",
+        "badRatio": "The ratio must be whole numbers and different, such as 1 → 4 (split) or 2 → 1 (reverse split)",
+        "saved": "Answered no split",
         "rowSplit": "split {{from}} to {{to}}",
         "rowReverse": "reverse split {{from}} to {{to}}",
         "rowNo": "answered no split",
         "remove": "Remove the answer for {{symbol}}",
-        "apiTitle": "Fetch real splits from Massive (enter API key)",
+        "apiTitle": "Enter a Massive API key and the app finds and applies the real splits for you (recommended)",
         "apiGo": "Fetch",
         "apiNone": "No split of a stock you held before the split day in the last 2 years",
         "apply": "Use",
-        "applied": "Used"
+        "applied": "Used",
+        "apiWhy": "Free, reaches back about 2 years, no questions to answer, nothing more to type. Only a start date and the key are sent, never your tickers or quantities",
+        "formTitle": "Prefer no API? Add a split yourself"
+      },
+      "all": {
+        "title": "All splits and reverse splits in use ({{count}}) · check, edit or add",
+        "intro": "Every source: monthly statements, Massive and what you entered. Dime does not report splits in its documents, so an item marked \"worked out by the app\" is a guess from share counts that do not match (its day may be off). \"Real data from Massive\" comes from a market data source and is more reliable; when both exist the app uses Massive. Tap the pencil to edit (for a reverse split the app worked out, only the day, since its ratio comes from the statement), the bin to switch off or delete. A split switched off can be turned back on below",
+        "off": "Switched off (tap to turn on again)",
+        "uncertain": "Day not certain (month end used)",
+        "turnOff": "Switch off the split of {{symbol}}",
+        "turnOn": "Turn the split of {{symbol}} back on",
+        "source": {
+          "MASSIVE": "Real data from Massive",
+          "STATEMENT": "Worked out by the app (guessed from statement shares)",
+          "YOU": "Entered by you"
+        },
+        "edit": "Edit the split of {{symbol}}",
+        "save": "Save",
+        "cancel": "Cancel"
       }
     },
     "toDashboard": "See your portfolio",

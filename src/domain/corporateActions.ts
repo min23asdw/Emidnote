@@ -53,6 +53,21 @@ export const actionId = (f: HoldingFinding): string =>
       ? `RENAME|${f.oldSymbol}|${f.newSymbol}|${f.split ? `${f.split.from}:${f.split.to}` : '1:1'}|${f.to}`
       : `${f.kind}|${f.to}`;
 
+/** A split day a data source (Massive) reported: `PIN|<symbol>|<old>:<new>|<day>`, kept with the other answers. */
+export const pinId = (symbol: string, split: SplitRatio, day: ISODate): string =>
+  `PIN|${symbol}|${split.from}:${split.to}|${day}`;
+
+/** The pinned days for a stock and a ratio (the same ratio, however it is reduced). */
+function pinnedDays(ignored: ReadonlySet<string>, symbol: string, split: SplitRatio): ISODate[] {
+  const days: ISODate[] = [];
+  for (const id of ignored) {
+    const m = /^PIN\|([^|]+)\|(\d+):(\d+)\|(\d{4}-\d{2}-\d{2})$/.exec(id);
+    if (m && m[1] === symbol && Number(m[2]) * split.to === Number(m[3]) * split.from) days.push(m[4]!);
+  }
+  // The latest one saved wins (the user's own edit comes after Massive's).
+  return days.reverse();
+}
+
 /** Apply actions to a ledger input. Pure; trades are copied, never changed. */
 export function applyCorporateActions(
   transactions: readonly Transaction[],
@@ -162,8 +177,12 @@ export function detectCorporateActions(
     const tradeDays = relevant
       .filter((t) => (t.symbol === symbol || t.symbol === finalSymbol) && t.tradeDate > f.from && t.tradeDate <= f.to)
       .map((t) => t.tradeDate);
-    const candidates = [...new Set([...tradeDays, f.to])].sort();
-    const pick = candidates.find((d) => {
+    // A day a data source reported for this very split (see `pinId`) is tried first: the statements only bracket the
+    // day, and the source knows it.
+    const pinned =
+      f.kind === 'SPLIT' ? pinnedDays(ignored, symbol, f.split).filter((d) => d > f.from && d <= f.to) : [];
+    const rest = [...new Set([...tradeDays, f.to])].filter((d) => !pinned.includes(d)).sort();
+    const pick = [...pinned, ...rest].find((d) => {
       const trial = [...mine, ...actions, { ...base, date: d, uncertain: false }];
       return unitsAt(relevant, trial, finalSymbol, f.to).minus(expected).abs().lte(TOL);
     });
@@ -242,18 +261,45 @@ export const parseAnswers = (ignored: ReadonlySet<string>) =>
   });
 
 /** A yes-answer as an action: nothing is guessed, the user gave the ratio. */
+/**
+ * A split or reverse split the user entered by hand with its exact day: `MANUAL|<symbol>|<old>:<new>|<day>`. Needs no
+ * statement and no question, so it is how a reverse split the app never found is added.
+ */
+export const manualId = (symbol: string, split: SplitRatio, day: ISODate): string =>
+  `MANUAL|${symbol}|${split.from}:${split.to}|${day}`;
+
+const manualActions = (ignored: ReadonlySet<string>): CorporateAction[] =>
+  [...ignored].flatMap((id) => {
+    const m = /^MANUAL\|([^|]+)\|(\d+):(\d+)\|(\d{4}-\d{2}-\d{2})$/.exec(id);
+    const split = m && { from: Number(m[2]), to: Number(m[3]) };
+    if (!m || !split || split.from < 1 || split.to < 1 || split.from === split.to) return [];
+    return [
+      {
+        id,
+        kind: 'SPLIT' as const,
+        symbol: m[1]!,
+        split,
+        date: m[4]!,
+        window: { from: m[4]!, to: m[4]! },
+        uncertain: false,
+      },
+    ];
+  });
+
 const answerActions = (ignored: ReadonlySet<string>): CorporateAction[] =>
-  parseAnswers(ignored)
-    .filter((a) => a.tag === 'ANSWER' && a.ratio)
-    .map((a) => ({
-      id: answerId(a.symbol, a.sellDate, ratioKeyOf(a.ratio!), a.splitDate),
-      kind: 'SPLIT' as const,
-      symbol: a.symbol,
-      split: a.ratio!,
-      date: a.splitDate ?? a.sellDate,
-      window: { from: a.splitDate ?? a.sellDate, to: a.sellDate },
-      uncertain: false,
-    }));
+  manualActions(ignored).concat(
+    parseAnswers(ignored)
+      .filter((a) => a.tag === 'ANSWER' && a.ratio)
+      .map((a) => ({
+        id: answerId(a.symbol, a.sellDate, ratioKeyOf(a.ratio!), a.splitDate),
+        kind: 'SPLIT' as const,
+        symbol: a.symbol,
+        split: a.ratio!,
+        date: a.splitDate ?? a.sellDate,
+        window: { from: a.splitDate ?? a.sellDate, to: a.sellDate },
+        uncertain: false,
+      })),
+  );
 
 /**
  * A yes-answer to a reverse-split question: `n` old shares became 1, dated by trying each trade day in the statement

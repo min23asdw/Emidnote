@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { bumpDataRev } from '@/db/dataRev';
 import type { EmidDB } from '@/db/dexie';
 import { declinedId } from '@/domain/trustedSplits';
-import { answerId, parseAnswers, ratioKeyFromText, ratioKeyOf } from '@/domain/corporateActions';
+import { answerId, manualId, parseAnswers, ratioKeyFromText, ratioKeyOf } from '@/domain/corporateActions';
 import type { StockSplit } from '@/domain/stockSplits';
 import { BulkError, readMassiveKey, writeMassiveKey } from '@/features/experimental/massive';
 import { fetchSplitsNow } from '@/features/experimental/massiveSplits';
@@ -46,7 +46,16 @@ const asSaved = (ignored: readonly string[]): Saved[] =>
  * back if it still applies. Reverse splits are not entered here: they are read from the monthly statement, which is
  * what says how many shares are left.
  */
-export function SplitManual({ db, onChanged }: { db: EmidDB; onChanged: () => void }) {
+export function SplitManual({
+  db,
+  onChanged,
+  part,
+}: {
+  db: EmidDB;
+  onChanged: () => void;
+  /** `api` is the Massive key box (shown first, it is the easy way); `form` is the do-it-yourself form. */
+  part: 'api' | 'form';
+}) {
   const { t } = useTranslation();
   const [symbol, setSymbol] = useState('');
   const [day, setDay] = useState('');
@@ -96,7 +105,11 @@ export function SplitManual({ db, onChanged }: { db: EmidDB; onChanged: () => vo
   };
 
   const key = ratioKeyFromText(Number(oldN) === 1 ? newN : `${newN}/${oldN}`);
-  const valid = !!symbol && /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= today && !!key;
+  const whole = (n: string) => /^\d{1,4}$/.test(n) && Number(n) >= 1;
+  // "2 → 1": more old shares than new is a reverse split, saved with its day (no statement needed).
+  const reverse = whole(oldN) && whole(newN) && Number(newN) < Number(oldN);
+  const ratioOk = reverse || !!key;
+  const valid = !!symbol && /^\d{4}-\d{2}-\d{2}$/.test(day) && day <= today && ratioOk;
 
   const change = async (edit: (ids: string[]) => string[]) => {
     setBusy(true);
@@ -110,15 +123,11 @@ export function SplitManual({ db, onChanged }: { db: EmidDB; onChanged: () => vo
   };
 
   return (
-    <details className="group rounded-card border bg-card" data-testid="split-manual">
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 font-medium">
-        <span>{t('import.split.manual.title')}</span>
-        <ChevronDown className="size-5 shrink-0 text-muted-foreground transition group-open:rotate-180" aria-hidden />
-      </summary>
-      <div className="space-y-4 border-t px-4 py-4">
-        <p className="max-w-prose text-sm text-muted-foreground">{t('import.split.manual.intro')}</p>
-        <div className="space-y-2 rounded-xl border p-3" data-testid="manual-api">
-          <h4 className="text-sm font-semibold">{t('import.split.manual.apiTitle')}</h4>
+    <div className="space-y-4" data-testid={`split-manual-${part}`}>
+      {part === 'api' && (
+        <div className="space-y-2 rounded-xl border-2 border-warn bg-warn/10 p-3" data-testid="manual-api">
+          <h4 className="text-base font-semibold">{t('import.split.manual.apiTitle')}</h4>
+          <p className="text-sm text-muted-foreground">{t('import.split.manual.apiWhy')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 flex-1 basis-56">
               <input
@@ -198,112 +207,129 @@ export function SplitManual({ db, onChanged }: { db: EmidDB; onChanged: () => vo
             </ul>
           )}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1 text-sm font-medium">
-            {t('import.split.manual.symbol')}
-            <select
-              value={symbol}
-              onChange={(e) => setSymbol(e.target.value)}
-              className={FIELD}
-              data-testid="manual-symbol"
-            >
-              <option value="">{t('import.split.manual.pick')}</option>
-              {symbols.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="space-y-1 text-sm font-medium">
-            {t('import.split.manual.day')}
-            <input
-              type="date"
-              max={today}
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-              className={FIELD}
-              data-testid="manual-day"
-            />
-          </label>
-        </div>
-        <div className="flex flex-wrap items-end gap-2 text-base">
-          <label className="space-y-1 text-sm font-medium">
-            {t('import.split.oldShares')}
-            <input
-              inputMode="numeric"
-              value={oldN}
-              onChange={(e) => setOldN(e.target.value)}
-              className={`${FIELD} w-24 text-center`}
-              data-testid="manual-old"
-            />
-          </label>
-          <span className="pb-3">{t('import.split.manual.became')}</span>
-          <label className="space-y-1 text-sm font-medium">
-            {t('import.split.newShares')}
-            <input
-              inputMode="numeric"
-              value={newN}
-              onChange={(e) => setNewN(e.target.value)}
-              placeholder="N"
-              className={`${FIELD} w-24 text-center`}
-              data-testid="manual-new"
-            />
-          </label>
-          <span className="pb-3 text-sm text-muted-foreground">{t('import.split.shares')}</span>
-          <Button
-            className="ml-auto min-h-12"
-            disabled={!valid || busy}
-            data-testid="manual-save"
-            onClick={() =>
-              void change((ids) => [...new Set([...ids, answerId(symbol, day, key!, day)])]).then(() => {
-                setDay('');
-                setNewN('');
-              })
-            }
-          >
-            {t('import.split.manual.save')}
-          </Button>
-        </div>
-        {newN && !key && <p className="text-sm text-warn">{t('import.split.manual.badRatio')}</p>}
-
-        {saved.length > 0 && (
-          <div className="space-y-2">
-            <h4 className="text-sm font-semibold">{t('import.split.manual.saved')}</h4>
-            <ul className="space-y-1.5">
-              {saved.map((x) => (
-                <li key={x.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm">
-                  <span className="min-w-0">
-                    <span className="font-medium">{x.symbol}</span>{' '}
-                    {x.ratio
-                      ? t(x.reverse ? 'import.split.manual.rowReverse' : 'import.split.manual.rowSplit', {
-                          from: x.ratio.split(':')[0],
-                          to: x.ratio.split(':')[1],
-                        })
-                      : t('import.split.manual.rowNo')}{' '}
-                    <span className="text-muted-foreground">{x.day}</span>
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void change((ids) => [
-                        ...ids.filter((id) => id !== x.id),
-                        // Taken back: a split from Massive is not applied again behind the user's back.
-                        ...(!x.reverse && x.ratio ? [declinedId(x.symbol, x.day)] : []),
-                      ])
-                    }
-                    aria-label={t('import.split.manual.remove', { symbol: x.symbol })}
-                    className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-danger"
-                  >
-                    <Trash2 className="size-5" aria-hidden />
-                  </button>
-                </li>
-              ))}
-            </ul>
+      )}
+      {part === 'form' && (
+        <>
+          <h4 className="text-sm font-semibold">{t('import.split.manual.formTitle')}</h4>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-medium">
+              {t('import.split.manual.symbol')}
+              <select
+                value={symbol}
+                onChange={(e) => setSymbol(e.target.value)}
+                className={FIELD}
+                data-testid="manual-symbol"
+              >
+                <option value="">{t('import.split.manual.pick')}</option>
+                {symbols.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm font-medium">
+              {t('import.split.manual.day')}
+              <input
+                type="date"
+                max={today}
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+                className={FIELD}
+                data-testid="manual-day"
+              />
+            </label>
           </div>
-        )}
-      </div>
-    </details>
+          <div className="flex flex-wrap items-end gap-2 text-base">
+            <label className="space-y-1 text-sm font-medium">
+              {t('import.split.oldShares')}
+              <input
+                inputMode="numeric"
+                value={oldN}
+                onChange={(e) => setOldN(e.target.value)}
+                className={`${FIELD} w-24 text-center`}
+                data-testid="manual-old"
+              />
+            </label>
+            <span className="pb-3">{t('import.split.manual.became')}</span>
+            <label className="space-y-1 text-sm font-medium">
+              {t('import.split.newShares')}
+              <input
+                inputMode="numeric"
+                value={newN}
+                onChange={(e) => setNewN(e.target.value)}
+                placeholder="N"
+                className={`${FIELD} w-24 text-center`}
+                data-testid="manual-new"
+              />
+            </label>
+            <span className="pb-3 text-sm text-muted-foreground">{t('import.split.shares')}</span>
+            <Button
+              className="ml-auto min-h-12"
+              disabled={!valid || busy}
+              data-testid="manual-save"
+              onClick={() =>
+                void change((ids) => [
+                  ...new Set([
+                    ...ids,
+                    reverse
+                      ? manualId(symbol, { from: Number(oldN), to: Number(newN) }, day)
+                      : answerId(symbol, day, key!, day),
+                  ]),
+                ]).then(() => {
+                  setDay('');
+                  setNewN('');
+                })
+              }
+            >
+              {t('import.split.manual.save')}
+            </Button>
+          </div>
+          {newN && !ratioOk && <p className="text-sm text-warn">{t('import.split.manual.badRatio')}</p>}
+
+          {saved.some((x) => !x.ratio) && (
+            <div className="space-y-2">
+              <h4 className="text-sm font-semibold">{t('import.split.manual.saved')}</h4>
+              <ul className="space-y-1.5">
+                {saved
+                  .filter((x) => !x.ratio)
+                  .map((x) => (
+                    <li
+                      key={x.id}
+                      className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-sm"
+                    >
+                      <span className="min-w-0">
+                        <span className="font-medium">{x.symbol}</span>{' '}
+                        {x.ratio
+                          ? t(x.reverse ? 'import.split.manual.rowReverse' : 'import.split.manual.rowSplit', {
+                              from: x.ratio.split(':')[0],
+                              to: x.ratio.split(':')[1],
+                            })
+                          : t('import.split.manual.rowNo')}{' '}
+                        <span className="text-muted-foreground">{x.day}</span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void change((ids) => [
+                            ...ids.filter((id) => id !== x.id),
+                            // Taken back: a split from Massive is not applied again behind the user's back.
+                            ...(!x.reverse && x.ratio ? [declinedId(x.symbol, x.day)] : []),
+                          ])
+                        }
+                        aria-label={t('import.split.manual.remove', { symbol: x.symbol })}
+                        className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-danger"
+                      >
+                        <Trash2 className="size-5" aria-hidden />
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

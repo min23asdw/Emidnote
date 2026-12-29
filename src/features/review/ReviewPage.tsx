@@ -18,6 +18,7 @@ import { PdfPreview, type PdfTarget } from './PdfPreview';
 import { usePasswordPrompt } from './usePasswordPrompt';
 import { SplitQuestions } from '@/features/import/SplitQuestions';
 import { SplitManual } from '@/features/import/SplitManual';
+import { SplitOverview } from '@/features/import/SplitOverview';
 
 /** Spec §10.3: split view — problems on the left, the selected problem and its PDF on the right. */
 export function ReviewPage() {
@@ -115,7 +116,12 @@ export function ReviewPage() {
 
       <RereadStatements testId="reread-review" />
       <SplitQuestions key={splitRev} />
-      <SplitManual db={getDb()} onChanged={() => setSplitRev((n) => n + 1)} />
+      <SplitOverview
+        db={getDb()}
+        onChanged={() => setSplitRev((n) => n + 1)}
+        top={<SplitManual part="api" db={getDb()} onChanged={() => setSplitRev((n) => n + 1)} />}
+        bottom={<SplitManual part="form" db={getDb()} onChanged={() => setSplitRev((n) => n + 1)} />}
+      />
 
       {data.items.length === 0 ? (
         <Card className="text-center text-muted-foreground" data-testid="review-empty">
