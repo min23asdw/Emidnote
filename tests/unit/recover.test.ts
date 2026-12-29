@@ -162,14 +162,14 @@ describe('sw-rescue.js (pages already stuck on the boot screen)', () => {
     expect(ok).toHaveBeenCalled();
   });
 
-  it('does not reload anyone on a first visit (no older worker: nothing can be stuck)', async () => {
+  it('does not claim or reload anyone on a first visit (no older worker: nothing can be stuck)', async () => {
     const nav = vi.fn(() => Promise.resolve());
     const w = worker([{ url: 'https://emidnote.app/', navigate: nav }], false);
     w.listeners.get('install')!({ waitUntil: () => undefined });
     let done: Promise<unknown> = Promise.resolve();
     w.listeners.get('activate')!({ waitUntil: (p) => (done = p) });
     await done;
-    expect(w.self.clients.claim).toHaveBeenCalled();
+    expect(w.self.clients.claim).not.toHaveBeenCalled();
     expect(nav).not.toHaveBeenCalled();
   });
 

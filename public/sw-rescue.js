@@ -16,8 +16,9 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      await self.clients.claim();
+      // First visit: behave as before (the page is controlled from its next load). Only an upgrade takes over now.
       if (!upgrading) return;
+      await self.clients.claim();
       const pages = await self.clients.matchAll({ type: 'window' });
       await Promise.all(pages.map((page) => page.navigate(page.url).catch(() => undefined)));
     })(),
