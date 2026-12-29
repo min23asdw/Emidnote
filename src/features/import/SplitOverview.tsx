@@ -11,11 +11,13 @@ import {
   ratioKeyFromText,
   manualId,
   pinId,
+  parseRatioKey,
   ratioKeyOf,
   reverseAnswerId,
   type CorporateAction,
 } from '@/domain/corporateActions';
 import { declinedId } from '@/domain/trustedSplits';
+import { splitDayWarning, type SplitDayWarning } from '@/domain/splitDayCheck';
 import type { ISODate } from '@/domain/types';
 import { readAllSplits } from '@/features/transactions/splitStore';
 import { readTaxSettings, updateTaxSettings } from '@/features/tax/taxStore';
@@ -38,6 +40,8 @@ interface Row {
   source: Source;
   /** Found by the app from a monthly statement (as opposed to an answer). */
   statement: boolean;
+  /** The trades on the split day are still at the old price: the day may be a day off. */
+  warn: SplitDayWarning | null;
   /** The stored strings that make this row (an answer, or the id of a statement split that can be turned off). */
   stored: string[];
 }
@@ -109,6 +113,7 @@ export function SplitOverview({
         // A split dated by Massive's own day is Massive's, even when a statement's share count is what found it.
         source: massive.has(`${a.symbol}|${a.date}`) ? 'MASSIVE' : fromStatement ? 'STATEMENT' : 'YOU',
         statement: fromStatement,
+        warn: splitDayWarning(offshore, a.symbol, a.split, a.date),
         stored: fromStatement ? [a.id] : stored,
       };
     });
@@ -144,26 +149,38 @@ export function SplitOverview({
   // Editing = taking the old one away (a statement split is switched off, an answer is deleted) and saving the corrected
   // one as the user's own answer. A split from Massive is also marked taken back, so it does not come back by itself.
   const PIN = /^PIN\|([^|]+)\|(\d+):(\d+)\|/;
-  const save = (r: Row) =>
-    r.from > r.to && !r.id.startsWith('MANUAL|')
-      ? // A reverse split: its ratio comes from the statement, so only the day is the user's. It is pinned, and the
-        // pin saved last wins over Massive's.
-        change((ids) => [
+  /**
+   * Gives a row the user's ratio and day. A reverse split a statement or Massive found keeps its ratio, so only its day
+   * is pinned (the pin saved last wins); anything else is replaced by the user's own entry. A split from Massive is also
+   * marked taken back, so it does not come back by itself.
+   */
+  const apply = (r: Row, day: ISODate, from: number, to: number) => {
+    const lockedReverse = r.from > r.to && !r.id.startsWith('MANUAL|');
+    return lockedReverse
+      ? change((ids) => [
           ...ids.filter((id) => {
             const m = PIN.exec(id);
             return !(m && m[1] === r.symbol && Number(m[2]) * r.to === Number(m[3]) * r.from);
           }),
           ...(r.source === 'MASSIVE' ? [declinedId(r.symbol, r.date)] : []),
-          pinId(r.symbol, { from: r.from, to: r.to }, edit!.day),
-        ]).then(() => setEdit(null))
+          pinId(r.symbol, { from: r.from, to: r.to }, day),
+        ])
       : change((ids) => [
           ...ids.filter((id) => !r.stored.includes(id) || r.statement),
           ...(r.statement ? [r.id] : []),
           ...(r.source === 'MASSIVE' ? [declinedId(r.symbol, r.date)] : []),
-          typedReverse
-            ? manualId(r.symbol, { from: Number(edit!.oldN), to: Number(edit!.newN) }, edit!.day)
-            : answerId(r.symbol, edit!.day, editKey!, edit!.day),
-        ]).then(() => setEdit(null));
+          to < from ? manualId(r.symbol, { from, to }, day) : answerId(r.symbol, day, ratioKeyOf({ from, to }), day),
+        ]);
+  };
+  const save = (r: Row) => {
+    const key = editKey;
+    const ratio = key ? parseRatioKey(key) : null;
+    // The typed ratio, reduced; a reverse split is the two whole numbers as typed.
+    const from = typedReverse ? Number(edit!.oldN) : (ratio?.from ?? r.from);
+    const to = typedReverse ? Number(edit!.newN) : (ratio?.to ?? r.to);
+    return apply(r, edit!.day, from, to).then(() => setEdit(null));
+  };
+  const shift = (r: Row) => apply(r, r.warn!.nextDay, r.from, r.to);
   const remove = (r: Row) =>
     change((ids) => [
       // A statement split is switched off (kept in the list, so it can be turned on again); an answer is deleted.
@@ -245,6 +262,23 @@ export function SplitOverview({
                     </button>
                   </span>
                 </div>
+                {r.warn && !editing && (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warn/15 px-3 py-2 text-xs"
+                    data-testid="split-day-warn"
+                  >
+                    <span className="min-w-0 flex-1">
+                      {t('import.split.all.dayWarn', {
+                        count: r.warn.count,
+                        price: r.warn.before,
+                        day: r.warn.nextDay,
+                      })}
+                    </span>
+                    <Button variant="secondary" className="min-h-11 shrink-0" onClick={() => void shift(r)}>
+                      {t('import.split.all.dayShift', { day: r.warn.nextDay })}
+                    </Button>
+                  </div>
+                )}
                 {editing && edit && (
                   <div className="flex flex-wrap items-end gap-2 border-t pt-2" data-testid="split-edit">
                     <label className="space-y-1 text-xs font-medium">

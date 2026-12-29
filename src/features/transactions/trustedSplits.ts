@@ -1,4 +1,5 @@
 import { bumpDataRev } from '@/db/dataRev';
+import type { ISODate } from '@/domain/types';
 import type { EmidDB } from '@/db/dexie';
 import { splitsInEffect } from '@/domain/stockSplits';
 import { todayBangkok } from '@/domain/tax/w8ben';
@@ -7,13 +8,41 @@ import { readTaxSettings, updateTaxSettings } from '@/features/tax/taxStore';
 import { readAllSplits } from './splitStore';
 
 /**
+ * Stocks a monthly statement lists that no imported note trades (a stock bought before the first note, or whose notes
+ * were never imported), with the first statement day each appears. A reverse split of such a stock is found from the
+ * statements alone, so Massive is asked about it too.
+ */
+export async function readStatementSymbols(db: EmidDB): Promise<Map<string, ISODate>> {
+  const [txs, docs] = await Promise.all([
+    db.transactions.toArray(),
+    db.documents.where('docType').equals('OFFSHORE_MONTHLY_STATEMENT').toArray(),
+  ]);
+  const traded = new Set(txs.filter((t) => !t.excludedReason && t.market === 'OFFSHORE').map((t) => t.symbol));
+  const out = new Map<string, ISODate>();
+  for (const d of docs) {
+    if (d.ignoredAt || !d.statement?.holdings) continue;
+    for (const h of d.statement.holdings) {
+      if (traded.has(h.symbol)) continue;
+      const cur = out.get(h.symbol);
+      if (!cur || d.statement.asOf < cur) out.set(h.symbol, d.statement.asOf);
+    }
+  }
+  return out;
+}
+
+/**
  * Saves the splits Massive reported as answers, so the ledger, the tax pages and the
  * Excel export all use them without a question. Safe to run again: only what is missing is written. Returns how many
  * were added.
  */
 export async function applyTrustedSplits(db: EmidDB): Promise<number> {
-  const [txs, all, settings] = await Promise.all([db.transactions.toArray(), readAllSplits(db), readTaxSettings(db)]);
-  const ids = trustedSplitIds(splitsInEffect(all, todayBangkok()), txs, settings.ignoredCorporateActions);
+  const [txs, all, settings, held] = await Promise.all([
+    db.transactions.toArray(),
+    readAllSplits(db),
+    readTaxSettings(db),
+    readStatementSymbols(db),
+  ]);
+  const ids = trustedSplitIds(splitsInEffect(all, todayBangkok()), txs, settings.ignoredCorporateActions, held);
   if (!ids.length) return 0;
   await updateTaxSettings(db, (s) => ({
     ignoredCorporateActions: [...new Set([...s.ignoredCorporateActions, ...ids])],

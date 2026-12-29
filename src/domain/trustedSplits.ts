@@ -19,6 +19,8 @@ export function trustedSplitIds(
   known: readonly StockSplit[],
   transactions: readonly Transaction[],
   ignored: readonly string[],
+  /** Stocks only a statement shows, with the first statement day (they have no notes to buy them from). */
+  statementOnly: ReadonlyMap<string, string> = new Map(),
 ): string[] {
   const have = new Set(ignored);
   const yes = parseAnswers(have).filter((a) => a.tag === 'ANSWER' && a.ratio);
@@ -33,7 +35,9 @@ export function trustedSplitIds(
         !t.option &&
         t.tradeDate < sp.date,
     );
-    if (!held) return [];
+    // A reverse split of a stock no note trades is found from the statements, so a statement before it counts.
+    const seen = statementOnly.get(sp.symbol);
+    if (!held && !(sp.to < sp.from && seen !== undefined && seen < sp.date)) return [];
     // A reverse split cannot be answered without the statement's share count, but its day is known: pin it, and the
     // statement's own finding is dated by it (instead of the day that merely makes the count match).
     if (sp.to < sp.from) {

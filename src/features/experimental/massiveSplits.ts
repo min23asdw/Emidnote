@@ -3,7 +3,7 @@ import type { ISODate, Transaction } from '@/domain/types';
 import { splitId, type StockSplit } from '@/domain/stockSplits';
 import type { EmidDB } from '@/db/dexie';
 import { readFetchedSplits, writeFetchedSplits } from '@/features/transactions/splitStore';
-import { applyTrustedSplits } from '@/features/transactions/trustedSplits';
+import { applyTrustedSplits, readStatementSymbols } from '@/features/transactions/trustedSplits';
 import { BulkError, MASSIVE_ORIGIN, massiveSlot, newYorkDate, readMassiveKey } from './massive';
 import { readConsent } from './twelveData';
 import { guardSignal, isOffline } from './fetchGuard';
@@ -132,9 +132,17 @@ const addDays = (date: ISODate, n: number): ISODate =>
   new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
 /** US stock symbols the user traded (counted rows only), and the first trade day. */
-export function splitWants(txs: readonly Transaction[]): { symbols: Set<string>; first: ISODate } | null {
+export function splitWants(
+  txs: readonly Transaction[],
+  /** Stocks only a monthly statement shows (no note was imported for them), with the first statement day. */
+  statementOnly: ReadonlyMap<string, ISODate> = new Map(),
+): { symbols: Set<string>; first: ISODate } | null {
   const symbols = new Set<string>();
   let first: ISODate | null = null;
+  for (const [symbol, day] of statementOnly) {
+    symbols.add(symbol);
+    if (!first || day < first) first = day;
+  }
   for (const t of txs) {
     if (t.excludedReason || t.market !== 'OFFSHORE' || t.option) continue;
     symbols.add(t.symbol);
@@ -171,7 +179,7 @@ export async function refreshSplits(
   signal?: AbortSignal,
 ): Promise<SplitRefresh> {
   if (!deps.consent || !deps.apiKey.trim()) return 'skipped';
-  const wants = splitWants(txs);
+  const wants = splitWants(txs, await readStatementSymbols(db));
   if (!wants) return 'skipped';
   const stored = await readFetchedSplits(db);
   if (stored?.fetchedOn === deps.todayNY && [...wants.symbols].every((s) => stored.symbols.includes(s))) {
@@ -222,7 +230,7 @@ export async function fetchSplitsNow(
   apiKey: string,
   signal?: AbortSignal,
 ): Promise<StockSplit[]> {
-  const wants = splitWants(txs);
+  const wants = splitWants(txs, await readStatementSymbols(db));
   if (!wants) return [];
   const deps: RefreshDeps = { consent: true, apiKey, todayNY: newYorkDate(), fetch: fetchSplits };
   return storeSplits(db, wants, await readFetchedSplits(db), deps, signal);

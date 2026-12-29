@@ -227,7 +227,9 @@
         },
         "edit": "Edit the split of {{symbol}}",
         "save": "Save",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "dayWarn": "{{count}} trade(s) on the split day are still at the old price (near {{price}}). The note's date may be a day off from the US market. If so, the split belongs on the next day ({{day}})",
+        "dayShift": "Move to {{day}}"
       }
     },
     "toDashboard": "See your portfolio",

@@ -19,6 +19,7 @@ import {
 import { runLedger } from '@/domain/lots';
 import type { StatementHolding } from '@/domain/types';
 import { askedStocks } from '@/features/import/SplitPriceFetch';
+import { splitDayWarning } from '@/domain/splitDayCheck';
 import { declinedId, trustedSplitIds } from '@/domain/trustedSplits';
 import type { StockSplit } from '@/domain/stockSplits';
 import { tx } from './domain.helpers';
@@ -521,5 +522,41 @@ describe('a reverse split typed in by hand, and one Massive dated', () => {
     expect(plain.actions.find((a) => a.symbol === 'FMR')).toMatchObject({ date: '2025-02-28', uncertain: false });
     const pinned = adjustForCorporateActions(st, only, new Set([pinId('FMR', { from: 10, to: 1 }, '2025-02-20')]));
     expect(pinned.actions.find((a) => a.symbol === 'FMR')?.date).toBe('2025-02-20');
+  });
+});
+
+describe('a note dated a day off from the market', () => {
+  const split = { from: 1, to: 3 };
+  const base = [buy('a', 'FDO', '2025-01-10', '10', '840')];
+  it('warns when every trade on the split day is still at the old price, and says the next day', () => {
+    // 84 before; a buy dated on the split day at 83 is an old-price trade (the new price would be about 28).
+    const t = [...base, buy('b', 'FDO', '2025-03-10', '1', '83'), buy('c', 'FDO', '2025-03-12', '1', '28')];
+    expect(splitDayWarning(t, 'FDO', split, '2025-03-10')).toEqual({ count: 1, before: '84', nextDay: '2025-03-11' });
+  });
+  it('is quiet when the split-day trade is at the new price, or there is nothing to compare', () => {
+    const fresh = [...base, buy('b', 'FDO', '2025-03-10', '1', '28')];
+    expect(splitDayWarning(fresh, 'FDO', split, '2025-03-10')).toBeNull();
+    expect(splitDayWarning(base, 'FDO', split, '2025-03-10')).toBeNull(); // no trade on the day
+    expect(splitDayWarning([buy('b', 'FDO', '2025-03-10', '1', '83')], 'FDO', split, '2025-03-10')).toBeNull(); // no earlier price
+  });
+  it('is quiet when one of the split-day trades is at the new price (the day is right)', () => {
+    const mixed = [...base, buy('b', 'FDO', '2025-03-10', '1', '83'), buy('c', 'FDO', '2025-03-10', '1', '28')];
+    expect(splitDayWarning(mixed, 'FDO', split, '2025-03-10')).toBeNull();
+  });
+  it('works the other way for a reverse split (the price rises)', () => {
+    const rev = [buy('a', 'FDR', '2025-01-10', '100', '100'), buy('b', 'FDR', '2025-03-10', '1', '1.02')];
+    expect(splitDayWarning(rev, 'FDR', { from: 10, to: 1 }, '2025-03-10')?.count).toBe(1);
+  });
+});
+
+describe('a stock only a statement shows', () => {
+  it('a reverse split of it is pinned from Massive, a forward one is not (nothing to multiply)', () => {
+    const only = new Map([['FSO', '2025-01-31']]);
+    const rev: StockSplit = { id: 'r', symbol: 'FSO', date: '2025-03-10', from: 10, to: 1, source: 'massive' };
+    const fwd: StockSplit = { id: 'f', symbol: 'FSO', date: '2025-03-10', from: 1, to: 3, source: 'massive' };
+    expect(trustedSplitIds([rev], [], [], only)).toEqual([pinId('FSO', { from: 10, to: 1 }, '2025-03-10')]);
+    expect(trustedSplitIds([fwd], [], [], only)).toEqual([]);
+    expect(trustedSplitIds([rev], [], [], new Map())).toEqual([]); // no statement, no note: nothing known about it
+    expect(trustedSplitIds([{ ...rev, date: '2025-01-15' }], [], [], only)).toEqual([]); // before the first statement
   });
 });
