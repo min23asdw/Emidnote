@@ -1009,7 +1009,8 @@
       "top": "largest {{symbol}} {{pct}}",
       "feeShare": "{{pct}} of traded value",
       "fxLast": "latest rate {{rate}}",
-      "splitNote": "Counted in today's shares after the split of {{symbols}} · the current price comes from your documents or saved prices; it does not affect tax"
+      "splitNote": "Counted in today's shares after the split of {{symbols}} · the current price comes from your documents or saved prices; it does not affect tax",
+      "heldCompare": "Holdings value (compare with the app)"
     },
     "col": {
       "date": "Date",
@@ -1248,7 +1249,7 @@
     },
     "bridge": {
       "title": "From money in to value now",
-      "info": "Waterfall: money bought, minus sale proceeds, plus realized and unrealized profit, gives the value held at the end; then dividends minus withholding. \"Opening/other\" is what was held before the period (or reward shares). Fees ({{fees}}) are already inside cost and proceeds.",
+      "info": "Waterfall: money bought, minus sale proceeds, plus realized and unrealized profit, gives the value held at the end; then dividends minus withholding. \"Opening/other\" is what was held before the period (or reward shares). Fees ({{fees}}) are already inside cost and proceeds. To compare with the Dime app, look at \"Holdings value\" (the market value of the stocks you still hold), not \"Total\": Total also adds dividends and subtracts tax already received, which the app does not count as stock value. Small gaps come from the price date (a stock with no API price uses the statement price or your last trade), the exchange rate, and the app also counting funds, gold and cash.",
       "opening": "Opening/other",
       "bought": "Bought",
       "sold": "Sold",

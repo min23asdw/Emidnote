@@ -145,9 +145,20 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: Locale }) {
           {/* Where the held prices came from, as on the bridge chart, in a few words. */}
           <PriceNote prices={m.pnl.prices} locale={locale} testId="kpi-price-source" />
         </p>
-        <p className="num text-3xl leading-tight font-bold break-words 2xl:text-4xl" data-testid="kpi-total">
-          {s.total === null ? '–' : cash(s.total)}
-        </p>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <p className="num text-3xl leading-tight font-bold break-words 2xl:text-4xl" data-testid="kpi-total">
+            {s.total === null ? '–' : cash(s.total)}
+          </p>
+          {/* The same stocks the broker app shows, before the dividends already received are added. */}
+          {s.hasDividends && s.held !== null && (
+            <div className="min-w-0 border-l pl-6" data-testid="kpi-held-box">
+              <p className="text-xs text-muted-foreground">{t('dash.kpi.heldCompare')}</p>
+              <p className="num text-2xl leading-tight font-semibold break-words" data-testid="kpi-held">
+                {cash(s.held)}
+              </p>
+            </div>
+          )}
+        </div>
         {s.total !== null && (
           <p
             className={`num inline-flex w-fit flex-wrap items-center gap-x-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold ${tone(s.gain)} ${toneBg(s.gain)}`}
