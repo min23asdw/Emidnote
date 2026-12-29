@@ -10,6 +10,7 @@ import { formatDate } from '@/lib/formatDate';
 import { fileDate } from '@/export/download';
 import { usePrefs } from '@/app/prefs';
 import { SplitDialog } from './SplitDialog';
+import { MassiveSplitDialog } from './MassiveSplitDialog';
 import { useDecideCounts } from '@/features/review/useDecideCount';
 import { setPendingFiles } from '@/features/import/pendingFiles';
 import type { DashFilters } from './model';
@@ -204,6 +205,7 @@ export function DashboardPage() {
         </Link>
       )}
       {!sample && <SplitDialog count={toSplit} />}
+      {!sample && <MassiveSplitDialog hold={toSplit > 0} />}
       {!sample && toSplit > 0 && (
         <Link
           to="/review"

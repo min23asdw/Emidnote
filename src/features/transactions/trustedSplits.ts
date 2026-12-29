@@ -5,7 +5,7 @@ import { splitsInEffect } from '@/domain/stockSplits';
 import { todayBangkok } from '@/domain/tax/w8ben';
 import { trustedSplitIds } from '@/domain/trustedSplits';
 import { readTaxSettings, updateTaxSettings } from '@/features/tax/taxStore';
-import { readAllSplits } from './splitStore';
+import { addAutoNew, readAllSplits } from './splitStore';
 
 /**
  * Stocks a monthly statement lists that no imported note trades (a stock bought before the first note, or whose notes
@@ -47,6 +47,7 @@ export async function applyTrustedSplits(db: EmidDB): Promise<number> {
   await updateTaxSettings(db, (s) => ({
     ignoredCorporateActions: [...new Set([...s.ignoredCorporateActions, ...ids])],
   }));
+  await addAutoNew(db, ids);
   await bumpDataRev(db);
   return ids.length;
 }

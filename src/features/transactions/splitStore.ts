@@ -6,6 +6,22 @@ import { mergeSplits, splitId, type SplitSource, type StockSplit } from '@/domai
 /** Kept in kv, so backups carry them. */
 export const MANUAL_SPLITS_KEY = 'stockSplits.manual';
 export const FETCHED_SPLITS_KEY = 'stockSplits.fetched';
+/** Answers the app saved from Massive data that the user has not been told about yet (the Dashboard pop-up). */
+export const AUTO_NEW_KEY = 'stockSplits.autoNew';
+
+export async function readAutoNew(db: EmidDB): Promise<string[]> {
+  const v = (await db.kv.get(AUTO_NEW_KEY))?.value;
+  return Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : [];
+}
+
+export async function addAutoNew(db: EmidDB, ids: readonly string[]): Promise<void> {
+  const cur = await readAutoNew(db);
+  await db.kv.put({ key: AUTO_NEW_KEY, value: [...new Set([...cur, ...ids])] });
+}
+
+export async function clearAutoNew(db: EmidDB): Promise<void> {
+  await db.kv.delete(AUTO_NEW_KEY);
+}
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ratio = z.number().int().min(1).max(100_000);

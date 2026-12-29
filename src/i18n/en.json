@@ -1444,6 +1444,12 @@
       "body": "{{count}} stock(s) are unanswered, or an earlier answer needs to be given again after the update. Gains and cost may be wrong until you answer",
       "go": "Answer on the Review page",
       "later": "Later"
+    },
+    "massiveDialog": {
+      "title": "Splits from Massive are now in use",
+      "body": "{{count}} split(s) were saved automatically from real Massive data, and your cost and gains were recalculated. Check or edit them on the Review page, in the box \"All splits the app uses\".",
+      "go": "Check on the Review page",
+      "ok": "Got it"
     }
   },
   "vault": {

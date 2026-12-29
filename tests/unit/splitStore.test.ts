@@ -3,7 +3,10 @@ import { openDb, type EmidDB } from '@/db/dexie';
 import type { Transaction } from '@/domain/types';
 import type { StockSplit } from '@/domain/stockSplits';
 import {
+  addAutoNew,
   addManualSplit,
+  clearAutoNew,
+  readAutoNew,
   FETCHED_SPLITS_KEY,
   MANUAL_SPLITS_KEY,
   readAllSplits,
@@ -20,6 +23,7 @@ import {
   wholeRatio,
   type RefreshDeps,
 } from '@/features/experimental/massiveSplits';
+import { applyTrustedSplits } from '@/features/transactions/trustedSplits';
 import { BulkError } from '@/features/experimental/massive';
 
 let db: EmidDB;
@@ -158,5 +162,27 @@ describe('refreshSplits', () => {
     ]);
     expect([...w!.symbols]).toEqual(['SNDK']);
     expect(w!.first).toBe('2026-03-02');
+  });
+});
+
+describe('splits Massive applied by itself are remembered until the user is told', () => {
+  it('records new ids once, and clears them when acknowledged', async () => {
+    await addAutoNew(db, ['a', 'b']);
+    await addAutoNew(db, ['b', 'c']);
+    expect(await readAutoNew(db)).toEqual(['a', 'b', 'c']);
+    await clearAutoNew(db);
+    expect(await readAutoNew(db)).toEqual([]);
+  });
+
+  it('applyTrustedSplits lists what it saved, and a second run adds nothing', async () => {
+    await db.transactions.bulkPut([
+      tx('SNDK', '2026-03-02', { id: 't1', type: 'BUY', quantity: '1', effectivePrice: '100' } as Partial<Transaction>),
+    ] as Transaction[]);
+    await writeFetchedSplits(db, { fetchedOn: '2026-12-28', symbols: ['SNDK'], splits: [sndk] });
+    expect(await applyTrustedSplits(db)).toBe(1);
+    expect(await readAutoNew(db)).toHaveLength(1);
+    await clearAutoNew(db);
+    expect(await applyTrustedSplits(db)).toBe(0);
+    expect(await readAutoNew(db)).toEqual([]); // nothing new, nothing to tell
   });
 });
