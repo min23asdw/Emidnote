@@ -1010,7 +1010,8 @@
       "feeShare": "{{pct}} of traded value",
       "fxLast": "latest rate {{rate}}",
       "splitNote": "Counted in today's shares after the split of {{symbols}} · the current price comes from your documents or saved prices; it does not affect tax",
-      "heldCompare": "Holdings value (compare with the app)"
+      "heldCompare": "Holdings value (compare with the app)",
+      "divReceived": "Net dividends received"
     },
     "col": {
       "date": "Date",

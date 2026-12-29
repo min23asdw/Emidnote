@@ -133,6 +133,7 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: Locale }) {
   const sym = currencySymbol(m.currency);
   const other = currencySymbol(m.currency === 'THB' ? 'USD' : 'THB');
   const cash = (v: number) => `${sym}${money(v, locale)}`;
+  const split = s.hasDividends && s.held !== null && s.total !== null;
   return (
     <section
       className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
@@ -140,39 +141,47 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: Locale }) {
       aria-label={t('dash.kpi.title')}
     >
       <div className={`${CARD} flex flex-col gap-2 p-4 lg:p-6`}>
+        {/* With dividends the headline is what the broker app shows (the stocks still held); the sum below adds
+            the dividends already received to reach the total. Without dividends the two are the same number. */}
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          {t('dash.kpi.total')}
+          {split ? t('dash.kpi.heldCompare') : t('dash.kpi.total')}
           {/* Where the held prices came from, as on the bridge chart, in a few words. */}
           <PriceNote prices={m.pnl.prices} locale={locale} testId="kpi-price-source" />
         </p>
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        {split ? (
+          <>
+            <p className="num text-3xl leading-tight font-bold break-words 2xl:text-4xl" data-testid="kpi-held">
+              {cash(s.held!)}
+            </p>
+            <div className="num mt-1 space-y-2 text-sm">
+              <p className="flex items-baseline justify-between gap-4">
+                <span className="text-muted-foreground">+ {t('dash.kpi.divReceived')}</span>
+                <span className={`text-base font-medium ${tone(s.divNet)}`} data-testid="kpi-div-added">
+                  {signed(s.divNet, sym, locale)}
+                </span>
+              </p>
+              <p className="flex items-baseline justify-between gap-4 border-t pt-2">
+                <span className="font-medium">= {t('dash.kpi.total')}</span>
+                <span className="text-xl leading-tight font-semibold" data-testid="kpi-total">
+                  {cash(s.total!)}
+                </span>
+              </p>
+            </div>
+          </>
+        ) : (
           <p className="num text-3xl leading-tight font-bold break-words 2xl:text-4xl" data-testid="kpi-total">
             {s.total === null ? '–' : cash(s.total)}
           </p>
-          {/* The same stocks the broker app shows, before the dividends already received are added. */}
-          {s.hasDividends && s.held !== null && (
-            <div className="min-w-0 border-l pl-6" data-testid="kpi-held-box">
-              <p className="text-xs text-muted-foreground">{t('dash.kpi.heldCompare')}</p>
-              <p className="num text-2xl leading-tight font-semibold break-words" data-testid="kpi-held">
-                {cash(s.held)}
-              </p>
-            </div>
-          )}
-        </div>
+        )}
         {s.total !== null && (
           <p
-            className={`num inline-flex w-fit flex-wrap items-center gap-x-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold ${tone(s.gain)} ${toneBg(s.gain)}`}
+            className={`num mt-2 inline-flex w-fit flex-wrap items-center gap-x-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold ${tone(s.gain)} ${toneBg(s.gain)}`}
             title={t('dash.kpi.gainTip')}
             data-testid="kpi-gain"
           >
             <span className="font-normal">{t('dash.kpi.gain')}</span>
             {signed(s.gain, sym, locale)}
             {s.gainPct !== null && <span>({signedPct(s.gainPct, locale)})</span>}
-          </p>
-        )}
-        {s.hasDividends && s.held !== null && (
-          <p className="num text-xs text-muted-foreground">
-            {t('dash.kpi.totalNote', { held: cash(s.held), div: cash(s.divNet) })}
           </p>
         )}
         <Sparkline values={s.spark} label={t('dash.kpi.spark')} />
