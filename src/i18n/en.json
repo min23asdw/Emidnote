@@ -216,7 +216,7 @@
       },
       "all": {
         "title": "All splits and reverse splits in use ({{count}}) · check, edit or add",
-        "intro": "Every source: monthly statements, Massive and what you entered. Dime does not report splits in its documents, so an item marked \"worked out by the app\" is a guess from share counts that do not match (its day may be off). \"Real data from Massive\" comes from a market data source and is more reliable; when both exist the app uses Massive. Tap the pencil to edit (for a reverse split the app worked out, only the day, since its ratio comes from the statement), the bin to switch off or delete. A split switched off can be turned back on below",
+        "intro": "From statements: \"Estimated\" is a guess (date-only edit), \"Massive data\" is more reliable.",
         "off": "Switched off (tap to turn on again)",
         "uncertain": "Day not certain (month end used)",
         "turnOff": "Switch off the split of {{symbol}}",
