@@ -171,7 +171,46 @@
       "hintContinuity": "The prices do not line up: {{before}} ÷ {{n}} = {{adjusted}}, but the next trade was at {{after}}. Try switching before/after on the purchases",
       "beforeSplit": "before",
       "afterSplit": "after",
-      "apiTip": "Many trades to place. If you connect a price source (API) on the Experimental page, the app knows the split date itself and will not ask"
+      "apiTip": "Many trades to place. If you connect a price source (API) on the Experimental page, the app knows the split date itself and will not ask",
+      "fetch": {
+        "title": "Let the app find real splits from Massive",
+        "body": "Enter a Massive API key and the app asks for every US split and reverse split of about the last two years in one request (your tickers are never sent). Stocks that really split are answered for you; for the others you will see that \"No split\" is the answer",
+        "keyLabel": "Massive API key",
+        "go": "Fetch splits",
+        "consent": "I agree to send a request to Massive for the whole market's splits (only a start date and the key are sent, never your tickers or quantities)",
+        "running": "Fetching splits…",
+        "found": "Really split: {{list}}. Cards answered (check them before confirming if any are left)",
+        "none": "No split in the last 2 years: {{list}}. Probably none: you can answer \"No split\"",
+        "tooOld": "Sold more than 2 years ago, outside the free plan: {{list}}. Answer these yourself",
+        "noKey": "No key yet? Sign up free at massive.com and paste it here. The key stays in this browser and is shared with the Experimental page:",
+        "error": {
+          "KEY": "Massive did not accept this key. Check it and try again",
+          "LIMIT": "Massive quota exceeded. Try again in a moment",
+          "NETWORK": "Could not reach Massive. Check your connection and try again",
+          "OTHER": "Could not fetch the splits. Try again"
+        }
+      },
+      "priceNone": "The prices fetched show no week where the price fell like a split, so this stock probably did not split. You can answer \"No split\" (if you are sure it did, type it in)",
+      "manual": {
+        "title": "App got it wrong? Add or change a split yourself",
+        "intro": "Enter a split the app did not ask about (stock, day and ratio) and gains are recalculated at once. Below is every saved answer (typed by you, or filled in from prices or Massive). Remove one and, if the question still applies, it comes back. Reverse splits cannot be entered here: they are read from the monthly statement",
+        "symbol": "Stock",
+        "pick": "Pick a stock",
+        "day": "Split day",
+        "became": "became",
+        "save": "Save split",
+        "badRatio": "The ratio must be whole numbers and the new shares more than the old, such as 1 → 4 or 2 → 3",
+        "saved": "Saved",
+        "rowSplit": "split {{from}} to {{to}}",
+        "rowReverse": "reverse split {{from}} to {{to}}",
+        "rowNo": "answered no split",
+        "remove": "Remove the answer for {{symbol}}",
+        "apiTitle": "Fetch real splits from Massive (enter API key)",
+        "apiGo": "Fetch",
+        "apiNone": "No split of a stock you held before the split day in the last 2 years",
+        "apply": "Use",
+        "applied": "Used"
+      }
     },
     "toDashboard": "See your portfolio",
     "toReviewCount": "Review {{count}} items",

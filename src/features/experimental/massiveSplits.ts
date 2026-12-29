@@ -3,6 +3,7 @@ import type { ISODate, Transaction } from '@/domain/types';
 import { splitId, type StockSplit } from '@/domain/stockSplits';
 import type { EmidDB } from '@/db/dexie';
 import { readFetchedSplits, writeFetchedSplits } from '@/features/transactions/splitStore';
+import { applyTrustedSplits } from '@/features/transactions/trustedSplits';
 import { BulkError, MASSIVE_ORIGIN, massiveSlot, newYorkDate, readMassiveKey } from './massive';
 import { readConsent } from './twelveData';
 import { guardSignal, isOffline } from './fetchGuard';
@@ -176,20 +177,53 @@ export async function refreshSplits(
   if (stored?.fetchedOn === deps.todayNY && [...wants.symbols].every((s) => stored.symbols.includes(s))) {
     return 'skipped';
   }
-  const oldest = addDays(deps.todayNY, -MAX_AGE_DAYS);
-  const since = wants.first > oldest ? wants.first : oldest;
   try {
-    const splits = await deps.fetch({ apiKey: deps.apiKey.trim(), since, symbols: wants.symbols, signal });
-    // Splits older than the plan reaches stay as they were fetched before.
-    const kept = (stored?.splits ?? []).filter((s) => s.date < since && wants.symbols.has(s.symbol));
-    await writeFetchedSplits(db, {
-      fetchedOn: deps.todayNY,
-      symbols: [...wants.symbols].sort(),
-      splits: [...kept, ...splits],
-    });
+    await storeSplits(db, wants, stored, deps, signal);
     return 'updated';
   } catch (e) {
     if (signal?.aborted) throw e;
     return 'failed';
   }
+}
+
+/** The oldest day the free plan reaches back to, from `todayNY`. */
+export const oldestSplitDay = (todayNY: ISODate): ISODate => addDays(todayNY, -MAX_AGE_DAYS);
+
+async function storeSplits(
+  db: EmidDB,
+  wants: { symbols: Set<string>; first: ISODate },
+  stored: Awaited<ReturnType<typeof readFetchedSplits>>,
+  deps: RefreshDeps,
+  signal?: AbortSignal,
+): Promise<StockSplit[]> {
+  const oldest = oldestSplitDay(deps.todayNY);
+  const since = wants.first > oldest ? wants.first : oldest;
+  const splits = await deps.fetch({ apiKey: deps.apiKey.trim(), since, symbols: wants.symbols, signal });
+  // Splits older than the plan reaches stay as they were fetched before.
+  const kept = (stored?.splits ?? []).filter((s) => s.date < since && wants.symbols.has(s.symbol));
+  await writeFetchedSplits(db, {
+    fetchedOn: deps.todayNY,
+    symbols: [...wants.symbols].sort(),
+    splits: [...kept, ...splits],
+  });
+  // Massive is trusted: what it reports is saved as the user's answers at once, so every page uses it.
+  await applyTrustedSplits(db);
+  return splits;
+}
+
+/**
+ * Fetches now, even if already done today, and says what went wrong (a wrong key, the plan's limit) instead of hiding it.
+ * One request for the whole US market, so which stocks the user holds never leaves the browser. Returns the splits of
+ * the traded symbols since the plan's reach.
+ */
+export async function fetchSplitsNow(
+  db: EmidDB,
+  txs: readonly Transaction[],
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<StockSplit[]> {
+  const wants = splitWants(txs);
+  if (!wants) return [];
+  const deps: RefreshDeps = { consent: true, apiKey, todayNY: newYorkDate(), fetch: fetchSplits };
+  return storeSplits(db, wants, await readFetchedSplits(db), deps, signal);
 }

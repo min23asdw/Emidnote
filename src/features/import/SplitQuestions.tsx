@@ -1,5 +1,6 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { SplitPriceFetch } from './SplitPriceFetch';
 import { useTranslation } from 'react-i18next';
 import Decimal from 'decimal.js';
 import { FileText } from 'lucide-react';
@@ -16,6 +17,7 @@ import {
   parseRatioKey,
   ratioKeyFromText,
   ratioKeyOf,
+  reverseAccepts,
   sameRatio,
   SHARES_MATCH_TOL,
   splitAccepts,
@@ -31,6 +33,7 @@ import type { Transaction } from '@/domain/types';
 import { readTaxSettings, updateTaxSettings } from '@/features/tax/taxStore';
 import { bumpDataRev } from '@/db/dataRev';
 import { readAllSplits } from '@/features/transactions/splitStore';
+import { applyTrustedSplits } from '@/features/transactions/trustedSplits';
 import { splitsInEffect } from '@/domain/stockSplits';
 import { todayBangkok } from '@/domain/tax/w8ben';
 import { suggestFromPrices } from '@/domain/priceSplits';
@@ -53,13 +56,15 @@ async function withPriceHints(open: SplitQuestion[], transactions: readonly Tran
     seriesKey(q.symbol, 'none'),
   ]);
   const rows = await readSeriesMany(keys);
-  const hinted = new Map<SplitQuestion, NonNullable<SplitQuestion['fromPrices']>>();
+  const hinted = new Map<SplitQuestion, SplitQuestion>();
   wanted.forEach((q, i) => {
     const series = [rows[i * 2], rows[i * 2 + 1]].find((r) => r && !r.missing && r.rows.length > 1);
-    const hint = series ? suggestFromPrices(q, series.rows) : null;
-    if (hint) hinted.set(q, hint);
+    if (!series) return;
+    const hint = suggestFromPrices(q, series.rows);
+    // Prices saved, but no week where they fell like a split: said on the card, so a fetch never looks like nothing happened.
+    hinted.set(q, hint ? { ...q, fromPrices: hint } : { ...q, pricesChecked: true });
   });
-  return hinted.size ? open.map((q) => (hinted.has(q) ? { ...q, fromPrices: hinted.get(q)! } : q)) : open;
+  return hinted.size ? open.map((q) => hinted.get(q) ?? q) : open;
 }
 
 /**
@@ -68,6 +73,8 @@ async function withPriceHints(open: SplitQuestion[], transactions: readonly Tran
  * knows, says whether the stock split and into how many shares. The answer is kept with the turned-off actions.
  */
 async function load(db: EmidDB): Promise<SplitQuestion[]> {
+  // Splits Massive reported earlier are applied before the questions are worked out, so they are never asked.
+  await applyTrustedSplits(db).catch(() => 0);
   // Only the statements are read, not every note: a document row carries its PDF.
   const [transactions, docs, settings] = await Promise.all([
     db.transactions.toArray(),
@@ -92,11 +99,25 @@ async function load(db: EmidDB): Promise<SplitQuestion[]> {
   // Excel export all see the same cost. Splits are not applied wholesale: the statements already cover the stocks
   // still held, and doing both would count a split twice.
   const auto = open.flatMap((q) => {
+    if (q.kind === 'REVERSE') {
+      // A reverse split that really happened (to < from, e.g. 10 old became 1) and that makes the shares match the
+      // statement answers the question. The answer key is "old per new".
+      for (const sp of known) {
+        if (sp.symbol !== q.symbol || sp.to >= sp.from || sp.date > q.answerDate) continue;
+        if (reverseAccepts(transactions, q, { from: sp.from, to: sp.to }, sp.date)) {
+          return [
+            { q, key: ratioKeyOf({ from: sp.to, to: sp.from }), day: undefined as string | undefined, reverse: true },
+          ];
+        }
+      }
+      return [];
+    }
     if (q.kind !== 'SPLIT') return [];
     const first = splitDayRange(q)?.min ?? q.lastBuy;
     for (const sp of known) {
       if (sp.symbol !== q.symbol || sp.to <= sp.from || sp.date <= first || sp.date > q.sellDate) continue;
-      if (splitAccepts(q, new Decimal(sp.to).div(sp.from), sp.date)) return [{ q, key: ratioKeyOf(sp), day: sp.date }];
+      if (splitAccepts(q, new Decimal(sp.to).div(sp.from), sp.date))
+        return [{ q, key: ratioKeyOf(sp), day: sp.date as string | undefined, reverse: false }];
     }
     return [];
   });
@@ -105,7 +126,9 @@ async function load(db: EmidDB): Promise<SplitQuestion[]> {
     ignoredCorporateActions: [
       ...new Set([
         ...s.ignoredCorporateActions.filter((id) => !auto.some(({ q }) => q.redo === id)),
-        ...auto.map(({ q, key, day }) => answerId(q.symbol, q.sellDate, key, day)),
+        ...auto.map(({ q, key, day, reverse }) =>
+          reverse ? reverseAnswerId(q.symbol, q.answerDate, key) : answerId(q.symbol, q.sellDate, key, day),
+        ),
       ]),
     ],
   }));
@@ -189,6 +212,7 @@ export function SplitQuestions({ db = getDb(), onAnswered }: { db?: EmidDB; onAn
         </h3>
         <p className="mt-1 max-w-prose text-sm text-muted-foreground">{t('import.split.intro')}</p>
       </div>
+      {questions.some((q) => q.kind === 'SPLIT') && <SplitPriceFetch open={questions} db={db} onFetched={refresh} />}
       <div className="grid gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
         {ordered.map((q, i) => {
           const reverse = q.kind === 'REVERSE';
@@ -315,6 +339,11 @@ export function SplitQuestions({ db = getDb(), onAnswered }: { db?: EmidDB; onAn
                     {q.fromPrices && (
                       <p className="text-sm font-medium text-primary" data-testid="split-price-hint">
                         {t('import.split.priceHint', { week: q.fromPrices.week })}
+                      </p>
+                    )}
+                    {q.pricesChecked && (
+                      <p className="text-sm font-medium text-primary" data-testid="split-price-none">
+                        {t('import.split.priceNone')}
                       </p>
                     )}
                     {q.partial && (

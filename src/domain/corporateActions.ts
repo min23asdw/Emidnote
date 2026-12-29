@@ -227,7 +227,7 @@ export const reverseAnswerId = (symbol: string, statementDate: ISODate, n: numbe
   `REVERSE|${symbol}|${statementDate}|${n}`;
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
-const parseAnswers = (ignored: ReadonlySet<string>) =>
+export const parseAnswers = (ignored: ReadonlySet<string>) =>
   [...ignored].flatMap((id) => {
     const [tag, symbol, sellDate, n, day] = id.split('|');
     if (!((tag === 'ANSWER' || tag === 'REVERSE') && symbol && sellDate && n !== undefined)) return [];
@@ -335,6 +335,8 @@ export interface SplitQuestion {
   partial?: { buyPrice: DecStr; sellPrice: DecStr; known?: boolean };
   /** SPLIT only: what the saved weekly closes suggest (filled in by the screen, not by the ledger). */
   fromPrices?: { key: string; day?: ISODate; week: ISODate };
+  /** SPLIT only: saved weekly closes were checked and show no fall that looks like a split (filled in by the screen). */
+  pricesChecked?: true;
   /** An answer already saved for this sale that the card replaces (and removes): an old one with no split day, or one a statement contradicts. */
   redo?: string;
   /** With `redo`: why. A statement disagrees with the saved answer, or the answer predates the split day. */
@@ -516,7 +518,9 @@ export function findSplitQuestions(
         .filter((a) => a.symbol === t.symbol)
         .reduce((m, a) => (a.sellDate > m ? a.sellDate : m), '');
       const stepDay = priceStepDay(hist.get(t.symbol) ?? [], { date: t.tradeDate, px: sellPx }, lastAnswer);
-      const partial = !!stepDay && !!sold.first && sold.first.date < stepDay;
+      // The shares sold must have cost clearly more than they sold for: a split can only make the old price look
+      // too high. A sale above the lot's price (bought at 52, sold at 72) cannot be a split, whatever the notes show.
+      const partial = !!stepDay && !!sold.first && sold.first.date < stepDay && sold.first.px.gte(sellPx.times(1.25));
       const covered = mineAnswers.some(
         (a) => a.symbol === t.symbol && a.sellDate >= (lastBuy.get(t.symbol) ?? '') && a.sellDate <= t.tradeDate,
       );
@@ -604,6 +608,34 @@ export function findReverseQuestions(
     });
   }
   return out;
+}
+
+/**
+ * Does a reverse split that really happened (`ratio.from` old shares became `ratio.to`, on `day`) explain the statement?
+ * Replays the stock's notes with it and compares the shares at the statement day: they must match the statement.
+ * Used to answer a reverse-split question from a known split without asking.
+ */
+export function reverseAccepts(
+  transactions: readonly Transaction[],
+  q: Pick<SplitQuestion, 'symbol' | 'answerDate' | 'statementShares'>,
+  ratio: SplitRatio,
+  day: ISODate,
+): boolean {
+  if (day > q.answerDate) return false;
+  const mine = transactions.filter((t) => t.symbol === q.symbol);
+  const trial: CorporateAction = {
+    id: 'trial',
+    kind: 'SPLIT',
+    symbol: q.symbol,
+    split: ratio,
+    date: day,
+    window: { from: day, to: q.answerDate },
+    uncertain: false,
+  };
+  return unitsAt(mine, [trial], q.symbol, q.answerDate)
+    .minus(q.statementShares ?? 0)
+    .abs()
+    .lte(TOL);
 }
 
 const rankOf = (e: SplitEvent) => (e.kind === 'SPLIT' ? 0 : e.kind === 'BUY' ? 1 : 2);

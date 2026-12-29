@@ -17,6 +17,7 @@ import { ReportCard } from './ReportCard';
 import { PdfPreview, type PdfTarget } from './PdfPreview';
 import { usePasswordPrompt } from './usePasswordPrompt';
 import { SplitQuestions } from '@/features/import/SplitQuestions';
+import { SplitManual } from '@/features/import/SplitManual';
 
 /** Spec §10.3: split view — problems on the left, the selected problem and its PDF on the right. */
 export function ReviewPage() {
@@ -24,6 +25,8 @@ export function ReviewPage() {
   const data = useReviewData();
   const [params, setParams] = useSearchParams();
   const [pdf, setPdf] = useState<PdfTarget | null>(null);
+  // Bumped when a split is saved or removed by hand, so the question cards are worked out again.
+  const [splitRev, setSplitRev] = useState(0);
   const pdfBox = useRef<HTMLDivElement>(null);
   const openCount = useRef(0);
   // Every click gets a new nonce, so opening the same file again (after closing the password prompt, say) still reacts.
@@ -111,7 +114,8 @@ export function ReviewPage() {
       </div>
 
       <RereadStatements testId="reread-review" />
-      <SplitQuestions />
+      <SplitQuestions key={splitRev} />
+      <SplitManual db={getDb()} onChanged={() => setSplitRev((n) => n + 1)} />
 
       {data.items.length === 0 ? (
         <Card className="text-center text-muted-foreground" data-testid="review-empty">

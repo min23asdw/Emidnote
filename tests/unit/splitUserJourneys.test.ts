@@ -4,7 +4,9 @@ import {
   applyCorporateActions,
   detectCorporateActions,
   ratioKeyOf,
+  adjustForCorporateActions,
   priceBreak,
+  reverseAccepts,
   splitTradeDays,
   splitAccepts,
   splitDayRange,
@@ -14,6 +16,9 @@ import {
 } from '@/domain/corporateActions';
 import { runLedger } from '@/domain/lots';
 import type { StatementHolding } from '@/domain/types';
+import { askedStocks } from '@/features/import/SplitPriceFetch';
+import { declinedId, trustedSplitIds } from '@/domain/trustedSplits';
+import type { StockSplit } from '@/domain/stockSplits';
 import { tx } from './domain.helpers';
 
 /**
@@ -382,5 +387,96 @@ describe('buys a month apart while the price also moves', () => {
       sell('4', 'FM5', '2025-04-25', '5', '235'),
     ];
     expect(splitQuestions([], t)).toHaveLength(0);
+  });
+});
+
+describe('which stocks the split fetch reports on', () => {
+  it('only the stocks with an open split question, once each, with the first sale day', () => {
+    const t = [
+      buy('a', 'FFA', '2025-01-10', '10', '840'),
+      buy('b', 'FFA', '2025-04-02', '4', '112'),
+      sell('c', 'FFA', '2025-04-20', '5', '145'),
+      sell('d', 'FFA', '2025-06-20', '40', '1500'),
+      buy('e', 'FFB', '2025-01-10', '10', '100'),
+      sell('f', 'FFB', '2025-02-10', '5', '55'), // an ordinary sale: no question
+    ];
+    expect(askedStocks(splitQuestions([], t))).toEqual([{ symbol: 'FFA', sellDate: '2025-04-20' }]);
+  });
+});
+
+describe('a sale above the lot it takes cannot be a split', () => {
+  it('bought at 52 and 65, a drop to 70 from 105 in between, sold at 72: not asked', () => {
+    const t = [
+      buy('a', 'FSA', '2025-10-08', '3', '195'),
+      buy('b', 'FSA', '2025-12-09', '1', '52'),
+      buy('c', 'FSA', '2026-05-10', '1', '105'),
+      buy('d', 'FSA', '2026-08-01', '1', '70'),
+      sell('e', 'FSA', '2026-08-20', '1', '72'),
+    ];
+    expect(splitQuestions([], t)).toHaveLength(0);
+  });
+});
+
+describe('a split typed in by hand, for a stock the app never asked about', () => {
+  it('the answer alone (stock, day, ratio) multiplies only the trades before that day, and removing it undoes it', () => {
+    const t = [
+      buy('a', 'FMAN', '2025-01-10', '10', '840'),
+      buy('b', 'FMAN', '2025-04-02', '4', '112'),
+      sell('c', 'FMAN', '2025-04-20', '5', '145'),
+    ];
+    const id = answerId('FMAN', '2025-03-10', 3, '2025-03-10');
+    const on = adjustForCorporateActions([], t, new Set([id]));
+    expect(on.actions.map((a) => [a.symbol, a.date, a.split])).toEqual([['FMAN', '2025-03-10', { from: 1, to: 3 }]]);
+    expect(adjustForCorporateActions([], t, new Set()).actions).toHaveLength(0);
+  });
+});
+
+describe('a reverse split that really happened answers the statement question', () => {
+  // 100 held, a 10-for-1 reverse split in February, 3 sold afterwards at the new price: the statement shows 7 left.
+  const t = [buy('a', 'FRV', '2025-01-10', '100', '1000'), sell('b', 'FRV', '2025-02-25', '3', '330')];
+  const q = { symbol: 'FRV', answerDate: '2025-02-28', statementShares: '7' };
+  it('accepts the true ratio on a day before the sale, and no other', () => {
+    expect(reverseAccepts(t, q, { from: 10, to: 1 }, '2025-02-20')).toBe(true);
+    expect(reverseAccepts(t, q, { from: 5, to: 1 }, '2025-02-20')).toBe(false);
+    expect(reverseAccepts(t, q, { from: 10, to: 1 }, '2025-03-05')).toBe(false); // after the statement day
+  });
+});
+
+describe('trusting what Massive reports', () => {
+  const sp = (
+    symbol: string,
+    date: string,
+    from: number,
+    to: number,
+    source: 'massive' | 'manual' = 'massive',
+  ): StockSplit => ({
+    id: `${symbol}|${date}`,
+    symbol,
+    date,
+    from,
+    to,
+    source,
+  });
+  const t = [buy('a', 'FTM', '2025-01-10', '10', '840'), sell('c', 'FTM', '2025-04-20', '5', '145')];
+
+  it('writes the answer for a split of a stock bought before the day, and the ledger uses it', () => {
+    const ids = trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, []);
+    expect(ids).toEqual([answerId('FTM', '2025-03-10', 3, '2025-03-10')]);
+    const on = adjustForCorporateActions([], t, new Set(ids));
+    expect(on.actions.map((a) => [a.symbol, a.date, a.split])).toEqual([['FTM', '2025-03-10', { from: 1, to: 3 }]]);
+  });
+
+  it("skips: a stock first bought after the split, a reverse split, the user's own entry, a split taken back, one already saved", () => {
+    expect(trustedSplitIds([sp('FTM', '2024-12-01', 1, 3)], t, [])).toEqual([]); // bought after it
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 10, 1)], t, [])).toEqual([]); // reverse: needs a statement
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3, 'manual')], t, [])).toEqual([]);
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, [declinedId('FTM', '2025-03-10')])).toEqual([]);
+    const saved = answerId('FTM', '2025-03-10', 3, '2025-03-10');
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, [saved])).toEqual([]);
+  });
+
+  it("the user's own yes-answer that already covers the day wins, so the split is not counted twice", () => {
+    const mine = answerId('FTM', '2025-04-20', 3, '2025-03-15');
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, [mine])).toEqual([]);
   });
 });
