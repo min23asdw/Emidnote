@@ -8,7 +8,8 @@ export type ToWorker =
   /** Answer to NEED_PASSWORD; null gives up on the file. */
   | { type: 'PASSWORD_RESULT'; jobId: number; password: string | null };
 
-export type FailCode = 'PASSWORD_SKIPPED' | 'CORRUPT';
+/** ENGINE: the PDF reader itself could not be loaded (e.g. a stale chunk after a release); says nothing about the file. */
+export type FailCode = 'PASSWORD_SKIPPED' | 'CORRUPT' | 'ENGINE';
 
 export type FromWorker =
   | { type: 'PROGRESS'; jobId: number; stage: 'hash' | 'open' | 'extract' | 'parse' }
