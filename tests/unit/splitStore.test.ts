@@ -3,7 +3,11 @@ import { openDb, type EmidDB } from '@/db/dexie';
 import type { Transaction } from '@/domain/types';
 import type { StockSplit } from '@/domain/stockSplits';
 import {
+  addAutoNew,
   addManualSplit,
+  clearAutoNew,
+  readAutoNew,
+  readFetchError,
   FETCHED_SPLITS_KEY,
   MANUAL_SPLITS_KEY,
   readAllSplits,
@@ -20,6 +24,7 @@ import {
   wholeRatio,
   type RefreshDeps,
 } from '@/features/experimental/massiveSplits';
+import { applyTrustedSplits } from '@/features/transactions/trustedSplits';
 import { BulkError } from '@/features/experimental/massive';
 
 let db: EmidDB;
@@ -135,6 +140,14 @@ describe('refreshSplits', () => {
     expect(d.fetch).toHaveBeenCalledTimes(2);
   });
 
+  it('fetches again the same day when older notes move the first trade earlier', async () => {
+    const d = deps();
+    expect(await refreshSplits(db, txs, d)).toBe('updated');
+    expect(await refreshSplits(db, [...txs, tx('SNDK', '2026-01-05')], d)).toBe('updated');
+    expect(await refreshSplits(db, [...txs, tx('SNDK', '2026-01-05')], d)).toBe('skipped');
+    expect(d.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('asks from the first US trade, capped to two years back', async () => {
     const d = deps();
     await refreshSplits(db, [tx('SNDK', '2020-01-01')], d);
@@ -158,5 +171,64 @@ describe('refreshSplits', () => {
     ]);
     expect([...w!.symbols]).toEqual(['SNDK']);
     expect(w!.first).toBe('2026-03-02');
+  });
+});
+
+describe('Massive ticker spelling and fetch errors', () => {
+  it('matches BRK.B to the user own spelling', () => {
+    const body = { results: [{ ticker: 'BRK.B', execution_date: '2026-03-02', split_from: 1, split_to: 3 }] };
+    expect(parseSplitsPage(200, body, new Set(['BRK-B'])).splits.map((s) => s.symbol)).toEqual(['BRK-B']);
+  });
+
+  it('remembers a refused key and forgets it after a good fetch', async () => {
+    const t = [tx('SNDK', '2026-03-02')];
+    const bad: RefreshDeps = {
+      consent: true,
+      apiKey: 'k',
+      todayNY: '2026-12-29',
+      fetch: async () => Promise.reject(new BulkError('KEY', 'x')),
+    };
+    expect(await refreshSplits(db, t, bad)).toBe('failed');
+    expect(await readFetchError(db)).toBe('KEY');
+    expect(await refreshSplits(db, t, { ...bad, fetch: async () => [] })).toBe('updated');
+    expect(await readFetchError(db)).toBeNull();
+  });
+
+  it('does not tell about a split of a stock sold out before the day', async () => {
+    await db.transactions.bulkPut([
+      tx('SNDK', '2026-01-02', { id: 'b', type: 'BUY', units: '1', effectivePrice: '100' } as Partial<Transaction>),
+      tx('SNDK', '2026-02-02', { id: 's', type: 'SEL', units: '1', effectivePrice: '120' } as Partial<Transaction>),
+    ] as Transaction[]);
+    await writeFetchedSplits(db, { fetchedOn: '2026-12-28', symbols: ['SNDK'], splits: [sndk] });
+    expect(await applyTrustedSplits(db)).toBe(1); // saved, so a later buy is still right
+    expect(await readAutoNew(db)).toEqual([]); // but nothing changed for the user
+  });
+});
+
+describe('splits Massive applied by itself are remembered until the user is told', () => {
+  it('records new ids once, and clears them when acknowledged', async () => {
+    await addAutoNew(db, ['a', 'b']);
+    await addAutoNew(db, ['b', 'c']);
+    expect(await readAutoNew(db)).toEqual(['a', 'b', 'c']);
+    await clearAutoNew(db);
+    expect(await readAutoNew(db)).toEqual([]);
+  });
+
+  it('applyTrustedSplits lists what it saved, and a second run adds nothing', async () => {
+    await db.transactions.bulkPut([
+      tx('SNDK', '2026-03-02', {
+        id: 't1',
+        type: 'BUY',
+        units: '1',
+        quantity: '1',
+        effectivePrice: '100',
+      } as Partial<Transaction>),
+    ] as Transaction[]);
+    await writeFetchedSplits(db, { fetchedOn: '2026-12-28', symbols: ['SNDK'], splits: [sndk] });
+    expect(await applyTrustedSplits(db)).toBe(1);
+    expect(await readAutoNew(db)).toHaveLength(1);
+    await clearAutoNew(db);
+    expect(await applyTrustedSplits(db)).toBe(0);
+    expect(await readAutoNew(db)).toEqual([]); // nothing new, nothing to tell
   });
 });

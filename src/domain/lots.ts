@@ -123,6 +123,8 @@ export interface LedgerResult {
   matches: RealizedMatch[];
   /** Holdings with units > 0, ordered by market then symbol. */
   positions: Position[];
+  /** The splits applied, oldest first: a price quoted before one is in old shares (see `unrealized`). */
+  splits: Split[];
   /** Sales that found nothing to match (missing earlier documents, or a short option). */
   unmatched: {
     txId: string;
@@ -309,6 +311,8 @@ export function runLedger(input: LedgerInput): LedgerResult {
         l.lot.unitsOpen = str(new D(l.lot.unitsOpen).mul(r));
       }
       b.pool.units = b.pool.units.mul(r);
+      // The last own price follows the shares: a 3-for-1 split makes 84 per old share 28 per new one.
+      if (!r.isZero()) b.lastPrice = str(new D(b.lastPrice).div(r));
     }
   };
 
@@ -527,7 +531,7 @@ export function runLedger(input: LedgerInput): LedgerResult {
     m.lot.costRemainingTHB = str(m.costTHB);
   }
 
-  return { method, lots, matches, positions: positionsOf(books, method), unmatched, warnings, dust };
+  return { method, lots, matches, positions: positionsOf(books, method), splits, unmatched, warnings, dust };
 }
 
 function validateChoice(

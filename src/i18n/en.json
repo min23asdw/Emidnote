@@ -133,7 +133,7 @@
       "noteMissing": "The original file for this row isn't stored.",
       "oneBecame": "1 old share became",
       "shares": "shares",
-      "hintWhole": "Enter a whole number, 2 or more",
+      "hintWhole": "Whole numbers, with more new shares than old: 1 became 3, or 2 became 3",
       "hintOk": "After the split that is {{after}} shares, enough for the {{sold}} sold",
       "hintShort": "{{n}} is too few: {{after}} after the split, but {{sold}} were sold",
       "yes": "Confirm split",
@@ -147,7 +147,91 @@
       "groupSplit": "Splits (1 share became several)",
       "groupReverse": "Reverse splits (several shares became 1)",
       "revSuffix": "old shares merged into 1 share",
-      "hintStmt": "By the statement it must be {{n}}"
+      "hintStmt": "By the statement it must be {{n}}",
+      "splitOn": "Split took effect on",
+      "dayNote": "Shares bought before this day are multiplied; those bought from it on are not",
+      "hintPickDay": "Pick the split day first",
+      "hintBroken": "This makes an earlier sale sell more than was held: try another day or number",
+      "redo": "Your earlier answer had no split day, so shares bought after the split were multiplied too. Please enter the day it happened.",
+      "hintWholeRev": "Whole numbers, with more old shares than new: 10 became 1, or 3 became 2",
+      "hintPrice": "The purchase price {{buy}} divided by this is not near the sale price {{sell}}: check the number",
+      "partialNote": "The sale did not exceed what was held, but its price {{sell}} is far below the purchase price {{buy}} of the shares sold: it may be a split",
+      "partialKnown": "A split is on record between the purchase and the sale (bought at {{buy}}, sold at {{sell}})",
+      "fractionTip": "A 3-for-2 split: enter 3/2 or 1.5",
+      "priceHint": "The saved prices fell by this ratio in the week of {{week}}, so it is filled in: check it, then confirm",
+      "oldShares": "Old",
+      "newShares": "New",
+      "becomes": "became",
+      "redoStatement": "A statement imported later does not match your earlier answer: it points to {{n}} times. Please check again (the earlier answer stays in use until you answer)",
+      "whichGap": "Was each trade before or after the split?",
+      "gapAfter": "After",
+      "gapBefore": "before",
+      "buy": "Bought",
+      "sell": "Sold",
+      "hintContinuity": "The prices do not line up: {{before}} ÷ {{n}} = {{adjusted}}, but the next trade was at {{after}}. Try switching before/after on the purchases",
+      "beforeSplit": "before",
+      "afterSplit": "after",
+      "apiTip": "Many trades to place. If you connect a price source (API) on the Experimental page, the app knows the split date itself and will not ask",
+      "fetch": {
+        "title": "Let the app find real splits from Massive",
+        "body": "Enter a Massive API key and the app asks for every US split and reverse split of about the last two years in one request (your tickers are never sent). Stocks that really split are answered for you; for the others you will see that \"No split\" is the answer",
+        "keyLabel": "Massive API key",
+        "go": "Fetch splits",
+        "consent": "I agree to send a request to Massive for the whole market's splits (only a start date and the key are sent, never your tickers or quantities)",
+        "running": "Fetching splits…",
+        "found": "Really split: {{list}}. Cards answered (check them before confirming if any are left)",
+        "none": "No split in the last 2 years: {{list}}. Probably none: you can answer \"No split\"",
+        "tooOld": "Sold more than 2 years ago, outside the free plan: {{list}}. Answer these yourself",
+        "noKey": "No key yet? Sign up free at massive.com and paste it here. The key stays in this browser and is shared with the Experimental page:",
+        "error": {
+          "KEY": "Massive did not accept this key. Check it and try again",
+          "LIMIT": "Massive quota exceeded. Try again in a moment",
+          "NETWORK": "Could not reach Massive. Check your connection and try again",
+          "OTHER": "Could not fetch the splits. Try again"
+        }
+      },
+      "priceNone": "The prices fetched show no week where the price fell like a split, so this stock probably did not split. You can answer \"No split\" (if you are sure it did, type it in)",
+      "manual": {
+        "title": "App got it wrong? Add or change a split yourself",
+        "intro": "Enter a split or reverse split the app did not ask about (stock, day and ratio, such as 1 → 4 for a split, 2 → 1 for a reverse split). Gains are recalculated at once",
+        "symbol": "Stock",
+        "pick": "Pick a stock",
+        "day": "Split day",
+        "became": "became",
+        "save": "Save split",
+        "badRatio": "The ratio must be whole numbers and different, such as 1 → 4 (split) or 2 → 1 (reverse split)",
+        "saved": "Answered no split",
+        "rowSplit": "split {{from}} to {{to}}",
+        "rowReverse": "reverse split {{from}} to {{to}}",
+        "rowNo": "answered no split",
+        "remove": "Remove the answer for {{symbol}}",
+        "apiTitle": "Enter a Massive API key and the app finds and applies the real splits for you (recommended)",
+        "apiGo": "Fetch",
+        "apiNone": "No split of a stock you held before the split day in the last 2 years",
+        "apply": "Use",
+        "applied": "Used",
+        "apiWhy": "Free, reaches back about 2 years, no questions to answer, nothing more to type. Only a start date and the key are sent, never your tickers or quantities",
+        "formTitle": "Prefer no API? Add a split yourself",
+        "apiSignup": "No key yet? Sign up free at massive.com"
+      },
+      "all": {
+        "title": "All splits and reverse splits in use ({{count}}) · check, edit or add",
+        "intro": "Every source: monthly statements, Massive and what you entered. Dime does not report splits in its documents, so an item marked \"worked out by the app\" is a guess from share counts that do not match (its day may be off). \"Real data from Massive\" comes from a market data source and is more reliable; when both exist the app uses Massive. Tap the pencil to edit (for a reverse split the app worked out, only the day, since its ratio comes from the statement), the bin to switch off or delete. A split switched off can be turned back on below",
+        "off": "Switched off (tap to turn on again)",
+        "uncertain": "Day not certain (month end used)",
+        "turnOff": "Switch off the split of {{symbol}}",
+        "turnOn": "Turn the split of {{symbol}} back on",
+        "source": {
+          "MASSIVE": "Real data from Massive",
+          "STATEMENT": "Worked out by the app (guessed from statement shares)",
+          "YOU": "Entered by you"
+        },
+        "edit": "Edit the split of {{symbol}}",
+        "save": "Save",
+        "cancel": "Cancel",
+        "dayWarn": "{{count}} trade(s) on the split day are still at the old price (near {{price}}). The note's date may be a day off from the US market. If so, the split belongs on the next day ({{day}})",
+        "dayShift": "Move to {{day}}"
+      }
     },
     "toDashboard": "See your portfolio",
     "toReviewCount": "Review {{count}} items",
@@ -253,10 +337,19 @@
       "used": "{{count}} filters on",
       "found": "{{shown}} of {{total}} rows",
       "none": "No filters · {{total}} rows",
-      "section": { "time": "When", "item": "Which trades", "amount": "Amounts" },
+      "section": {
+        "time": "When",
+        "item": "Which trades",
+        "amount": "Amounts"
+      },
       "more": "More filters",
       "less": "Fewer filters",
-      "preset": { "thisYear": "This year", "lastYear": "Last year", "days90": "Last 90 days", "months12": "Last 12 months" }
+      "preset": {
+        "thisYear": "This year",
+        "lastYear": "Last year",
+        "days90": "Last 90 days",
+        "months12": "Last 12 months"
+      }
     },
     "columns": {
       "title": "Columns",
@@ -354,18 +447,35 @@
           "Positions / Lots / Realized",
           "Holdings, cost lots (FIFO: oldest lot sold first) and realized gain per sale. Buy fees are part of the cost; the THB gain is split into the share-price part and the exchange-rate part."
         ],
-        ["Checks", "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."],
-        ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
+        [
+          "Checks",
+          "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."
+        ],
+        [
+          "Splits",
+          "Splits and ticker changes applied to Positions / Lots / Realized (confirmed by you, or found on the monthly statements). Transactions shows every note as printed, before these: a lot's shares there are fewer than in Lots after a split."
+        ],
+        [
+          "Raw",
+          "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."
+        ],
         [
           "Effective price",
           "Gross ÷ units. The printed price is rounded to 2 places, so it is not used in calculations."
         ],
-        ["Implied FX", "Gross (THB) ÷ gross (USD) of that row."],
-        ["Date", "The document's Effective Date, dd/mm/yyyy (Gregorian)."]
+        [
+          "Implied FX",
+          "Gross (THB) ÷ gross (USD) of that row."
+        ],
+        [
+          "Date",
+          "The document's Effective Date, dd/mm/yyyy (Gregorian)."
+        ]
       ],
       "label": "Export:",
       "excelHint": "Excel exports every row regardless of filters, including uncounted rows (struck through) that this page hides, with a per-file summary, so its count can be higher than CSV",
-      "csvHint": "CSV exports only the rows shown now, with current filters and sort"
+      "csvHint": "CSV exports only the rows shown now, with current filters and sort",
+      "pendingNote": "{{count}} stock(s) still have an unanswered split or reverse-split question, so the gains and cost for them in this file may be wrong. Answer on the Review page in the app, then export again"
     },
     "resize": "Resize column {{column}}",
     "resizeHint": "Drag to resize · double-click to fit",
@@ -836,7 +946,15 @@
     "viewChart": "View as chart",
     "png": "Download as PNG",
     "other": "Other",
-    "weekdays": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+    "weekdays": [
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+      "Fri",
+      "Sat",
+      "Sun"
+    ],
     "filters": {
       "range": "Period",
       "all": "All",
@@ -890,7 +1008,10 @@
       "avgBuy": "avg {{amount}} per buy",
       "top": "largest {{symbol}} {{pct}}",
       "feeShare": "{{pct}} of traded value",
-      "fxLast": "latest rate {{rate}}"
+      "fxLast": "latest rate {{rate}}",
+      "splitNote": "Counted in today's shares after the split of {{symbols}} · the current price comes from your documents or saved prices; it does not affect tax",
+      "heldCompare": "Holdings value (compare with the app)",
+      "divReceived": "Net dividends received"
     },
     "col": {
       "date": "Date",
@@ -1129,7 +1250,7 @@
     },
     "bridge": {
       "title": "From money in to value now",
-      "info": "Waterfall: money bought, minus sale proceeds, plus realized and unrealized profit, gives the value held at the end; then dividends minus withholding. \"Opening/other\" is what was held before the period (or reward shares). Fees ({{fees}}) are already inside cost and proceeds.",
+      "info": "Waterfall: money bought, minus sale proceeds, plus realized and unrealized profit, gives the value held at the end; then dividends minus withholding. \"Opening/other\" is what was held before the period (or reward shares). Fees ({{fees}}) are already inside cost and proceeds. To compare with the Dime app, look at \"Holdings value\" (the market value of the stocks you still hold), not \"Total\": Total also adds dividends and subtracts tax already received, which the app does not count as stock value. Small gaps come from the price date (a stock with no API price uses the statement price or your last trade), the exchange rate, and the app also counting funds, gold and cash.",
       "opening": "Opening/other",
       "bought": "Bought",
       "sold": "Sold",
@@ -1311,6 +1432,30 @@
         "statement": "Statement price as of {{date}}",
         "lastTrade": "Last trade price"
       }
+    },
+    "priceNotice": {
+      "body": "The value of what you still hold and the unrealized gain can differ from your broker app, because they use the price of that date, not today's. Realized gains and tax are not affected. To make them match, connect a price API on the",
+      "link": "Network (experimental) page"
+    },
+    "splitBanner": "{{count}} stock(s) need a split or reverse-split answer. Gains and cost may be wrong until you answer",
+    "splitBannerLink": "Answer on the Review page",
+    "splitDialog": {
+      "title": "Confirm splits and reverse splits",
+      "body": "{{count}} stock(s) are unanswered, or an earlier answer needs to be given again after the update. Gains and cost may be wrong until you answer",
+      "go": "Answer on the Review page",
+      "later": "Later"
+    },
+    "massiveDialog": {
+      "title": "Splits from Massive are now in use",
+      "body": "{{count}} split(s) were saved automatically from real Massive data, and your cost and gains were recalculated. Check or edit them on the Review page, in the box \"All splits the app uses\".",
+      "go": "Check on the Review page",
+      "ok": "Got it"
+    },
+    "massiveError": {
+      "KEY": "Massive refused the API key.",
+      "LIMIT": "Massive's quota is used up for now, The app will try again later.",
+      "UNAVAILABLE": "Your Massive plan does not include split data.",
+      "link": "Settings"
     }
   },
   "vault": {
@@ -1793,9 +1938,32 @@
       "form": "PND 90"
     },
     "xlsx": {
-      "txSheets": ["Transactions", "Documents", "Positions", "Lots", "Realized", "Checks", "Raw", "README"],
-      "txCols": ["Date", "Type", "Symbol", "Market (MIC)", "Units", "Avg price", "Currency", "Value", "Value (THB)"],
-      "salesSheets": ["Yearly summary", "Sales", "Cost lots"],
+      "txSheets": [
+        "Transactions",
+        "Documents",
+        "Positions",
+        "Lots",
+        "Realized",
+        "Checks",
+        "Raw",
+        "README"
+      ],
+      "txCols": [
+        "Date",
+        "Type",
+        "Symbol",
+        "Market (MIC)",
+        "Units",
+        "Avg price",
+        "Currency",
+        "Value",
+        "Value (THB)"
+      ],
+      "salesSheets": [
+        "Yearly summary",
+        "Sales",
+        "Cost lots"
+      ],
       "salesCols": [
         "Sold on",
         "Symbol",

@@ -3,14 +3,21 @@ import { ask, useDataVersion } from '@/features/dashboard/dashboardClient';
 
 const RECOUNT_MS = 1500;
 
+export interface DecideCounts {
+  /** Review items that need a decision. */
+  decide: number;
+  /** Split questions still unanswered (the cards on the import screen and the Review page). */
+  splits: number;
+}
+
 /**
- * Just the "needs a decision" count, for the nav badge and banners (spec §10.3.7). Building the Review list reads
- * every document, so it runs in the dashboard worker (never on the main thread), triggered by a cheap live
- * signature, at most once per 1.5 s (the last change is always counted).
+ * The "needs a decision" counts, for the nav badge and banners (spec §10.3.7). Building the Review list reads every
+ * document, so it runs in the dashboard worker (never on the main thread), triggered by a cheap live signature, at
+ * most once per 1.5 s (the last change is always counted).
  */
-export function useDecideCount(): number {
+export function useDecideCounts(): DecideCounts {
   const version = useDataVersion();
-  const [count, setCount] = useState(0);
+  const [counts, setCounts] = useState<DecideCounts>({ decide: 0, splits: 0 });
   const last = useRef(0);
   useEffect(() => {
     if (version === undefined) return;
@@ -21,7 +28,7 @@ export function useDecideCount(): number {
     last.current = due;
     const timer = setTimeout(() => {
       void ask({ type: 'decide', version }).then((r) => {
-        if (!cancelled && r.type === 'decide') setCount(r.count);
+        if (!cancelled && r.type === 'decide') setCounts({ decide: r.count, splits: r.splits });
       });
     }, due - now);
     return () => {
@@ -29,5 +36,11 @@ export function useDecideCount(): number {
       clearTimeout(timer);
     };
   }, [version]);
-  return count;
+  return counts;
+}
+
+/** Everything the Review page has waiting, for the nav badge. */
+export function useDecideCount(): number {
+  const c = useDecideCounts();
+  return c.decide + c.splits;
 }

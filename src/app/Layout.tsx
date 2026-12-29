@@ -24,6 +24,8 @@ import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { UpdatePrompt } from './UpdatePrompt';
 import { RereadDialog } from './RereadDialog';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { autoApplySplits } from '@/features/transactions/trustedSplits';
 import { OfflinePill } from './OfflinePill';
 import { useRouteChrome } from './useRouteChrome';
 import { useDecideCount } from '@/features/review/useDecideCount';
@@ -36,7 +38,7 @@ import { SampleWatermark } from '@/components/SampleWatermark';
 import { GithubMark } from './GithubMark';
 import { SupportBubble } from './SupportBubble';
 import { PerfJobPill } from '@/features/experimental/PerfJobPill';
-import { setDemoActive } from '@/db/dexie';
+import { getRealDb, setDemoActive } from '@/db/dexie';
 import { prefetchRoute, prefetchWhenIdle } from './routeLoaders';
 import { startTour, startTourOnFirstVisit, useTour } from '@/features/tour/tourStore';
 
@@ -75,6 +77,12 @@ export function Layout() {
   // Fetch the main pages' code ahead of time, so the first tap on a tab doesn't wait for the network (phones have no
   // hover, so this matters most there).
   useEffect(() => prefetchWhenIdle(), []);
+  // After an update: splits Massive reports are fetched and applied once, without opening any page.
+  // Waits for the first note when the app was opened empty (notes imported later in the visit).
+  const hasNotes = useLiveQuery(async () => (await getRealDb().transactions.count()) > 0, []);
+  useEffect(() => {
+    if (hasNotes) void autoApplySplits(getRealDb());
+  }, [hasNotes]);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
   const imports = useImportState();

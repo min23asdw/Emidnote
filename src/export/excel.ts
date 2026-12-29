@@ -6,7 +6,7 @@ import { excelDate, HEADER_FILL, HEADER_FONT, MUTED_FONT, num, numFmt, styleHead
 import { addLedgerSheets } from './ledgerSheets';
 import { runLedger } from '@/domain/lots';
 import type { StatementSummary, Transaction } from '@/domain/types';
-import { adjustForCorporateActions } from '@/domain/corporateActions';
+import { adjustForCorporateActions, type CorporateAction } from '@/domain/corporateActions';
 
 /** Everything the workbook needs, as plain data (it is built in the export worker). */
 export interface WorkbookInput {
@@ -24,6 +24,26 @@ export interface WorkbookInput {
    * splits and ticker changes as the Tax page.
    */
   corporate?: { statements: StatementSummary[]; ignored: string[] };
+  /**
+   * Split questions the user has not answered yet: the gains for these stocks may be wrong. Listed on a first sheet
+   * so it cannot be missed; `note` is the sentence to put above the rows, in the user's language.
+   */
+  pendingSplits?: { note: string; rows: { symbol: string; date: string; kind: 'SPLIT' | 'REVERSE' }[] };
+}
+
+function addPendingSheet(wb: ExcelJS.Workbook, p: NonNullable<WorkbookInput['pendingSplits']>): void {
+  const ws = wb.addWorksheet('Pending');
+  ws.columns = [
+    { header: 'symbol', key: 'symbol', width: 12 },
+    { header: 'date', key: 'date', width: 12 },
+    { header: 'kind', key: 'kind', width: 10 },
+    { header: p.note, key: 'note', width: 90 },
+  ];
+  for (const r of p.rows)
+    ws.addRow({ symbol: r.symbol, date: r.date, kind: r.kind === 'SPLIT' ? 'split?' : 'reverse split?' });
+  ws.getRow(1).font = { bold: true, color: { argb: HEADER_FONT } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL } };
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
 }
 
 function txCell(r: TxRow, c: TxColumn): ExcelJS.CellValue {
@@ -112,6 +132,39 @@ function addRaw(wb: ExcelJS.Workbook, input: WorkbookInput): void {
   styleHeader(ws, RAW_KEYS.length);
 }
 
+/**
+ * The splits and ticker changes behind Positions / Lots / Realized. Transactions shows each note as printed, so
+ * without this sheet a lot's share count there would not match the same lot in Lots.
+ */
+function addSplitsSheet(wb: ExcelJS.Workbook, actions: readonly CorporateAction[]): void {
+  if (!actions.length) return;
+  const ws = wb.addWorksheet('Splits');
+  ws.columns = [
+    { header: 'symbol', key: 'symbol', width: 12 },
+    { header: 'newSymbol', key: 'newSymbol', width: 12 },
+    { header: 'date', key: 'date', width: 12 },
+    { header: 'oldShares', key: 'from', width: 10 },
+    { header: 'newShares', key: 'to', width: 10 },
+    { header: 'source', key: 'source', width: 22 },
+    { header: 'dateUncertain', key: 'uncertain', width: 14 },
+  ];
+  for (const a of actions) {
+    ws.addRow({
+      symbol: a.symbol,
+      newSymbol: a.newSymbol ?? '',
+      date: a.date,
+      from: a.split?.from ?? 1,
+      to: a.split?.to ?? 1,
+      // The user's own answers are written as ANSWER|… and REVERSE|…; the rest come from the monthly statements.
+      source: /^(ANSWER|REVERSE)\|/.test(a.id) ? 'confirmed by you' : 'monthly statements',
+      uncertain: a.uncertain ? 'yes' : '',
+    });
+  }
+  ws.getRow(1).font = { bold: true, color: { argb: HEADER_FONT } };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: HEADER_FILL } };
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+}
+
 function addReadme(wb: ExcelJS.Workbook, input: WorkbookInput): void {
   const ws = wb.addWorksheet('README');
   ws.columns = [
@@ -132,19 +185,16 @@ export async function buildWorkbook(input: WorkbookInput): Promise<ArrayBuffer> 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'EmidNote';
   wb.created = new Date(input.exportedAt);
+  if (input.pendingSplits?.rows.length) addPendingSheet(wb, input.pendingSplits);
   addTransactions(wb, input);
   addDocuments(wb, input);
-  if (input.transactions)
-    addLedgerSheets(
-      wb,
-      runLedger({
-        ...(input.corporate
-          ? adjustForCorporateActions(input.corporate.statements, input.transactions, new Set(input.corporate.ignored))
-          : { transactions: input.transactions }),
-        method: 'FIFO',
-      }),
-      input.labels,
-    );
+  if (input.transactions) {
+    const adjusted = input.corporate
+      ? adjustForCorporateActions(input.corporate.statements, input.transactions, new Set(input.corporate.ignored))
+      : { transactions: input.transactions, actions: [] };
+    addLedgerSheets(wb, runLedger({ ...adjusted, method: 'FIFO' }), input.labels);
+    addSplitsSheet(wb, adjusted.actions);
+  }
   addRaw(wb, input);
   addReadme(wb, input);
   return workbookBuffer(wb);

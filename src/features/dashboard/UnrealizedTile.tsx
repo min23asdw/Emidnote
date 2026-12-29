@@ -14,6 +14,8 @@ interface UnrealizedTileProps {
   signedPct: (v: number) => string;
   tone: (v: number) => string;
   className: string;
+  /** Held tickers a split changed (see `PnlModel.splitHeld`). */
+  splitHeld?: readonly string[];
 }
 
 interface GainListProps {
@@ -83,6 +85,13 @@ export function UnrealizedTile(p: UnrealizedTileProps) {
           <UpDownBar up={d.up} down={d.down} />
           <GainList title={t('dash.kpi.topUp')} rows={d.gainers} testId="kpi-unrealized-up" fmt={p} />
           <GainList title={t('dash.kpi.topDown')} rows={d.losers} testId="kpi-unrealized-down" fmt={p} />
+        </dd>
+      )}
+      {!!p.splitHeld?.length && (
+        <dd className="mt-1.5 text-[10px] leading-snug text-muted-foreground" data-testid="kpi-unrealized-split-note">
+          {t('dash.kpi.splitNote', {
+            symbols: p.splitHeld.slice(0, 4).join(', ') + (p.splitHeld.length > 4 ? '…' : ''),
+          })}
         </dd>
       )}
     </div>

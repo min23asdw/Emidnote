@@ -38,6 +38,6 @@ export type DashFromWorker =
       /** Where the time went, for the performance test. */
       ms: { read: number; build: number };
     }
-  | { type: 'decide'; id: number; count: number }
+  | { type: 'decide'; id: number; count: number; splits: number }
   | { type: 'perf'; id: number; trades: PerfTrade[]; splits: PerfSplit[] }
   | { type: 'error'; id: number; message: string };

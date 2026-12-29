@@ -5,6 +5,9 @@ import type { Page } from '@playwright/test';
  * rows like real ones do, ~87 tickers over two years — the owner's real shape), CPU-profile summaries and long tasks.
  */
 export async function seed(page: Page, rows: number): Promise<void> {
+  // The seeded tickers have unanswered split questions, so the Dashboard would open the "confirm splits" dialog over
+  // the page and block every click behind it. These runs measure speed, not that dialog: choose "Later" for this visit.
+  await page.evaluate(() => sessionStorage.setItem('emidnote.split.later', '1'));
   await page.evaluate(async (n) => {
     const db = await new Promise<IDBDatabase>((res, rej) => {
       const r = indexedDB.open('emidnote');

@@ -3,16 +3,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   answerId,
   reverseAnswerId,
+  splitDayRange,
+  splitFit,
   applyCorporateActions,
   detectCorporateActions,
   splitQuestions,
 } from '@/domain/corporateActions';
 import { runLedger } from '@/domain/lots';
+import { unrealized } from '@/domain/pnl';
 import { buildTaxModel } from '@/domain/tax/model';
 import { DEFAULT_TAX_SETTINGS } from '@/domain/tax/types';
 import { openDb, type EmidDB } from '@/db/dexie';
 import { readTaxSettings, updateTaxSettings } from '@/features/tax/taxStore';
 import { buildWorkbook } from '@/export/excel';
+import { pendingSplitQuestions } from '@/features/import/pendingSplits';
 import { tx } from './domain.helpers';
 
 /**
@@ -200,27 +204,306 @@ describe('answers next to what the statements already show', () => {
   });
 });
 
-describe('the ratio the next statement allows', () => {
+describe('the day the split took effect', () => {
+  // FAKES: 10 bought, a 3-for-1 split on 2025-03-10, 4 bought after it, then all 34 sold (30 + 4).
   const t = (id: string, date: string, type: 'BUY' | 'SEL', units: string) =>
-    tx({ id, date, type, symbol: 'FAKEW', units, gross: ['100', '3300'] });
-  const trades = [t('w1', '2025-01-10', 'BUY', '2'), t('w2', '2025-02-12', 'SEL', '3')];
-  const st = (shares: string) => ({ asOf: '2025-02-28', holdings: [{ symbol: 'FAKEW', shares, avgCostUSD: '1' }] });
+    tx({ id, date, type, symbol: 'FAKES', units, gross: ['100', '3300'] });
+  const trades = [
+    t('s1', '2025-01-10', 'BUY', '10'),
+    t('s2', '2025-04-02', 'BUY', '4'),
+    t('s3', '2025-05-20', 'SEL', '34'),
+  ];
+  const gainWith = (ignored: string[]) => {
+    const ledger = runLedger({
+      ...applyCorporateActions(trades, detectCorporateActions([], trades, new Set(ignored))),
+      method: 'FIFO',
+    });
+    return { ledger, held: ledger.positions.filter((p) => p.symbol === 'FAKES') };
+  };
 
-  it('is the one ratio that leaves the statement count (bought 2, sold 3, 1 left: 2 became 4, not 3)', () => {
-    // 2 * n - 3 = 1 -> n = 2
-    expect(splitQuestions([st('1')], trades)[0]?.expectedTo).toBe(2);
+  it('asks for the day only when there is more than one trade day before the sale', () => {
+    const q = splitQuestions([], trades)[0]!;
+    expect(splitDayRange(q)).toEqual({ min: '2025-01-10', max: '2025-05-20' });
+    const single = [t('a', '2025-01-10', 'BUY', '1'), t('b', '2025-02-12', 'SEL', '4')];
+    expect(splitDayRange(splitQuestions([], single)[0]!)).toBeNull();
   });
-  it('is not enforced without a statement, or when the sum is not a whole ratio', () => {
-    expect(splitQuestions([], trades)[0]?.expectedTo).toBeUndefined();
-    expect(splitQuestions([st('1.5')], trades)[0]?.expectedTo).toBeUndefined();
+
+  it('a purchase made after the split is not multiplied: 3 from the real day sells everything, nothing is left', () => {
+    const { ledger, held } = gainWith([answerId('FAKES', '2025-05-20', 3, '2025-03-10')]);
+    expect(ledger.unmatched).toEqual([]);
+    expect(held).toEqual([]);
   });
-  it('counts two sales on the sale day once', () => {
-    const two = [
-      t('w1', '2025-01-10', 'BUY', '2'),
-      t('w2', '2025-02-12', 'SEL', '3'),
-      t('w3', '2025-02-12', 'SEL', '3'),
+
+  it('dated at the sale day, as before, it multiplies the later purchase too and leaves shares that were never held', () => {
+    const { held } = gainWith([answerId('FAKES', '2025-05-20', 3)]);
+    expect(held.map((p) => p.units)).toEqual(['8']);
+  });
+
+  it('the card check sees it: the wrong day over-counts, the right day matches the sale exactly', () => {
+    const q = splitQuestions([], trades)[0]!;
+    expect(splitFit(q, 3, '2025-05-20')).toMatchObject({ before: '42', enough: true });
+    expect(splitFit(q, 3, '2025-03-10')).toMatchObject({ before: '34', enough: true });
+    expect(splitFit(q, 2, '2025-03-10')).toMatchObject({ before: '24', enough: false });
+  });
+
+  it('with a statement after the sale, the ratio is fixed by the day (and the day by the ratio)', () => {
+    const st = { asOf: '2025-05-31', holdings: [{ symbol: 'FAKEX', shares: '1', avgCostUSD: '1' }] };
+    const q = splitQuestions([st], trades)[0]!;
+    // nothing of FAKES is on the statement: 34 shares have to be sold exactly, so 3 from the right day and no other
+    expect(splitFit(q, 3, '2025-03-10')?.expectedTo).toBe(3);
+    expect(splitFit(q, 3, '2025-05-20')?.expectedTo).toBeUndefined();
+  });
+
+  it('an old-style answer (no day) still reads as the sale day', () => {
+    expect(answerId('FAKES', '2025-05-20', 3)).toBe('ANSWER|FAKES|2025-05-20|3');
+    expect(answerId('FAKES', '2025-05-20', 3, '2025-03-10')).toBe('ANSWER|FAKES|2025-05-20|3|2025-03-10');
+  });
+});
+
+/**
+ * The invariant that would have caught the "everything is multiplied" bug: for every ratio and every day the user can
+ * pick, what the card previews (`splitFit`) must equal what the ledger really ends up holding. A preview that
+ * disagrees with the ledger lets a wrong answer through with a green hint.
+ */
+describe('the card preview agrees with the ledger for every ratio and day', () => {
+  const cases: { pre: number[]; post: number[]; sell: number }[] = [
+    { pre: [10], post: [4], sell: 34 },
+    { pre: [10], post: [4, 3], sell: 36 },
+    { pre: [5, 5], post: [4], sell: 34 },
+    { pre: [10], post: [], sell: 25 },
+    { pre: [2], post: [6], sell: 12 },
+  ];
+  const ratios = [2, 3, 4, 6];
+  const t = (id: string, date: string, type: 'BUY' | 'SEL', units: number) =>
+    tx({ id, date, type, symbol: 'FAKEP', units: String(units), gross: ['100', '3300'] });
+
+  for (const c of cases) {
+    it(`pre ${c.pre.join('+')}, post ${c.post.join('+')}, sell ${c.sell}`, () => {
+      const trades = [
+        ...c.pre.map((u, i) => t(`p${i}`, `2025-01-${10 + i}`, 'BUY', u)),
+        ...c.post.map((u, i) => t(`q${i}`, `2025-04-${10 + i}`, 'BUY', u)),
+        t('z', '2025-06-20', 'SEL', c.sell),
+      ];
+      const q = splitQuestions([], trades)[0];
+      if (!q) return; // no oversell on the raw notes, nothing is asked
+      const days = [...new Set([...trades.map((x) => x.tradeDate)])].filter((d) => d <= q.sellDate);
+      for (const to of ratios) {
+        for (const day of days) {
+          const fit = splitFit(q, to, day);
+          const ledger = runLedger({
+            ...applyCorporateActions(
+              trades,
+              detectCorporateActions([], trades, new Set([answerId('FAKEP', q.sellDate, to, day)])),
+            ),
+            method: 'FIFO',
+          });
+          const left = ledger.positions.filter((p) => p.symbol === 'FAKEP').reduce((s, p) => s + Number(p.units), 0);
+          const oversold = ledger.unmatched.reduce((s, u) => s + Number(u.units), 0);
+          const before = fit ? Number(fit.before) : null;
+          if (before !== null && fit!.enough) {
+            expect(oversold).toBeCloseTo(0, 6);
+            expect(left).toBeCloseTo(before - Number(q.sold), 6);
+          } else if (before !== null) {
+            expect(oversold).toBeCloseTo(Number(q.sold) - before, 6);
+          }
+        }
+      }
+    });
+  }
+});
+
+describe('answers saved before the split day existed', () => {
+  const t = (id: string, date: string, type: 'BUY' | 'SEL', units: string) =>
+    tx({ id, date, type, symbol: 'FAKEL', units, gross: ['100', '3300'] });
+  const trades = [
+    t('l1', '2025-01-10', 'BUY', '10'),
+    t('l2', '2025-04-02', 'BUY', '4'),
+    t('l3', '2025-05-20', 'SEL', '34'),
+  ];
+  const old = 'ANSWER|FAKEL|2025-05-20|3';
+
+  it('is asked again, and stays applied until the user answers', () => {
+    const q = splitQuestions([], trades, new Set([old]));
+    expect(q).toHaveLength(1);
+    expect(q[0]).toMatchObject({ symbol: 'FAKEL', redo: old });
+    const ledger = runLedger({
+      ...applyCorporateActions(trades, detectCorporateActions([], trades, new Set([old]))),
+      method: 'FIFO',
+    });
+    expect(ledger.unmatched).toEqual([]);
+  });
+
+  it('is not asked again once nothing can be mixed up (one trade day) or once it carries a day', () => {
+    const one = [t('a', '2025-01-10', 'BUY', '10'), t('b', '2025-02-20', 'SEL', '30')];
+    expect(splitQuestions([], one, new Set(['ANSWER|FAKEL|2025-02-20|3']))).toEqual([]);
+    expect(splitQuestions([], trades, new Set([answerId('FAKEL', '2025-05-20', 3, '2025-03-10')]))).toEqual([]);
+  });
+});
+
+describe('the Excel file after a dated answer', () => {
+  it('Lots, Realized and Positions use the split on its day; a Splits sheet says what was applied', async () => {
+    const trades = [
+      tx({ id: 'b1', date: '2025-01-10', type: 'BUY', symbol: 'FAKEX', units: '10', gross: ['840', '27720'] }),
+      tx({ id: 'b2', date: '2025-04-02', type: 'BUY', symbol: 'FAKEX', units: '4', gross: ['110', '3630'] }),
+      tx({ id: 's1', date: '2025-05-20', type: 'SEL', symbol: 'FAKEX', units: '5', gross: ['145', '4785'] }),
     ];
-    // 2 * n - 6 = 2 -> n = 4
-    expect(splitQuestions([st('2')], two)[0]?.expectedTo).toBe(4);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      await buildWorkbook({
+        rows: [],
+        docs: [],
+        labels: {},
+        readme: [],
+        exportedAt: '2026-10-04T00:00:00.000Z',
+        transactions: trades,
+        corporate: { statements: [], ignored: [answerId('FAKEX', '2025-05-20', 3, '2025-03-10')] },
+      }),
+    );
+    // Lot 1: 10 bought -> 30 after the split, 5 sold (cost 5 x 28 = 140, gain 5); lot 2: the 4 bought after the split.
+    const lots = wb.getWorksheet('Lots')!;
+    expect([lots.getCell('E2').value, lots.getCell('F2').value, lots.getCell('E3').value]).toEqual([30, 25, 4]);
+    expect(Number(wb.getWorksheet('Realized')!.getCell('H2').value)).toBeCloseTo(5, 6);
+    expect(wb.getWorksheet('Positions')!.getCell('D2').value).toBe(29);
+    const splits = wb.getWorksheet('Splits')!;
+    expect([
+      splits.getCell('A2').value,
+      splits.getCell('C2').value,
+      splits.getCell('D2').value,
+      splits.getCell('E2').value,
+    ]).toEqual(['FAKEX', '2025-03-10', 1, 3]);
+    expect(splits.getCell('F2').value).toBe('confirmed by you');
+  });
+
+  it('no Splits sheet when nothing was applied', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      await buildWorkbook({
+        rows: [],
+        docs: [],
+        labels: {},
+        readme: [],
+        exportedAt: '2026-10-04T00:00:00.000Z',
+        transactions: [
+          tx({ id: 'x', date: '2025-01-10', type: 'BUY', symbol: 'FAKEN', units: '1', gross: ['1', '33'] }),
+        ],
+        corporate: { statements: [], ignored: [] },
+      }),
+    );
+    expect(wb.getWorksheet('Splits')).toBeUndefined();
+  });
+});
+
+describe('unrealized value after a split: prices quoted before it are in old shares', () => {
+  // FAKEU: 10 bought for 840 (84 each), a 3-for-1 split on 2025-03-10: 30 shares worth 28 each.
+  const bought = [
+    tx({ id: 'u1', date: '2025-01-10', type: 'BUY', symbol: 'FAKEU', units: '10', gross: ['840', '27720'] }),
+  ];
+  const ledger = runLedger({
+    transactions: bought,
+    method: 'FIFO',
+    splits: [{ market: 'OFFSHORE', symbol: 'FAKEU', date: '2025-03-10', ratio: '3' }],
+  });
+  const pos = ledger.positions[0]!;
+
+  it('the last own price follows the shares', () => {
+    expect(pos.units).toBe('30');
+    expect(Number(pos.lastPrice)).toBeCloseTo(28, 6);
+    expect(Number(unrealized(ledger.positions, {}, ledger.splits)[0]!.unrealizedCcy)).toBeCloseTo(0, 6);
+  });
+
+  it('a statement price from before the split is divided by the ratio, one from after it is not', () => {
+    const before = unrealized(
+      ledger.positions,
+      { statement: { FAKEU: { price: '90', asOf: '2025-02-28' } } },
+      ledger.splits,
+    )[0]!;
+    expect(Number(before.price)).toBeCloseTo(30, 6);
+    expect(Number(before.marketValueCcy)).toBeCloseTo(900, 6);
+    const after = unrealized(
+      ledger.positions,
+      { statement: { FAKEU: { price: '31', asOf: '2025-03-31' } } },
+      ledger.splits,
+    )[0]!;
+    expect(Number(after.price)).toBe(31);
+    expect(Number(after.marketValueCcy)).toBeCloseTo(930, 6);
+  });
+
+  it('a market close on the split day itself is already in new shares; the Friday before is not', () => {
+    const run = (asOf: string, price: string) =>
+      Number(unrealized(ledger.positions, { market: { FAKEU: { price, asOf } } }, ledger.splits)[0]!.price);
+    expect(run('2025-03-07', '87')).toBeCloseTo(29, 6);
+    expect(run('2025-03-10', '29')).toBeCloseTo(29, 6);
+  });
+
+  it('without the splits the old behaviour is unchanged (callers that pass none)', () => {
+    expect(
+      Number(unrealized(ledger.positions, { statement: { FAKEU: { price: '90', asOf: '2025-02-28' } } })[0]!.price),
+    ).toBe(90);
+  });
+});
+
+describe('a split day that equals the sale day is still a dated answer', () => {
+  const t = (id: string, date: string, type: 'BUY' | 'SEL', units: string) =>
+    tx({ id, date, type, symbol: 'FAKED', units, gross: ['100', '3300'] });
+  const trades = [
+    t('d1', '2025-01-10', 'BUY', '10'),
+    t('d2', '2025-02-01', 'BUY', '5'),
+    t('d3', '2025-05-20', 'SEL', '45'),
+  ];
+  it('is written with its day, so it is not mistaken for an old answer and asked again', () => {
+    const id = answerId('FAKED', '2025-05-20', 3, '2025-05-20');
+    expect(id).toBe('ANSWER|FAKED|2025-05-20|3|2025-05-20');
+    expect(splitQuestions([], trades, new Set([id]))).toEqual([]);
+  });
+});
+
+describe('what the nav badge, the Dashboard banner and the Excel export count', () => {
+  const t = (id: string, date: string, type: 'BUY' | 'SEL', units: string) =>
+    tx({ id, date, type, symbol: 'FAKEN', units, gross: ['100', '3300'] });
+  const trades = [
+    t('n1', '2025-01-10', 'BUY', '10'),
+    t('n2', '2025-04-02', 'BUY', '5'),
+    t('n3', '2025-05-20', 'SEL', '45'),
+  ];
+
+  it('an open question counts, and stops counting once it is answered with a split day', () => {
+    expect(pendingSplitQuestions([], trades, [])).toHaveLength(1);
+    expect(pendingSplitQuestions([], trades, [answerId('FAKEN', '2025-05-20', 3, '2025-03-10')])).toHaveLength(0);
+  });
+
+  it('an answer saved by an older build (no split day, several purchase days) counts again', () => {
+    expect(pendingSplitQuestions([], trades, ['ANSWER|FAKEN|2025-05-20|3'])).toHaveLength(1);
+  });
+
+  it('a manually excluded or Thai trade is not counted', () => {
+    const th = { ...t('n4', '2025-01-10', 'BUY', '1'), market: 'TH' as const };
+    expect(pendingSplitQuestions([], [th], [])).toHaveLength(0);
+  });
+
+  it('the Excel file lists the open questions on a first sheet, and has none when nothing is open', async () => {
+    const make = async (pendingSplits?: {
+      note: string;
+      rows: { symbol: string; date: string; kind: 'SPLIT' | 'REVERSE' }[];
+    }) => {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(
+        await buildWorkbook({
+          rows: [],
+          docs: [],
+          labels: {},
+          readme: [],
+          exportedAt: '2026-10-04T00:00:00.000Z',
+          transactions: trades,
+          corporate: { statements: [], ignored: [] },
+          ...(pendingSplits ? { pendingSplits } : {}),
+        }),
+      );
+      return wb;
+    };
+    const wb = await make({ note: 'unanswered', rows: [{ symbol: 'FAKEN', date: '2025-05-20', kind: 'SPLIT' }] });
+    expect(wb.worksheets[0]!.name).toBe('Pending');
+    expect(wb.getWorksheet('Pending')!.getCell('A2').value).toBe('FAKEN');
+    expect(wb.getWorksheet('Pending')!.getCell('D1').value).toBe('unanswered');
+    expect((await make()).getWorksheet('Pending')).toBeUndefined();
   });
 });
