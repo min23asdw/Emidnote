@@ -63,6 +63,9 @@ export default defineConfig({
       workbox: {
         // Precache everything, workers and fonts included, so the app runs offline (spec §2 PWA row).
         globPatterns: ['**/*.{js,mjs,css,html,png,svg,webp,woff2,woff,json}'],
+        // One-off: lets a new worker take over at once and reload pages stuck on an old release (public/sw-rescue.js).
+        importScripts: ['/sw-rescue.js'],
+        globIgnores: ['sw-rescue.js'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         // Cloudflare Pages answers /index.html with a 308 to /, and Workbox refuses a redirected response, which
         // failed the whole install. Precache the page as / instead, which every host serves directly.

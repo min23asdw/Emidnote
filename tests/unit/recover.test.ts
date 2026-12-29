@@ -124,3 +124,45 @@ describe('recover.js wiring', () => {
     expect(SCRIPT).toContain("'emidnote.recover'");
   });
 });
+
+describe('sw-rescue.js (pages already stuck on the boot screen)', () => {
+  const rescue = readFileSync('public/sw-rescue.js', 'utf8');
+
+  function worker(pages: { url: string; navigate: () => Promise<unknown> }[]) {
+    const listeners = new Map<string, (e: { waitUntil: (p: Promise<unknown>) => void }) => void>();
+    const self = {
+      addEventListener: (t: string, fn: (e: { waitUntil: (p: Promise<unknown>) => void }) => void) => listeners.set(t, fn),
+      skipWaiting: vi.fn(),
+      clients: { claim: vi.fn(() => Promise.resolve()), matchAll: vi.fn(() => Promise.resolve(pages)) },
+    };
+    new Function('self', rescue)(self);
+    return { self, listeners };
+  }
+
+  it('takes over at once instead of waiting for an "Update" click the stuck page cannot show', () => {
+    const w = worker([]);
+    w.listeners.get('install')!({ waitUntil: () => undefined });
+    expect(w.self.skipWaiting).toHaveBeenCalled();
+  });
+
+  it('claims the open pages and reloads each one, and one that refuses does not stop the others', async () => {
+    const ok = vi.fn(() => Promise.resolve());
+    const bad = vi.fn(() => Promise.reject(new Error('gone')));
+    const w = worker([
+      { url: 'https://emidnote.app/', navigate: bad },
+      { url: 'https://emidnote.app/review', navigate: ok },
+    ]);
+    let done: Promise<unknown> = Promise.resolve();
+    w.listeners.get('activate')!({ waitUntil: (p) => (done = p) });
+    await done;
+    expect(w.self.clients.claim).toHaveBeenCalled();
+    expect(bad).toHaveBeenCalled();
+    expect(ok).toHaveBeenCalled();
+  });
+
+  it('is wired into the generated service worker, and is not itself precached', () => {
+    const cfg = readFileSync('vite.config.ts', 'utf8');
+    expect(cfg).toContain("importScripts: ['/sw-rescue.js']");
+    expect(cfg).toContain("globIgnores: ['sw-rescue.js']");
+  });
+});
