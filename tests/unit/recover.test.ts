@@ -128,11 +128,12 @@ describe('recover.js wiring', () => {
 describe('sw-rescue.js (pages already stuck on the boot screen)', () => {
   const rescue = readFileSync('public/sw-rescue.js', 'utf8');
 
-  function worker(pages: { url: string; navigate: () => Promise<unknown> }[]) {
+  function worker(pages: { url: string; navigate: () => Promise<unknown> }[], hadOlderWorker = true) {
     const listeners = new Map<string, (e: { waitUntil: (p: Promise<unknown>) => void }) => void>();
     const self = {
       addEventListener: (t: string, fn: (e: { waitUntil: (p: Promise<unknown>) => void }) => void) => listeners.set(t, fn),
       skipWaiting: vi.fn(),
+      registration: { active: hadOlderWorker ? {} : null },
       clients: { claim: vi.fn(() => Promise.resolve()), matchAll: vi.fn(() => Promise.resolve(pages)) },
     };
     new Function('self', rescue)(self);
@@ -152,12 +153,24 @@ describe('sw-rescue.js (pages already stuck on the boot screen)', () => {
       { url: 'https://emidnote.app/', navigate: bad },
       { url: 'https://emidnote.app/review', navigate: ok },
     ]);
+    w.listeners.get('install')!({ waitUntil: () => undefined });
     let done: Promise<unknown> = Promise.resolve();
     w.listeners.get('activate')!({ waitUntil: (p) => (done = p) });
     await done;
     expect(w.self.clients.claim).toHaveBeenCalled();
     expect(bad).toHaveBeenCalled();
     expect(ok).toHaveBeenCalled();
+  });
+
+  it('does not reload anyone on a first visit (no older worker: nothing can be stuck)', async () => {
+    const nav = vi.fn(() => Promise.resolve());
+    const w = worker([{ url: 'https://emidnote.app/', navigate: nav }], false);
+    w.listeners.get('install')!({ waitUntil: () => undefined });
+    let done: Promise<unknown> = Promise.resolve();
+    w.listeners.get('activate')!({ waitUntil: (p) => (done = p) });
+    await done;
+    expect(w.self.clients.claim).toHaveBeenCalled();
+    expect(nav).not.toHaveBeenCalled();
   });
 
   it('is wired into the generated service worker, and is not itself precached', () => {
