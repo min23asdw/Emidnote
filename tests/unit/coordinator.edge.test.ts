@@ -500,3 +500,68 @@ describe('claims on a hash and open prompts', () => {
     expect(s).toMatchObject({ skipped: 1 });
   });
 });
+
+describe('ImportCoordinator: the PDF reader cannot load (ENGINE)', () => {
+  /** A worker whose reader fails to load `fails` times in a row, then works. */
+  class EngineW extends W {
+    static failsLeft = 0;
+    override postMessage(msg: ToWorker): void {
+      if (msg.type === 'PARSE' && EngineW.failsLeft > 0) {
+        EngineW.failsLeft--;
+        const jobId = msg.jobId;
+        queueMicrotask(() =>
+          this.onmessage?.({ data: { type: 'FAIL', jobId, code: 'ENGINE', error: 'TypeError' } } as MessageEvent<FromWorker>),
+        );
+        return;
+      }
+      super.postMessage(msg);
+    }
+  }
+  function run(fails: number) {
+    EngineW.failsLeft = fails;
+    const workers: EngineW[] = [];
+    const failed: string[] = [];
+    const parsed: string[] = [];
+    let engineFailed = 0;
+    const coordinator = new ImportCoordinator({
+      createWorker: () => {
+        const w = new EngineW();
+        workers.push(w);
+        return w;
+      },
+      poolSize: 1,
+      isKnownId: () => false,
+      askPassword: async () => null,
+      onParsed: async (f) => {
+        parsed.push(f.sha256);
+        return 'ok';
+      },
+      onFailed: async (i) => {
+        failed.push(i.key);
+      },
+      onEngineFailed: () => {
+        engineFailed++;
+      },
+    });
+    return { coordinator, workers, failed, parsed, engineFailed: () => engineFailed };
+  }
+
+  it('retries the file once on a fresh worker, and reports nothing when that works', async () => {
+    const r = run(1);
+    const summary = await r.coordinator.run([item('a')]);
+    expect(r.parsed).toEqual(['a']);
+    expect(summary.ok).toBe(1);
+    expect(r.workers.length).toBe(2);
+    expect(r.failed).toEqual([]);
+    expect(r.engineFailed()).toBe(0);
+  });
+
+  it('never stores the files as unreadable, and asks for a heal once, when the reader stays broken', async () => {
+    const r = run(100);
+    const summary = await r.coordinator.run([item('a'), item('b'), item('c')]);
+    expect(summary.failed).toBe(3);
+    expect(r.failed).toEqual([]);
+    expect(r.parsed).toEqual([]);
+    expect(r.engineFailed()).toBe(1);
+  });
+});
