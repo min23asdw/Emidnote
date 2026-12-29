@@ -12,6 +12,10 @@
 
 <br />
 
+**🌐 [EmidNote.app](https://emidnote.app/)** — ใช้งาน บนเบราว์เซอร์
+
+<br />
+
 <img src="docs/images/dashboard-light.png" alt="หน้าภาพรวมของ EmidNote ด้วยข้อมูลตัวอย่าง" width="900" />
 
 <sub>ภาพทั้งหมดในหน้านี้ใช้ข้อมูลตัวอย่างที่แอปสร้างขึ้นเอง ไม่ใช่พอร์ตของใคร</sub>
