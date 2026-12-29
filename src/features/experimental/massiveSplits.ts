@@ -2,7 +2,12 @@ import { z } from 'zod';
 import type { ISODate, Transaction } from '@/domain/types';
 import { splitId, type StockSplit } from '@/domain/stockSplits';
 import type { EmidDB } from '@/db/dexie';
-import { readFetchedSplits, writeFetchedSplits } from '@/features/transactions/splitStore';
+import {
+  clearFetchError,
+  readFetchedSplits,
+  writeFetchedSplits,
+  writeFetchError,
+} from '@/features/transactions/splitStore';
 import { applyTrustedSplits, readStatementSymbols } from '@/features/transactions/trustedSplits';
 import { BulkError, MASSIVE_ORIGIN, massiveSlot, newYorkDate, readMassiveKey } from './massive';
 import { readConsent } from './twelveData';
@@ -39,6 +44,9 @@ const pageSchema = z.object({
   next_url: z.string().optional(),
 });
 
+/** BRK.B, BRK-B and BRK/B are one stock: compare without punctuation, keep the user's own spelling. */
+const tickerKey = (s: string): string => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
 /** Whole-number ratio from Massive's numbers (3-for-2 can come as 1 : 1.5); null when it isn't a split. */
@@ -63,11 +71,14 @@ export function parseSplitsPage(httpStatus: number, body: unknown, symbols: Read
   const ok = pageSchema.safeParse(body);
   if (httpStatus !== 200 || !ok.success) throw new BulkError('BAD_RESPONSE', `HTTP ${httpStatus}`);
   const splits: StockSplit[] = [];
+  const mine = new Map<string, string>();
+  for (const sym of symbols) mine.set(tickerKey(sym), sym);
   for (const r of ok.data.results ?? []) {
-    if (!symbols.has(r.ticker)) continue;
+    const symbol = symbols.has(r.ticker) ? r.ticker : mine.get(tickerKey(r.ticker));
+    if (!symbol) continue;
     const ratio = wholeRatio(r.split_from, r.split_to);
     if (!ratio) continue;
-    const s = { symbol: r.ticker, date: r.execution_date, ...ratio };
+    const s = { symbol, date: r.execution_date, ...ratio };
     splits.push({ ...s, id: splitId(s), source: 'massive' });
   }
   return { splits, next: ok.data.next_url ?? null };
@@ -182,7 +193,14 @@ export async function refreshSplits(
   const wants = splitWants(txs, await readStatementSymbols(db));
   if (!wants) return 'skipped';
   const stored = await readFetchedSplits(db);
-  if (stored?.fetchedOn === deps.todayNY && [...wants.symbols].every((s) => stored.symbols.includes(s))) {
+  const since = sinceOf(wants.first, deps.todayNY);
+  // An older first trade (older notes imported later) needs the earlier splits too: no stored `since` fetches again.
+  if (
+    stored?.fetchedOn === deps.todayNY &&
+    stored.since !== undefined &&
+    stored.since <= since &&
+    [...wants.symbols].every((s) => stored.symbols.includes(s))
+  ) {
     return 'skipped';
   }
   try {
@@ -190,12 +208,22 @@ export async function refreshSplits(
     return 'updated';
   } catch (e) {
     if (signal?.aborted) throw e;
+    // A wrong key or the plan's limit will not fix itself: remember it, so the Dashboard can say so.
+    if (e instanceof BulkError && (e.kind === 'KEY' || e.kind === 'LIMIT' || e.kind === 'UNAVAILABLE')) {
+      await writeFetchError(db, e.kind).catch(() => undefined);
+    }
     return 'failed';
   }
 }
 
 /** The oldest day the free plan reaches back to, from `todayNY`. */
 export const oldestSplitDay = (todayNY: ISODate): ISODate => addDays(todayNY, -MAX_AGE_DAYS);
+
+/** The day to ask from: the first trade, but never before the plan's reach. */
+const sinceOf = (first: ISODate, todayNY: ISODate): ISODate => {
+  const oldest = oldestSplitDay(todayNY);
+  return first > oldest ? first : oldest;
+};
 
 async function storeSplits(
   db: EmidDB,
@@ -204,16 +232,17 @@ async function storeSplits(
   deps: RefreshDeps,
   signal?: AbortSignal,
 ): Promise<StockSplit[]> {
-  const oldest = oldestSplitDay(deps.todayNY);
-  const since = wants.first > oldest ? wants.first : oldest;
+  const since = sinceOf(wants.first, deps.todayNY);
   const splits = await deps.fetch({ apiKey: deps.apiKey.trim(), since, symbols: wants.symbols, signal });
   // Splits older than the plan reaches stay as they were fetched before.
   const kept = (stored?.splits ?? []).filter((s) => s.date < since && wants.symbols.has(s.symbol));
   await writeFetchedSplits(db, {
     fetchedOn: deps.todayNY,
     symbols: [...wants.symbols].sort(),
+    since,
     splits: [...kept, ...splits],
   });
+  await clearFetchError(db);
   // Massive is trusted: what it reports is saved as the user's answers at once, so every page uses it.
   await applyTrustedSplits(db);
   return splits;

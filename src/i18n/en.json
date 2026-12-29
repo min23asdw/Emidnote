@@ -1450,6 +1450,12 @@
       "body": "{{count}} split(s) were saved automatically from real Massive data, and your cost and gains were recalculated. Check or edit them on the Review page, in the box \"All splits the app uses\".",
       "go": "Check on the Review page",
       "ok": "Got it"
+    },
+    "massiveError": {
+      "KEY": "Massive refused the API key.",
+      "LIMIT": "Massive's quota is used up for now, The app will try again later.",
+      "UNAVAILABLE": "Your Massive plan does not include split data.",
+      "link": "Settings"
     }
   },
   "vault": {

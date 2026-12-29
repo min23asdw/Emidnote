@@ -11,6 +11,7 @@ import { fileDate } from '@/export/download';
 import { usePrefs } from '@/app/prefs';
 import { SplitDialog } from './SplitDialog';
 import { MassiveSplitDialog } from './MassiveSplitDialog';
+import { MassiveFetchNotice } from './MassiveFetchNotice';
 import { useDecideCounts } from '@/features/review/useDecideCount';
 import { setPendingFiles } from '@/features/import/pendingFiles';
 import type { DashFilters } from './model';
@@ -206,6 +207,7 @@ export function DashboardPage() {
       )}
       {!sample && <SplitDialog count={toSplit} />}
       {!sample && <MassiveSplitDialog hold={toSplit > 0} />}
+      {!sample && <MassiveFetchNotice />}
       {!sample && toSplit > 0 && (
         <Link
           to="/review"

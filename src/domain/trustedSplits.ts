@@ -1,4 +1,5 @@
 import { answerId, parseAnswers, pinId, ratioKeyOf } from './corporateActions';
+import { OPENS } from './lots';
 import type { StockSplit } from './stockSplits';
 import type { Transaction } from './types';
 
@@ -29,7 +30,7 @@ export function trustedSplitIds(
     const held = transactions.some(
       (t) =>
         t.symbol === sp.symbol &&
-        t.type === 'BUY' &&
+        OPENS.has(t.type) &&
         !t.excludedReason &&
         t.market === 'OFFSHORE' &&
         !t.option &&

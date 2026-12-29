@@ -23,6 +23,24 @@ export async function clearAutoNew(db: EmidDB): Promise<void> {
   await db.kv.delete(AUTO_NEW_KEY);
 }
 
+/** Why the last automatic Massive fetch failed in a way only the user can fix (key refused, plan limit), or absent. */
+export const FETCH_ERROR_KEY = 'stockSplits.fetchError';
+export type FetchError = 'KEY' | 'LIMIT' | 'UNAVAILABLE';
+const FETCH_ERRORS: readonly unknown[] = ['KEY', 'LIMIT', 'UNAVAILABLE'];
+
+export async function readFetchError(db: EmidDB): Promise<FetchError | null> {
+  const v = (await db.kv.get(FETCH_ERROR_KEY))?.value;
+  return FETCH_ERRORS.includes(v) ? (v as FetchError) : null;
+}
+
+export async function writeFetchError(db: EmidDB, kind: FetchError): Promise<void> {
+  await db.kv.put({ key: FETCH_ERROR_KEY, value: kind });
+}
+
+export async function clearFetchError(db: EmidDB): Promise<void> {
+  await db.kv.delete(FETCH_ERROR_KEY);
+}
+
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ratio = z.number().int().min(1).max(100_000);
 
@@ -46,6 +64,8 @@ export interface FetchedSplits {
   fetchedOn: ISODate;
   /** The symbols that fetch looked for; a new one fetches again the same day. */
   symbols: string[];
+  /** The first day that fetch asked for; an earlier first trade (older notes imported later) fetches again. */
+  since?: ISODate;
   splits: StockSplit[];
 }
 
@@ -66,7 +86,12 @@ export async function readFetchedSplits(db: EmidDB): Promise<FetchedSplits | nul
   const v = (await db.kv.get(FETCHED_SPLITS_KEY))?.value as Partial<FetchedSplits> | undefined;
   if (!v || typeof v !== 'object' || typeof v.fetchedOn !== 'string' || !ISO.test(v.fetchedOn)) return null;
   const symbols = Array.isArray(v.symbols) ? v.symbols.filter((s): s is string => typeof s === 'string') : [];
-  return { fetchedOn: v.fetchedOn, symbols, splits: splitsOf(v.splits, 'massive') };
+  return {
+    fetchedOn: v.fetchedOn,
+    symbols,
+    ...(typeof v.since === 'string' && ISO.test(v.since) ? { since: v.since } : {}),
+    splits: splitsOf(v.splits, 'massive'),
+  };
 }
 
 /** Everything to show: the user's entries over the fetched ones. */

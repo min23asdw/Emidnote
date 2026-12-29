@@ -1,8 +1,9 @@
 import { bumpDataRev } from '@/db/dataRev';
-import type { ISODate } from '@/domain/types';
+import type { ISODate, Transaction } from '@/domain/types';
 import type { EmidDB } from '@/db/dexie';
 import { splitsInEffect } from '@/domain/stockSplits';
 import { todayBangkok } from '@/domain/tax/w8ben';
+import { OPENS, CLOSES } from '@/domain/lots';
 import { trustedSplitIds } from '@/domain/trustedSplits';
 import { readTaxSettings, updateTaxSettings } from '@/features/tax/taxStore';
 import { addAutoNew, readAllSplits } from './splitStore';
@@ -30,6 +31,24 @@ export async function readStatementSymbols(db: EmidDB): Promise<Map<string, ISOD
   return out;
 }
 
+/** The stock and the split day an answer id (ANSWER or PIN) is about. */
+function idStockDay(id: string): [string, string] {
+  const p = id.split('|');
+  return [p[1] ?? '', (p[0] === 'PIN' ? p[3] : p[2]) ?? ''];
+}
+
+/** Shares left the day before `day` by the notes' own counts (statement-only stocks count as held). */
+function heldOn(txs: readonly Transaction[], statementOnly: ReadonlyMap<string, string>, symbol: string, day: string) {
+  if (statementOnly.has(symbol)) return true;
+  let units = 0;
+  for (const t of txs) {
+    if (t.symbol !== symbol || t.market !== 'OFFSHORE' || t.excludedReason || t.option || t.tradeDate >= day) continue;
+    if (OPENS.has(t.type)) units += Number(t.units);
+    else if (CLOSES.has(t.type)) units -= Number(t.units);
+  }
+  return units > 1e-6;
+}
+
 /**
  * Saves the splits Massive reported as answers, so the ledger, the tax pages and the
  * Excel export all use them without a question. Safe to run again: only what is missing is written. Returns how many
@@ -47,7 +66,9 @@ export async function applyTrustedSplits(db: EmidDB): Promise<number> {
   await updateTaxSettings(db, (s) => ({
     ignoredCorporateActions: [...new Set([...s.ignoredCorporateActions, ...ids])],
   }));
-  await addAutoNew(db, ids);
+  // Only splits that changed a position are worth a pop-up (a stock sold out before the day is saved, but silent).
+  const told = ids.filter((id) => heldOn(txs, held, ...idStockDay(id)));
+  if (told.length) await addAutoNew(db, told);
   await bumpDataRev(db);
   return ids.length;
 }
@@ -65,7 +86,10 @@ export async function autoApplySplits(db: EmidDB): Promise<void> {
   started = true;
   try {
     const txs = await db.transactions.toArray();
-    if (!txs.length) return;
+    if (!txs.length) {
+      started = false; // notes imported later in this visit are still looked at on the next call
+      return;
+    }
     const m = await import('@/features/experimental/massiveSplits');
     await m.refreshSplits(db, txs);
     await applyTrustedSplits(db);

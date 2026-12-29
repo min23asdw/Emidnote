@@ -462,6 +462,13 @@ describe('trusting what Massive reports', () => {
   });
   const t = [buy('a', 'FTM', '2025-01-10', '10', '840'), sell('c', 'FTM', '2025-04-20', '5', '145')];
 
+  it('counts a stock received by reward or exchange before the day as held', () => {
+    const got = [{ ...buy('r', 'FTM', '2025-01-10', '10', '840'), type: 'REW' as const }];
+    expect(trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], got, [])).toEqual([
+      answerId('FTM', '2025-03-10', 3, '2025-03-10'),
+    ]);
+  });
+
   it('writes the answer for a split of a stock bought before the day, and the ledger uses it', () => {
     const ids = trustedSplitIds([sp('FTM', '2025-03-10', 1, 3)], t, []);
     expect(ids).toEqual([answerId('FTM', '2025-03-10', 3, '2025-03-10')]);

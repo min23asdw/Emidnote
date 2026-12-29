@@ -24,6 +24,7 @@ import { usePrefs, type Theme } from './prefs';
 import { initPwa } from './pwa';
 import { UpdatePrompt } from './UpdatePrompt';
 import { RereadDialog } from './RereadDialog';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { autoApplySplits } from '@/features/transactions/trustedSplits';
 import { OfflinePill } from './OfflinePill';
 import { useRouteChrome } from './useRouteChrome';
@@ -77,9 +78,11 @@ export function Layout() {
   // hover, so this matters most there).
   useEffect(() => prefetchWhenIdle(), []);
   // After an update: splits Massive reports are fetched and applied once, without opening any page.
+  // Waits for the first note when the app was opened empty (notes imported later in the visit).
+  const hasNotes = useLiveQuery(async () => (await getRealDb().transactions.count()) > 0, []);
   useEffect(() => {
-    void autoApplySplits(getRealDb());
-  }, []);
+    if (hasNotes) void autoApplySplits(getRealDb());
+  }, [hasNotes]);
   const ThemeIcon = THEME_ICON[theme];
   const toDecide = useDecideCount();
   const imports = useImportState();
