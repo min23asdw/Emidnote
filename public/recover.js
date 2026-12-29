@@ -8,7 +8,7 @@
     try {
       if (sessionStorage.getItem(KEY)) return; // once per tab session: never a reload loop
       sessionStorage.setItem(KEY, '1');
-    } catch (e) {
+    } catch {
       return;
     }
     var jobs = [];
