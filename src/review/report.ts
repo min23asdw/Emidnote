@@ -69,3 +69,46 @@ export function reportMailto(report: string, subject: string): { href: string; t
   const body = kept.map((k) => k.line).join('\n') + (truncated ? note : '');
   return { href: base + encodeURIComponent(body), truncated };
 }
+
+const PACK_TAG = '[zip: deflate-raw, base64url. Decode with: node scripts/unpack-report.mjs]';
+
+const toBase64Url = (bytes: Uint8Array): string => {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/** The report deflated and written as base64url (no characters a mail link has to escape). Null where the browser cannot compress. */
+export async function packReport(report: string): Promise<string | null> {
+  if (typeof CompressionStream === 'undefined') return null;
+  const stream = new Blob([report]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return toBase64Url(new Uint8Array(await new Response(stream).arrayBuffer()));
+}
+
+/**
+ * Like reportMailto, but a report too long for the link is packed instead of cut: the whole report goes in as one
+ * compressed block, with as many readable lines (the problem list comes first) in front as still fit. If even the packed
+ * block does not fit, it falls back to the cut text (the caller still holds the full report).
+ */
+export async function reportMailtoPacked(
+  report: string,
+  subject: string,
+): Promise<{ href: string; truncated: boolean; packed: boolean }> {
+  const plain = reportMailto(report, subject);
+  if (!plain.truncated) return { ...plain, packed: false };
+  const packedText = await packReport(report).catch(() => null);
+  if (!packedText) return { ...plain, packed: false };
+  const base = `mailto:${REPORT_TO}?subject=${encodeURIComponent(subject)}&body=`;
+  const tail = encodeURIComponent(`\n\n${PACK_TAG}\n${packedText}`).length;
+  let used = base.length + tail;
+  if (used > MAILTO_LIMIT) return { ...plain, packed: false };
+  const head: string[] = [];
+  for (const [n, line] of report.split('\n').entries()) {
+    const cost = encodeURIComponent(n === 0 ? line : `\n${line}`).length;
+    if (used + cost > MAILTO_LIMIT) break;
+    head.push(line);
+    used += cost;
+  }
+  const body = `${head.join('\n')}\n\n${PACK_TAG}\n${packedText}`;
+  return { href: base + encodeURIComponent(body), truncated: false, packed: true };
+}

@@ -5,6 +5,7 @@ import type { DocParser, ParseResult, ParsedTransaction } from '../types';
 import { extractHeader } from './header';
 import { cellItems, readTableRows, type ColumnSpec, type RowWindow, type TableLayout, type TableRows } from './table';
 import { buildTransaction, presentFields } from './rows';
+import { MF_PARSER_VERSION } from '../versions';
 
 /**
  * KKP Dime! mutual-fund (กองทุนรวม) confirmation note / receipt / tax invoice, e.g. `DIMEMF…`. One line per order,
@@ -19,7 +20,7 @@ import { buildTransaction, presentFields } from './rows';
  * derived as gross ± fee, which is also what the ledger counts as cost.
  */
 export const MF_CN_PARSER_ID = 'dime.mf.cn';
-const VERSION = 1;
+const VERSION = MF_PARSER_VERSION;
 
 type Col = 'orderId' | 'type' | 'fund' | 'unit' | 'nav' | 'amount' | 'fee';
 

@@ -14,3 +14,6 @@ export const MONTHLY_PARSER_VERSION = 2;
 
 /** v1 (M9): KKP deposit statements (Dime! Save / Dime! FCD): period, balances and rows. */
 export const DEPOSIT_PARSER_VERSION = 1;
+
+/** v2: a fund note with no document number is no longer flagged (P1 WARN "documentNo"); v1 files are read again. */
+export const MF_PARSER_VERSION = 2;

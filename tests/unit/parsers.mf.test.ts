@@ -10,7 +10,7 @@ import { pagesOf, parseSpec, plain } from './helpers';
 const check = async (spec: MfNoteSpec) => {
   const r = await parseSpec(spec);
   expect(r.docType).toBe('MF_CONFIRMATION_NOTE');
-  expect(r.parserId).toBe('dime.mf.cn@1');
+  expect(r.parserId).toBe('dime.mf.cn@2');
   expect(r.header).toMatchObject({
     taxInvoiceNo: spec.taxInvoiceNo,
     documentNo: spec.documentNo.replace(' ', ''),
@@ -20,7 +20,7 @@ const check = async (spec: MfNoteSpec) => {
   return r;
 };
 
-describe('mutual-fund confirmation note (dime.mf.cn@1)', () => {
+describe('mutual-fund confirmation note (dime.mf.cn@2)', () => {
   it('reads a subscription as a Thai-market FUND buy, fee on top of the gross', async () => {
     const r = await check(mfBuy);
     const row = mfBuy.rows[0]!;
