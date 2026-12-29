@@ -14,6 +14,10 @@ import { sampleDividends, sampleMarket, sampleTransactions } from '@/features/da
 import { sampleStatements, type SampleStatement } from '@/features/dashboard/sampleStatements';
 import { perfTradesOf } from '@/features/experimental/perfTrades';
 import { buildReviewItems, countBySeverity } from '@/review/items';
+import { pendingSplitQuestions } from '@/features/import/pendingSplits';
+import { readAllSplits } from '@/features/transactions/splitStore';
+import { splitsInEffect } from '@/domain/stockSplits';
+import { todayBangkok } from '@/domain/tax/w8ben';
 import { hashString } from '@/lib/hash';
 import { ensureColors, readColorStore, sectorOverrides, tickersOf } from '@/features/colors/colorStore';
 import { assignColors, EMPTY_STORE, resolveColors, type SectorKey } from '@/features/colors/tickerColors';
@@ -212,7 +216,15 @@ self.onmessage = async (e: MessageEvent<DashToWorker>) => {
         transactions: snap.transactions,
         cancellations: snap.cancellations,
       });
-      post({ type: 'decide', id: msg.id, count: countBySeverity(items).decide });
+      // Split questions still open: they count toward the nav badge and have their own Dashboard banner.
+      const known = splitsInEffect(await readAllSplits(db), todayBangkok());
+      const splits = pendingSplitQuestions(
+        snap.docs,
+        snap.transactions,
+        snap.tax.settings.ignoredCorporateActions,
+        known,
+      );
+      post({ type: 'decide', id: msg.id, count: countBySeverity(items).decide, splits: splits.length });
       return;
     }
     if (msg.type === 'perf') {

@@ -63,6 +63,8 @@ export interface HoldBucket {
 export interface PnlModel {
   tickers: TickerPnl[];
   held: HeldReturn[];
+  /** Held tickers whose shares were changed by a split or reverse split: their value is in today's shares. */
+  splitHeld: string[];
   themes: ThemePnl[];
   /** Value held now per asset type, biggest first (the allocation chart). */
   assetTypes: { name: AssetType; value: number }[];
@@ -86,7 +88,7 @@ export interface PnlModel {
 }
 
 export interface PnlInput {
-  ledger: Pick<LedgerResult, 'matches' | 'positions'>;
+  ledger: Pick<LedgerResult, 'matches' | 'positions'> & Partial<Pick<LedgerResult, 'splits'>>;
   /** Counted trades inside the filters. */
   trades: readonly Transaction[];
   docs: readonly Partial<StatementDoc>[];
@@ -207,11 +209,15 @@ export function buildPnl(p: PnlInput): PnlModel {
     marketFx && marketFx.asOf >= lastTrade && (!statementFx || marketFx.asOf > statement!.asOf)
       ? String(marketFx.price)
       : statementFx;
-  const open = unrealized(p.ledger.positions, {
-    market: marketPrices,
-    statement: statementPrices,
-    ...(fxNow ? { fxNow } : {}),
-  });
+  const open = unrealized(
+    p.ledger.positions,
+    {
+      market: marketPrices,
+      statement: statementPrices,
+      ...(fxNow ? { fxNow } : {}),
+    },
+    p.ledger.splits,
+  );
 
   const held: HeldReturn[] = open
     .map((u, i) => {
@@ -298,9 +304,11 @@ export function buildPnl(p: PnlInput): PnlModel {
     if (s.gain > 0) b.wins++;
   }
 
+  const splitSymbols = new Set((p.ledger.splits ?? []).map((s) => s.symbol));
   return {
     tickers,
     held,
+    splitHeld: held.map((h) => h.symbol).filter((s) => splitSymbols.has(s)),
     capital: capitalRows(p.trades, open, amount, thb),
     themes: [...themes]
       .map(([name, v]) => ({ name, ...v, returnPct: ratio(v.total, v.bought) }))

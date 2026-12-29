@@ -2,6 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { readTaxSettings } from '@/features/tax/taxStore';
+import { pendingSplitQuestions } from '@/features/import/pendingSplits';
+import { readAllSplits } from '@/features/transactions/splitStore';
+import { splitsInEffect } from '@/domain/stockSplits';
+import { todayBangkok } from '@/domain/tax/w8ben';
 import { getDb } from '@/db/dexie';
 import { DatabaseBackup, Download } from 'lucide-react';
 import type { SourceDocument, Transaction } from '@/domain/types';
@@ -52,7 +56,21 @@ export function ExportMenu({ all, view, docs, transactions }: ExportMenuProps) {
         db.documents.where('docType').equals('OFFSHORE_MONTHLY_STATEMENT').toArray(),
         readTaxSettings(db),
       ]);
+      const pending = pendingSplitQuestions(
+        statementDocs,
+        transactions,
+        settings.ignoredCorporateActions,
+        splitsInEffect(await readAllSplits(db), todayBangkok()),
+      );
       const buffer = await buildWorkbookInWorker({
+        ...(pending.length
+          ? {
+              pendingSplits: {
+                note: t('tx.export.pendingNote', { count: pending.length }),
+                rows: pending.map((q) => ({ symbol: q.symbol, date: q.sellDate, kind: q.kind })),
+              },
+            }
+          : {}),
         rows: [...all],
         transactions: [...transactions],
         corporate: {

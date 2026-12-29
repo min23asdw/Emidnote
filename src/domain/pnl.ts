@@ -1,6 +1,6 @@
 import { D, type Dec, str } from '@/domain/decimal';
 import type { DecStr, ISODate } from './types';
-import type { Market, Position, RealizedMatch } from './lots';
+import type { Market, Position, RealizedMatch, Split } from './lots';
 
 export interface RealizedTotals {
   proceedsCcy: DecStr;
@@ -115,7 +115,11 @@ function latestFx(positions: readonly Position[]): DecStr | null {
  * Unrealized P&L without any network price (spec §5.3): manual price, else the statement's month-end price, else
  * the last own trade price. THB value uses `fxNow`, else the latest implied rate from the user's own trades.
  */
-export function unrealized(positions: readonly Position[], prices: PriceInputs = {}): Unrealized[] {
+export function unrealized(
+  positions: readonly Position[],
+  prices: PriceInputs = {},
+  splits: readonly Split[] = [],
+): Unrealized[] {
   const fallbackFx = prices.fxNow ?? latestFx(positions);
   return positions.map((p) => {
     const pick = <T>(map: Readonly<Record<string, T>> | undefined): T | undefined =>
@@ -123,12 +127,18 @@ export function unrealized(positions: readonly Position[], prices: PriceInputs =
     const manual = pick(prices.manual);
     const market = pick(prices.market);
     const statement = pick(prices.statement);
+    // A close or statement price from before a split is quoted in old shares, while the units are today's.
+    const inToday = (price: DecStr, asOf: ISODate): DecStr =>
+      splits
+        .filter((s) => s.market === p.market && s.symbol === p.symbol && s.date > asOf)
+        .reduce((v, s) => v.div(s.ratio), new D(price))
+        .toFixed();
     const [price, priceSource, priceAsOf]: [DecStr, PriceSource, ISODate] = manual
       ? [manual, 'MANUAL', '']
       : market
-        ? [market.price, 'MARKET', market.asOf]
+        ? [inToday(market.price, market.asOf), 'MARKET', market.asOf]
         : statement
-          ? [statement.price, 'STATEMENT', statement.asOf]
+          ? [inToday(statement.price, statement.asOf), 'STATEMENT', statement.asOf]
           : [p.lastPrice, 'LAST_TRADE', p.lastTradeDate];
     const thb = p.market === 'TH' || p.currency === 'THB';
     const fx: DecStr | null = thb ? '1' : (fallbackFx ?? null);

@@ -97,6 +97,12 @@ const DOCS = [
     ['d2', 'FAKED', 'SELL', '1200', '2.60', '2025-05-06'],
     ['r1', 'FAKER', 'BUY', '100', '10.00', '2025-01-10'],
     ['r2', 'FAKER', 'SELL', '10', '120.00', '2025-02-20'],
+    ['s1', 'FAKES', 'BUY', '10', '84.00', '2025-01-10'],
+    ['s2', 'FAKES', 'BUY', '4', '27.50', '2025-04-02'],
+    ['s3', 'FAKES', 'SELL', '34', '27.90', '2025-05-20'],
+    ['p1', 'FAKEP', 'BUY', '10', '84.00', '2025-01-10'],
+    ['p2', 'FAKEP', 'BUY', '4', '28.00', '2025-04-02'],
+    ['p3', 'FAKEP', 'SELL', '5', '29.00', '2025-04-20'],
   ].map(([id, sym, side, units, price, date]) =>
     doc(`doc-${id}`, `note-${sym}-${side}.pdf`, [
       'MADE-UP TRADE CONFIRMATION (DEV PLAYGROUND)',
@@ -130,6 +136,14 @@ const TRADES = [
   row('d2', '2025-05-06', 'SEL', 'FAKED', '1200', '3120'),
   row('r1', '2025-01-10', 'BUY', 'FAKER', '100', '1000'),
   row('r2', '2025-02-20', 'SEL', 'FAKER', '10', '1200'),
+  // FAKES: 10 bought, a 3-for-1 split on 2025-03-10 (in no note), 4 bought after it, all 34 sold.
+  row('s1', '2025-01-10', 'BUY', 'FAKES', '10', '840'),
+  row('s2', '2025-04-02', 'BUY', 'FAKES', '4', '110'),
+  row('s3', '2025-05-20', 'SEL', 'FAKES', '34', '950'),
+  // FAKEP (the SCHD report): 84 bought, a 3-for-1 split on 2025-03-10 in no note, 28 bought, 5 sold at 29 before month end.
+  row('p1', '2025-01-10', 'BUY', 'FAKEP', '10', '840'),
+  row('p2', '2025-04-02', 'BUY', 'FAKEP', '4', '112'),
+  row('p3', '2025-04-20', 'SEL', 'FAKEP', '5', '145'),
 ];
 
 const REPORT = {

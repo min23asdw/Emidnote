@@ -202,6 +202,7 @@ export function KpiStrip({ m, locale }: { m: DashboardModel; locale: Locale }) {
         />
         <UnrealizedTile
           held={m.pnl.held}
+          splitHeld={m.pnl.splitHeld}
           value={signed(s.unrealized, sym, locale)}
           valueClass={tone(s.unrealized)}
           sub={s.unrealizedPct === null ? undefined : t('dash.kpi.onCost', { pct: signedPct(s.unrealizedPct, locale) })}

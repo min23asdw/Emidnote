@@ -180,3 +180,46 @@ describe('asset allocation by type', () => {
     expect(p.assetTypes[0]!.name).toBe('STOCK'); // biggest first
   });
 });
+
+describe('a held stock that split after its last price', () => {
+  // FAKEQ: 10 bought for 840 (84 each); on 2025-03-10 it split 3-for-1 (30 shares); the only statement is from 2025-02-28.
+  const bought = [tx({ date: '2025-01-10', type: 'BUY', symbol: 'FAKEQ', units: '10', gross: ['840.00', '27720.00'] })];
+  const ledger = runLedger({
+    transactions: bought,
+    method: 'FIFO',
+    splits: [{ market: 'OFFSHORE', symbol: 'FAKEQ', date: '2025-03-10', ratio: '3' }],
+  });
+  const stmt = (asOf: string, price: string): Partial<StatementDoc> => ({
+    docType: 'OFFSHORE_MONTHLY_STATEMENT',
+    statement: {
+      asOf,
+      dividendsToDateUSD: '0',
+      dividendsToDateTHB: '0',
+      fxBot: '33',
+      holdings: [{ symbol: 'FAKEQ', shares: '10', avgCostUSD: '84', priceUSD: price }],
+    },
+  });
+  const model = (docs: Partial<StatementDoc>[]) =>
+    buildPnl({ ledger, trades: bought, docs, currency: 'USD', months: ['2025-01'], asOf: '2025-04-10', sectorFor: {} });
+
+  it("values a pre-split statement price in today's shares: 90 per old share is 30 per new, 30 shares = 900", () => {
+    const m = model([stmt('2025-02-28', '90')]);
+    expect(m.held[0]!.value).toBeCloseTo(900, 6);
+    expect(m.held[0]!.returnPct).toBeCloseTo(900 / 840 - 1, 6);
+    expect(m.splitHeld).toEqual(['FAKEQ']);
+  });
+
+  it('a statement after the split is used as printed', () => {
+    expect(model([stmt('2025-03-31', '31')]).held[0]!.value).toBeCloseTo(930, 6);
+  });
+
+  it('with no statement the last own price follows the shares: no phantom gain of 3x', () => {
+    const m = model([]);
+    expect(m.held[0]!.value).toBeCloseTo(840, 6);
+    expect(m.held[0]!.returnPct).toBeCloseTo(0, 6);
+  });
+
+  it('a stock that never split has no note', () => {
+    expect(buildPnl({ ...base, docs: [statement] }).splitHeld).toEqual([]);
+  });
+});

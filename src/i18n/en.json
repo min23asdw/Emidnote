@@ -133,7 +133,7 @@
       "noteMissing": "The original file for this row isn't stored.",
       "oneBecame": "1 old share became",
       "shares": "shares",
-      "hintWhole": "Enter a whole number, 2 or more",
+      "hintWhole": "Whole numbers, with more new shares than old: 1 became 3, or 2 became 3",
       "hintOk": "After the split that is {{after}} shares, enough for the {{sold}} sold",
       "hintShort": "{{n}} is too few: {{after}} after the split, but {{sold}} were sold",
       "yes": "Confirm split",
@@ -147,7 +147,31 @@
       "groupSplit": "Splits (1 share became several)",
       "groupReverse": "Reverse splits (several shares became 1)",
       "revSuffix": "old shares merged into 1 share",
-      "hintStmt": "By the statement it must be {{n}}"
+      "hintStmt": "By the statement it must be {{n}}",
+      "splitOn": "Split took effect on",
+      "dayNote": "Shares bought before this day are multiplied; those bought from it on are not",
+      "hintPickDay": "Pick the split day first",
+      "hintBroken": "This makes an earlier sale sell more than was held: try another day or number",
+      "redo": "Your earlier answer had no split day, so shares bought after the split were multiplied too. Please enter the day it happened.",
+      "hintWholeRev": "Whole numbers, with more old shares than new: 10 became 1, or 3 became 2",
+      "hintPrice": "The purchase price {{buy}} divided by this is not near the sale price {{sell}}: check the number",
+      "partialNote": "The sale did not exceed what was held, but its price {{sell}} is far below the purchase price {{buy}} of the shares sold: it may be a split",
+      "partialKnown": "A split is on record between the purchase and the sale (bought at {{buy}}, sold at {{sell}})",
+      "fractionTip": "A 3-for-2 split: enter 3/2 or 1.5",
+      "priceHint": "The saved prices fell by this ratio in the week of {{week}}, so it is filled in: check it, then confirm",
+      "oldShares": "Old",
+      "newShares": "New",
+      "becomes": "became",
+      "redoStatement": "A statement imported later does not match your earlier answer: it points to {{n}} times. Please check again (the earlier answer stays in use until you answer)",
+      "whichGap": "Was each trade before or after the split?",
+      "gapAfter": "After",
+      "gapBefore": "before",
+      "buy": "Bought",
+      "sell": "Sold",
+      "hintContinuity": "The prices do not line up: {{before}} ÷ {{n}} = {{adjusted}}, but the next trade was at {{after}}. Try switching before/after on the purchases",
+      "beforeSplit": "before",
+      "afterSplit": "after",
+      "apiTip": "Many trades to place. If you connect a price source (API) on the Experimental page, the app knows the split date itself and will not ask"
     },
     "toDashboard": "See your portfolio",
     "toReviewCount": "Review {{count}} items",
@@ -253,10 +277,19 @@
       "used": "{{count}} filters on",
       "found": "{{shown}} of {{total}} rows",
       "none": "No filters · {{total}} rows",
-      "section": { "time": "When", "item": "Which trades", "amount": "Amounts" },
+      "section": {
+        "time": "When",
+        "item": "Which trades",
+        "amount": "Amounts"
+      },
       "more": "More filters",
       "less": "Fewer filters",
-      "preset": { "thisYear": "This year", "lastYear": "Last year", "days90": "Last 90 days", "months12": "Last 12 months" }
+      "preset": {
+        "thisYear": "This year",
+        "lastYear": "Last year",
+        "days90": "Last 90 days",
+        "months12": "Last 12 months"
+      }
     },
     "columns": {
       "title": "Columns",
@@ -355,6 +388,10 @@
           "Holdings, cost lots (FIFO: oldest lot sold first) and realized gain per sale. Buy fees are part of the cost; the THB gain is split into the share-price part and the exchange-rate part."
         ],
         ["Checks", "Notes from the cost calculation, such as sales with no matching purchase or rounding crumbs."],
+        [
+          "Splits",
+          "Splits and ticker changes applied to Positions / Lots / Realized (confirmed by you, or found on the monthly statements). Transactions shows every note as printed, before these: a lot's shares there are fewer than in Lots after a split."
+        ],
         ["Raw", "Exact decimal strings as printed, for full precision (Excel keeps about 15 digits)."],
         [
           "Effective price",
@@ -365,7 +402,8 @@
       ],
       "label": "Export:",
       "excelHint": "Excel exports every row regardless of filters, including uncounted rows (struck through) that this page hides, with a per-file summary, so its count can be higher than CSV",
-      "csvHint": "CSV exports only the rows shown now, with current filters and sort"
+      "csvHint": "CSV exports only the rows shown now, with current filters and sort",
+      "pendingNote": "{{count}} stock(s) still have an unanswered split or reverse-split question, so the gains and cost for them in this file may be wrong. Answer on the Review page in the app, then export again"
     },
     "resize": "Resize column {{column}}",
     "resizeHint": "Drag to resize · double-click to fit",
@@ -890,7 +928,8 @@
       "avgBuy": "avg {{amount}} per buy",
       "top": "largest {{symbol}} {{pct}}",
       "feeShare": "{{pct}} of traded value",
-      "fxLast": "latest rate {{rate}}"
+      "fxLast": "latest rate {{rate}}",
+      "splitNote": "Counted in today's shares after the split of {{symbols}} · the current price comes from your documents or saved prices; it does not affect tax"
     },
     "col": {
       "date": "Date",
@@ -1311,6 +1350,18 @@
         "statement": "Statement price as of {{date}}",
         "lastTrade": "Last trade price"
       }
+    },
+    "priceNotice": {
+      "body": "The value of what you still hold and the unrealized gain can differ from your broker app, because they use the price of that date, not today's. Realized gains and tax are not affected. To make them match, connect a price API on the",
+      "link": "Network (experimental) page"
+    },
+    "splitBanner": "{{count}} stock(s) need a split or reverse-split answer. Gains and cost may be wrong until you answer",
+    "splitBannerLink": "Answer on the Review page",
+    "splitDialog": {
+      "title": "Confirm splits and reverse splits",
+      "body": "{{count}} stock(s) are unanswered, or an earlier answer needs to be given again after the update. Gains and cost may be wrong until you answer",
+      "go": "Answer on the Review page",
+      "later": "Later"
     }
   },
   "vault": {

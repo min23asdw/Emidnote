@@ -9,13 +9,15 @@ import { useAfterIdle } from '@/lib/useAfterIdle';
 import { formatDate } from '@/lib/formatDate';
 import { fileDate } from '@/export/download';
 import { usePrefs } from '@/app/prefs';
-import { useDecideCount } from '@/features/review/useDecideCount';
+import { SplitDialog } from './SplitDialog';
+import { useDecideCounts } from '@/features/review/useDecideCount';
 import { setPendingFiles } from '@/features/import/pendingFiles';
 import type { DashFilters } from './model';
 import { useDashboardModel } from './dashboardClient';
 import { Filters, type Preset } from './Filters';
 import { Insights } from './Summary';
 import { KpiStrip } from './KpiSummary';
+import { PriceNotice } from './PriceSource';
 import { DashboardWhtBanner } from '@/features/tax/WhtBanner';
 import { startTour } from '@/features/tour/tourStore';
 import { HandIcon } from '@/features/tour/HandIcon';
@@ -64,7 +66,7 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const sample = params.get('sample') === '1';
-  const toDecide = useDecideCount();
+  const { decide: toDecide, splits: toSplit } = useDecideCounts();
   const [filters, setFilters] = useState<DashFilters>(INITIAL);
   const [preset, setPreset] = useState<Preset>('all');
   const [dragging, setDragging] = useState(false);
@@ -155,6 +157,7 @@ export function DashboardPage() {
         <h1 className="text-2xl font-semibold">{t('nav.dashboard')}</h1>
         {!sample && <LedgerFacts stats={state.stats} locale={locale} />}
       </div>
+      {model && !model.empty && <PriceNotice prices={model.pnl.prices} locale={locale} />}
       {sample && (
         <div
           className="flex flex-wrap items-center justify-between gap-2 rounded-card bg-info/15 p-3 text-sm"
@@ -198,6 +201,17 @@ export function DashboardPage() {
         >
           <span>⛔ {t('review.banner', { count: toDecide })}</span>
           <span className="text-sm underline">{t('review.bannerLink')}</span>
+        </Link>
+      )}
+      {!sample && <SplitDialog count={toSplit} />}
+      {!sample && toSplit > 0 && (
+        <Link
+          to="/review"
+          data-testid="split-banner"
+          className="flex items-center justify-between gap-2 rounded-card border border-warn/40 bg-warn/15 p-4 font-medium hover:bg-warn/20"
+        >
+          <span>{t('dash.splitBanner', { count: toSplit })}</span>
+          <span className="shrink-0 text-sm underline">{t('dash.splitBannerLink')}</span>
         </Link>
       )}
       {!sample && <DashboardWhtBanner />}

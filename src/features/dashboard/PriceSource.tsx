@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { Info } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import type { PnlModel } from './pnlModel';
@@ -12,7 +14,10 @@ import { dayLabel } from './fmt';
 export function priceSourceText(p: PnlModel['prices'], locale: Locale, t: TFunction) {
   if (p.market + p.statement === 0) return t('dash.price.lastTradeOnly');
   const parts: string[] = [];
-  if (p.marketAsOf) parts.push(t(p.simulated ? 'dash.price.sample' : 'dash.price.market', { date: dayLabel(p.marketAsOf, locale), n: p.market }));
+  if (p.marketAsOf)
+    parts.push(
+      t(p.simulated ? 'dash.price.sample' : 'dash.price.market', { date: dayLabel(p.marketAsOf, locale), n: p.market }),
+    );
   if (p.statementAsOf)
     parts.push(t('dash.price.statement', { date: dayLabel(p.statementAsOf, locale), n: p.statement }));
   if (p.lastTrade > 0) parts.push(t('dash.price.lastTrade', { n: p.lastTrade }));
@@ -68,5 +73,31 @@ export function PriceBadge({
     <Badge tone={prices.lastTrade > 0 ? 'warn' : 'neutral'} data-testid={testId}>
       {priceSourceText(prices, locale, t)}
     </Badge>
+  );
+}
+
+/**
+ * Under the page title when no API price is in use: the held positions are valued at the price in the documents (or the
+ * last own trade), so the unrealized figures can differ from the broker app. Realized gains and tax are not affected.
+ */
+export function PriceNotice({ prices, locale }: { prices: PnlModel['prices']; locale: Locale }) {
+  const { t } = useTranslation();
+  const short = priceSourceShort(prices, locale, t);
+  if (prices.market > 0 || !short) return null;
+  return (
+    <aside
+      className="flex gap-2 rounded-card border border-warn/40 bg-warn/10 p-3 text-sm"
+      role="note"
+      data-testid="price-notice"
+    >
+      <Info className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+      <p>
+        <span className="font-semibold">{short}</span>
+        <span className="text-muted-foreground"> · {t('dash.priceNotice.body')} </span>
+        <Link to="/experimental" className="font-medium underline" data-testid="price-notice-link">
+          {t('dash.priceNotice.link')}
+        </Link>
+      </p>
+    </aside>
   );
 }
