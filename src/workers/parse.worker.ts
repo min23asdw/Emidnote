@@ -27,6 +27,11 @@ function loadPdfjs(): Promise<PdfjsLike> {
     await import('pdfjs-dist/build/pdf.worker.mjs');
     return m as unknown as PdfjsLike;
   })();
+  // A failed import (e.g. a stale chunk right after a deploy) must not be cached, or every later file in this worker
+  // would fail as CORRUPT; clearing it lets the next job retry the load.
+  pdfjsReady.catch(() => {
+    pdfjsReady = null;
+  });
   return pdfjsReady;
 }
 
@@ -47,7 +52,13 @@ async function parse(jobId: number, bytes: ArrayBuffer, password: string | undef
       return;
     }
     post({ type: 'PROGRESS', jobId, stage: 'open' });
-    const pdfjs = await loadPdfjs();
+    let pdfjs: PdfjsLike;
+    try {
+      pdfjs = await loadPdfjs();
+    } catch (e) {
+      post({ type: 'FAIL', jobId, code: 'ENGINE', error: e instanceof Error ? e.name : 'Error' });
+      return;
+    }
     const { pages, encrypted } = await extractPages(pdfjs, data, {
       password,
       onPassword: (reason) => {

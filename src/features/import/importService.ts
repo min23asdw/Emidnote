@@ -248,6 +248,8 @@ async function processItems(
       if (doc.parseStatus === 'unsupported') return doc.statement ? 'ok' : 'unsupported';
       return doc.status === 'ERROR' ? 'error' : doc.status === 'WARN' ? 'warn' : 'ok';
     },
+    // The PDF reader would not load (a stale page after a release): let public/recover.js clean up and reload once.
+    onEngineFailed: () => window.dispatchEvent(new Event('emidnote:recover')),
     onFailed: async (item, reason) => {
       const meta = metaByKey.get(item.key)!;
       if (!meta.bytes) return;

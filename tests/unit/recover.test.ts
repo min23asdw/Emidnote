@@ -179,3 +179,14 @@ describe('sw-rescue.js (pages already stuck on the boot screen)', () => {
     expect(cfg).toContain("globIgnores: ['sw-rescue.js']");
   });
 });
+
+describe('recover.js: worker chunk failure', () => {
+  it('heals on the emidnote:recover event the import raises when the PDF reader cannot load', async () => {
+    const p = page();
+    p.handlers.get('emidnote:recover')!({});
+    await p.settle();
+    expect(p.unregister).toHaveBeenCalledTimes(2);
+    expect(p.deleteCache).toHaveBeenCalledTimes(2);
+    expect(p.reload).toHaveBeenCalledTimes(1);
+  });
+});

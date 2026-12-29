@@ -44,6 +44,11 @@ export interface CoordinatorOptions {
   onState?(key: string, state: FileState): void;
   /** M2 (spec §10.3 K): a file ended skipped (no password) or unreadable; persist it so Review can retry it. */
   onFailed?(item: ImportItem, reason: 'PASSWORD' | 'CORRUPT'): Promise<void>;
+  /**
+   * The PDF reader could not be loaded, even on a fresh worker. The files are not stored as unreadable (nothing is
+   * known about them); the caller should heal the page (drop stale caches and reload).
+   */
+  onEngineFailed?(): void;
 }
 
 export type BatchSummary = Record<FileState, number>;
@@ -71,6 +76,10 @@ export class ImportCoordinator {
   private prompt: Promise<{ password: string | null; key: string }> | null = null;
   private retryPassword: string | null = null;
   private readonly deferred: ImportItem[] = [];
+  /** Files still to start; a file whose reader failed to load is put back here once, for a fresh worker. */
+  private queue: ImportItem[] = [];
+  private readonly engineRetried = new Set<string>();
+  private engineReported = false;
   /** sha256 → the file that claimed it first in this batch (a retried file must not look like its own duplicate). */
   private readonly seen = new Map<string, string>();
   private readonly states = new Map<string, FileState>();
@@ -136,12 +145,12 @@ export class ImportCoordinator {
       this.opts.createWorker(),
     );
     try {
-      const queue = [...items];
+      this.queue = [...items];
       await Promise.all(
         workers.map(async (_, slot) => {
           // Check for stop() before taking a file, so a stopped batch never drops one unmarked.
           while (!this.stopped) {
-            const item = queue.shift();
+            const item = this.queue.shift();
             if (!item) break;
             await this.process(workers[slot]!, item, 'batch');
             workers[slot] = this.healthy(workers[slot]!);
@@ -149,7 +158,7 @@ export class ImportCoordinator {
         }),
       );
       if (this.stopped) {
-        for (const item of [...queue, ...this.deferred.splice(0)]) this.setState(item.key, 'skipped');
+        for (const item of [...this.queue.splice(0), ...this.deferred.splice(0)]) this.setState(item.key, 'skipped');
       } else {
         await this.retryDeferred(workers);
       }
@@ -189,6 +198,27 @@ export class ImportCoordinator {
     if (onFailed) this.persistChain = this.persistChain.then(() => onFailed(item, reason)).catch(() => undefined);
   }
 
+  /**
+   * The reader never loaded, so this says nothing about the file. First time: swap the worker (a fresh one imports the
+   * reader again) and queue the file once more. Second time: end it as failed without storing it as unreadable, and
+   * tell the caller once so it can heal the page.
+   */
+  private handleEngineFailure(worker: WorkerLike, item: ImportItem): void {
+    this.broken.add(worker);
+    this.release(item.key);
+    if (!this.engineRetried.has(item.key) && !this.stopped) {
+      this.engineRetried.add(item.key);
+      this.setState(item.key, 'queued');
+      this.queue.push(item);
+      return;
+    }
+    this.setState(item.key, 'failed');
+    if (!this.engineReported) {
+      this.engineReported = true;
+      this.opts.onEngineFailed?.();
+    }
+  }
+
   /** Returns true when the file still waits for a (different) password. */
   private async process(worker: WorkerLike, item: ImportItem, mode: Mode): Promise<boolean> {
     this.setState(item.key, 'reading');
@@ -201,6 +231,10 @@ export class ImportCoordinator {
     }
     this.setState(item.key, 'parsing');
     const result = await this.runJob(worker, item, bytes, mode);
+    if (result.kind === 'fail' && result.code === 'ENGINE') {
+      this.handleEngineFailure(worker, item);
+      return false;
+    }
     if (result.kind === 'fail') {
       const waiting = result.code === 'PASSWORD_SKIPPED' && (mode === 'retry' || this.deferred.includes(item));
       if (waiting) this.setState(item.key, 'queued');

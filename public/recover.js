@@ -35,4 +35,6 @@
   }, true);
   // A lazy chunk that is gone (Vite's own event).
   window.addEventListener('vite:preloadError', recover);
+  // The app asks for it when a worker cannot load a chunk (the events above only fire on the page, not in workers).
+  window.addEventListener('emidnote:recover', recover);
 })();
